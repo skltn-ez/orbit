@@ -1,0 +1,45 @@
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:drift_dev/api/migrations_native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/core/db/app_database.dart';
+
+import 'generated/schema.dart/schema.dart' as generated;
+
+/// Migration tests from day one. `generated/schema.dart` is produced by
+/// `dart run drift_dev schema generate drift_schemas/app_database
+/// test/drift/generated/schema.dart` after each schema change; bump
+/// `schemaVersion` and add a step in `onUpgrade` for every new version.
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  late SchemaVerifier verifier;
+
+  setUpAll(() {
+    verifier = SchemaVerifier(generated.GeneratedHelper());
+  });
+
+  test('v1 baseline: schema matches generated entities and round-trips', () async {
+    final schema = await verifier.schemaAt(1);
+    final db = AppDatabase.test(schema.newConnection());
+    addTearDown(db.close);
+
+    await db
+        .into(db.appMeta)
+        .insert(AppMetaCompanion.insert(key: 'k', value: 'v'));
+    final row = await (db.select(db.appMeta)
+          ..where((t) => t.key.equals('k')))
+        .getSingle();
+    expect(row.value, 'v');
+
+    // The live schema must match what drift generated.
+    await db.validateDatabaseSchema();
+  });
+
+  test('fresh database opens at schemaVersion 1', () async {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    addTearDown(db.close);
+    expect(db.schemaVersion, 1);
+    await db.customSelect('SELECT 1').get();
+  });
+}
