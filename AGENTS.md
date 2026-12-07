@@ -1,0 +1,66 @@
+# Orbit — agent notes
+
+Personal Android app: a day tracker where every part of life owns a colour
+(design: `docs/design/DESIGN-SYSTEM.md` + `docs/design/tokens.json` — the
+design source of truth). Repo: github.com/skltn-ez/orbit.
+
+## Rules
+
+- Spec-first: behaviour specs live in `C:\dev\flightdeck\docs` and
+  `C:\dev\streak-plus\docs\plus` — READ-ONLY references. NEVER copy code
+  from `C:\dev\streak-plus` or from Streak (GPL). Specs/docs only.
+- Flutter is pinned at **3.41.9 / Dart 3.11.5 — do NOT upgrade.** Dependency
+  versions must resolve against this SDK (notably `meta` is pinned to 1.17.0
+  by the Flutter SDK, which constrains analyzer-based tooling — drift and
+  drift_dev are pinned to 2.33.0 for this reason).
+- Time zone is **Asia/Kathmandu (UTC+5:45)**; all dates are local dates —
+  use `lib/core/utils/local_clock.dart`, never raw `DateTime.now()` for
+  user-facing dates.
+- No hard-coded colours or sizes in `lib/features/` — read
+  `OrbitColors`/`OrbitText`/`OrbitSpace`/`OrbitRadius` via
+  `context.orbitColors` etc. Area colour is passed into shared components,
+  never duplicated.
+- One commit per task; `git add` specific paths, **never `git add -A`**;
+  never rewrite history or force-push.
+- Secrets never in the repo. Run `git grep -i -n "password\|storepass\|\.jks"`
+  before every push and confirm nothing secret is tracked.
+- `.gitignore` must keep covering: `*.jks`, `*.keystore`, `key.properties`,
+  `local.properties`, `/build`, `*.apk`.
+
+## Pipeline (every task)
+
+1. `flutter analyze` clean + `flutter test` FULLY green.
+2. `flutter build apk --release --split-per-abi`.
+3. `adb install -r` on the phone — NEVER `adb uninstall`, `pm clear` or
+   anything that wipes app data; if install fails, log it and continue.
+4. GitHub release on skltn-ez/orbit with `gh release create --prerelease`.
+5. Push.
+
+## Signing
+
+Release builds read `android/key.properties` (gitignored) →
+`C:/Users/skltn/keys/orbit.jks`. If it is missing the release build FAILS
+with a clear message — never fall back to the debug key for release.
+`applicationId` is `com.sira.orbit` forever; label "Orbit".
+
+## Architecture
+
+- `lib/core/` — theme (token ThemeExtensions generated from tokens.json),
+  db (drift), widgets (Block, OrbitCard, SegmentedSelector, SegmentPager,
+  AddFab, OrbitNavBar), utils.
+- `lib/features/<feature>/{data,domain,ui}` — feature code.
+- State: Riverpod (`ProviderScope` in `main.dart`, providers in
+  `lib/core/**/providers.dart`).
+- DB: drift (SQLite) via `drift_flutter`. `schemaVersion` bumps require an
+  `onUpgrade` step AND regenerating migration test assets:
+  `dart run drift_dev make-migrations` then
+  `dart run drift_dev schema generate drift_schemas/app_database test/drift/generated/schema.dart`.
+- Navigation: go_router; five tabs in a `StatefulShellRoute` (OrbitShell +
+  OrbitNavBar), Settings/About pushed on top.
+
+## Working style
+
+- `/goal` drives phased work (`docs/ROADMAP.md`); lanes get disjoint files.
+- Logic touching dates, counts or storage gets unit tests. Widget tests for
+  every shared component. Fix flaky tests at the root, never with longer
+  timeouts.
