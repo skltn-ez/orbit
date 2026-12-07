@@ -39,5 +39,8 @@ Orbit keystore outside the repo. Debug builds use the debug key.
 
 ## Credits
 
-Orbit's concept is inspired by **Streak by InlitX** — inspiration only; no
-code or assets are copied (Streak is GPL). See the About screen in-app.
+- **Plus Jakarta Sans** (bundled in `assets/fonts/`) — Copyright 2020 The
+  Plus Jakarta Sans Project Authors, licensed under the SIL Open Font
+  License 1.1 (`assets/fonts/OFL.txt`).
+- Orbit's concept is inspired by **Streak by InlitX** — inspiration only; no
+  code or assets are copied (Streak is GPL). See the About screen in-app.
