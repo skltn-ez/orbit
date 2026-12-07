@@ -1,0 +1,27 @@
+# Orbit — decisions
+
+Numbered, short. Each: decision · why · don't change unless.
+
+1. **Flutter 3.41.9 / Dart 3.11.5, all deps pinned** (drift+drift_dev 2.33.0, riverpod 2.6.1, go_router 17.5.0, sqlite3_flutter_libs, build_runner 2.15.1). Why: flutter's meta 1.17.0 pin breaks newer analyzer-based packages. Don't upgrade Flutter/Dart/Gradle/AGP/Kotlin/SDK or any pub package unless the owner says so.
+
+2. **Clean-room only.** Streak+ (`C:\dev\streak-plus`) and Streak (GPL) code is never copied — specs/docs are read-only behaviour references. Why: GPL contamination + licence cleanliness. Don't copy code; reimplement from specs.
+
+3. **Blocks design + `docs/design/tokens.json` is the design source of truth.** Theme lives in OrbitColors/Text/Space/Radius ThemeExtensions; `test/theme/token_test.dart` fails if a token is missing. No hard-coded colours/sizes in features. Don't hard-code; extend tokens.json + regenerate.
+
+4. **Money = integer paisa** (1 NPR = 100). Never double/float for money. Don't change — floats lose cents.
+
+5. **Calendar days = TEXT 'YYYY-MM-DD' in Asia/Kathmandu** (UTC+05:45, no DST) via `lib/core/time/kathmandu_day.dart`; instants = INTEGER UTC ms; all "now" via injectable `clockProvider` (tests use a fixed clock, never `DateTime.now()`). Don't derive days from timestamps or device timezone.
+
+6. **drift migrations are mandatory per schema change**: bump schemaVersion + onUpgrade step + `dart run drift_dev make-migrations` + `schema generate` + SchemaVerifier migration test. Don't edit schema/migrations without a migration test.
+
+7. **Release signing fails closed**: `android/key.properties` → `C:/Users/skltn/keys/orbit.jks`; missing file = build error, never debug-key fallback. applicationId `com.sira.orbit` forever.
+
+8. **Device installs are `adb install -r` only** — never uninstall, pm clear, or anything wiping app data.
+
+9. **Branching**: `main` always releasable; work on `phase/<n>-<name>`/`fix/<name>`; merge via `gh pr merge --merge --delete-branch`; tags/releases only on main after merge.
+
+10. **No AI attribution** in commits, PRs, tags or release notes; commits use the repo's configured git user only.
+
+11. **NavBar drag = absolute position**: highlighted tab = slot under the finger's x (`localPosition.dx / itemWidth`), commit on release, revert on vertical-leave/cancel. Root cause of the Phase-0.1 inversion: the old code accumulated `details.delta.dx` swipe distance with the wrong sign (swipe-delta semantics, not position) and never previewed the body. Don't reintroduce delta-based or velocity-based tab selection.
+
+12. **go_router tab preview needs `preload: true`** on every StatefulShellBranch, else unvisited tabs have no navigator to preview. Don't remove preload.
