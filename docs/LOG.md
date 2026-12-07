@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-07 — Devin — phase/2-habits
+
+- Task: Phase 2a — habits engine (pure Dart + providers, no UI).
+- Changed: docs/phase2/SPEC.md; lib/features/habits/engine/habit_engine.dart; lib/features/habits/providers/habit_providers.dart; tests (engine table-driven, providers with in-memory DB + fixed clock); AGENTS.md PS-ASCII rule; STATUS/DECISIONS updates; version 0.3.0+4.
+- Commits: 2762833 (doc fixes), spec commit, engine commit, providers commit, version bump
+- Checks: analyze ✅ · tests 119 passed · build ✅ · installed (see below)
+- Notes / assumptions / left undone: start day = earliest of createdAt-day and first-log-day (early log = evidence of earlier existence); unscheduled days neither break nor extend streaks; logs on unscheduled days ignored; archived habits keep own stats but excluded from aggregates; heatmap null = unscheduled/future/pre-start, 0..3 thresholds in SPEC. Screens deferred to guided Phase 2b.
+
 ## 2026-12-07 — Devin — main (phase/1-data merged)
 
 - Task: Phase 1 — data foundation.
