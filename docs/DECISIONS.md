@@ -31,3 +31,5 @@ Numbered, short. Each: decision · why · don't change unless.
 14. **Habit lifetime start = earliest of createdAt-day and first-log-day** (Kathmandu days). An early log is treated as evidence the habit existed earlier; `createdAt` bounds the window only when no earlier log exists. Archived habits keep computable stats but are excluded from aggregates (today summary).
 
 15. **Heatmap intensity**: null = unscheduled/future/before-start (UI dims); 0 = scheduled not done; 1 = partial <50% of target; 2 = ≥50% but not done; 3 = done. Cells are Mon–Sun week aligned, ending today.
+
+16. **completionRate leaves a pending today out of both numbers** — today counts only once done (same rule as streaks). Don't count it as a scheduled-but-undone day in the denominator.
