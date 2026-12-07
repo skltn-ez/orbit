@@ -1,14 +1,26 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 
 void main() {
   testWidgets('OrbitApp shows the Today tab and the five nav items', (
     tester,
   ) async {
-    await tester.pumpWidget(ProviderScope(child: OrbitApp(router: buildOrbitRouter())));
+    // In-memory DB is not closed: db.close() hangs in a widget test's
+    // fake-async zone (it awaits drift's stream-cleanup timers).
+    final db = AppDatabase.test(NativeDatabase.memory());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: OrbitApp(router: buildOrbitRouter()),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Today'), findsWidgets);
@@ -17,5 +29,9 @@ void main() {
       expect(find.text(tab.label), findsWidgets);
     }
     expect(tester.takeException(), isNull);
+
+    // Unmount + flush drift's stream-cancel timers before test end.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
   });
 }

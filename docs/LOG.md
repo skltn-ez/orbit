@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-07 — Devin — phase/2b-habit-screens
+
+- Task: Phase 2b — habit screens on top of the Phase 2 engine (Today rows, log sheet, add/edit form, detail+heatmap, manage/reorder/archive) + owner code tour.
+- Changed: lib/features/habits/ui/* (5 screens/widgets); today_screen.dart rewrite; router.dart routes; habit_repository.dart (reorderHabits, sortOrder auto, clearable target/unit); habit_providers.dart (allHabits/habitLogs/todayHabitBoard + _combineLatest fix); widget tests + fake-async teardown fix; docs/phase2/{SCREENS,CODE_TOUR}.md; STATUS/DECISIONS; version 0.4.0+6.
+- Commits: 497e7c7 (spec), 59d87b7 (repo+providers), b15f35e (screens), d9d134b (tests), e56e565 (docs/version)
+- Checks: analyze ✅ · tests 131 passed · build ✅ · installed ✅ (see below)
+- Notes / assumptions / left undone: schedule edits recalc all streaks (engine uses current mask, DECISIONS #17); count/duration sheets allow above-target values; heatmap cell taps open the same log sheet for past days; widget tests leak in-memory DB — db.close() hangs in fake-async teardown (DECISIONS #19); _combineLatest replaces asyncExpand which stalls on never-completing drift streams (DECISIONS #18).
+
 ## 2026-12-07 — Devin — fix/completion-rate-today
 
 - Task: Owner correction — completionRate must leave a pending today out of both numbers (counts only once done).

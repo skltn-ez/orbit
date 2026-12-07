@@ -1,14 +1,36 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 
-const _todayEmpty = 'Your day is empty — habits arrive in Phase 2.';
+const _todayEmpty =
+    'No habits yet — add your first one to start your day.';
 const _fuelEmpty = 'No meals logged — nutrition tracking arrives in Phase 3.';
 
 Future<void> _pumpApp(WidgetTester tester) async {
-  await tester.pumpWidget(ProviderScope(child: OrbitApp(router: buildOrbitRouter())));
+  // In-memory DB is not closed: db.close() hangs in a widget test's
+  // fake-async zone (it awaits drift's stream-cleanup timers).
+  final db = AppDatabase.test(NativeDatabase.memory());
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      child: OrbitApp(router: buildOrbitRouter()),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Unmounts the app and flushes drift's stream-cancel timer. Must be the
+/// last call in every testWidgets (see habit_screens_test.dart).
+Future<void> _disposeApp(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  // pumpAndSettle keeps elapsing fake time until no frames are scheduled,
+  // which fires every chained drift stream-cancel timer.
   await tester.pumpAndSettle();
 }
 
@@ -42,6 +64,7 @@ void main() {
     // Committed: Fuel stays, Today is gone.
     expect(find.text(_fuelEmpty), findsOneWidget);
     expect(find.text(_todayEmpty), findsNothing);
+    await _disposeApp(tester);
   });
 
   testWidgets('vertical leave cancels back to the original tab', (
@@ -69,5 +92,6 @@ void main() {
     expect(find.text(_todayEmpty), findsOneWidget);
     expect(find.text('No transactions yet — budgeting arrives in Phase 4.'),
         findsNothing);
+    await _disposeApp(tester);
   });
 }

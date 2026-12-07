@@ -30,6 +30,63 @@ Habit? _findHabit(List<Habit> habits, int id) {
   return null;
 }
 
+/// Combines two watch streams "latest of each": emits [combine] whenever
+/// either stream emits, once both have produced a value.
+///
+/// `Stream.asyncExpand` cannot be used here — it only consumes the next
+/// outer event after the inner stream completes, and drift watch streams
+/// never complete, so habit inserts/edits would never propagate.
+Stream<R> _combineLatest<A, B, R>(
+  Stream<A> streamA,
+  Stream<B> streamB,
+  R Function(A a, B b) combine,
+) {
+  late StreamController<R> controller;
+  late StreamSubscription<A> subA;
+  late StreamSubscription<B> subB;
+  A? valueA;
+  B? valueB;
+  var hasA = false;
+  var hasB = false;
+
+  void tryEmit() {
+    if (hasA && hasB) {
+      controller.add(combine(valueA as A, valueB as B));
+    }
+  }
+
+  controller = StreamController<R>(
+    onListen: () {
+      subA = streamA.listen((v) {
+        valueA = v;
+        hasA = true;
+        tryEmit();
+      });
+      subB = streamB.listen((v) {
+        valueB = v;
+        hasB = true;
+        tryEmit();
+      });
+    },
+    onCancel: () async {
+      await subA.cancel();
+      await subB.cancel();
+    },
+  );
+  return controller.stream;
+}
+
+/// All habits including archived (for detail/manage screens).
+final allHabitsProvider = StreamProvider<List<Habit>>(
+  (ref) => ref.watch(habitRepositoryProvider).watchHabits(includeArchived: true),
+);
+
+/// All logs for one habit (for the detail screen's heatmap sheet lookups).
+final habitLogsProvider = StreamProvider.family<List<HabitLog>, int>(
+  (ref, habitId) =>
+      ref.watch(habitRepositoryProvider).watchHabitLogs(habitId),
+);
+
 /// Stats for one habit (works for archived habits too — their own stats
 /// stay computable). Null while the habit does not exist.
 final habitStatsProvider = StreamProvider.family<HabitStats?, int>((
@@ -38,18 +95,19 @@ final habitStatsProvider = StreamProvider.family<HabitStats?, int>((
 ) {
   final repo = ref.watch(habitRepositoryProvider);
   final clock = ref.watch(clockProvider);
-  return repo.watchHabits(includeArchived: true).asyncExpand((habits) {
-    final habit = _findHabit(habits, habitId);
-    if (habit == null) return Stream<HabitStats?>.value(null);
-    final info = _toInfo(habit);
-    return repo.watchHabitLogs(habitId).map(
-      (logs) => computeHabitStats(
-        info,
+  return _combineLatest(
+    repo.watchHabits(includeArchived: true),
+    repo.watchHabitLogs(habitId),
+    (habits, logs) {
+      final habit = _findHabit(habits, habitId);
+      if (habit == null) return null;
+      return computeHabitStats(
+        _toInfo(habit),
         _logsByDay(logs),
         KathmanduDay.dayKey(clock()),
-      ),
-    );
-  });
+      );
+    },
+  );
 });
 
 /// Heatmap cells for one habit over the last [weeks] weeks.
@@ -60,20 +118,63 @@ final habitHeatmapProvider =
     ) {
       final repo = ref.watch(habitRepositoryProvider);
       final clock = ref.watch(clockProvider);
-      return repo.watchHabits(includeArchived: true).asyncExpand((habits) {
-        final habit = _findHabit(habits, params.habitId);
-        if (habit == null) return Stream<List<HeatmapCell>>.value(const []);
-        final info = _toInfo(habit);
-        return repo.watchHabitLogs(params.habitId).map(
-          (logs) => habitHeatmap(
-            info,
+      return _combineLatest(
+        repo.watchHabits(includeArchived: true),
+        repo.watchHabitLogs(params.habitId),
+        (habits, logs) {
+          final habit = _findHabit(habits, params.habitId);
+          if (habit == null) return const <HeatmapCell>[];
+          return habitHeatmap(
+            _toInfo(habit),
             _logsByDay(logs),
             KathmanduDay.dayKey(clock()),
             weeks: params.weeks,
-          ),
-        );
-      });
+          );
+        },
+      );
     });
+
+/// Everything the Today tab needs in one stream: active habits split into
+/// scheduled-today vs not, plus today's logs keyed by habit id.
+class TodayHabitBoard {
+  const TodayHabitBoard({
+    required this.scheduled,
+    required this.unscheduled,
+    required this.logsByHabit,
+  });
+
+  /// Active habits scheduled today, in sortOrder order.
+  final List<Habit> scheduled;
+
+  /// Active habits NOT scheduled today (collapsed section).
+  final List<Habit> unscheduled;
+
+  /// Today's logs keyed by habit id.
+  final Map<int, HabitLog> logsByHabit;
+}
+
+final todayHabitBoardProvider = StreamProvider<TodayHabitBoard>((ref) {
+  final repo = ref.watch(habitRepositoryProvider);
+  final clock = ref.watch(clockProvider);
+  final today = KathmanduDay.dayKey(clock());
+  return _combineLatest(
+    repo.watchHabits(),
+    repo.watchLogsForDay(today),
+    (habits, logs) {
+      final scheduled = <Habit>[];
+      final unscheduled = <Habit>[];
+      for (final habit in habits) {
+        (isScheduledDay(_toInfo(habit), today) ? scheduled : unscheduled)
+            .add(habit);
+      }
+      return TodayHabitBoard(
+        scheduled: scheduled,
+        unscheduled: unscheduled,
+        logsByHabit: {for (final log in logs) log.habitId: log},
+      );
+    },
+  );
+});
 
 /// "X of Y done" for active habits scheduled today.
 class TodayHabitsSummary {
@@ -91,18 +192,15 @@ final todayHabitsSummaryProvider = StreamProvider<TodayHabitsSummary>((
 ) {
   final repo = ref.watch(habitRepositoryProvider);
   final clock = ref.watch(clockProvider);
-  return repo.watchHabits().asyncExpand((habits) {
-    final today = KathmanduDay.dayKey(clock());
-    final scheduled = [
-      for (final habit in habits)
-        if (isScheduledDay(_toInfo(habit), today)) habit,
-    ];
-    if (scheduled.isEmpty) {
-      return Stream<TodayHabitsSummary>.value(
-        const TodayHabitsSummary(scheduled: 0, done: 0),
-      );
-    }
-    return repo.watchLogsForDay(today).map((logs) {
+  final today = KathmanduDay.dayKey(clock());
+  return _combineLatest(
+    repo.watchHabits(),
+    repo.watchLogsForDay(today),
+    (habits, logs) {
+      final scheduled = [
+        for (final habit in habits)
+          if (isScheduledDay(_toInfo(habit), today)) habit,
+      ];
       final doneIds = <int>{};
       for (final log in logs) {
         for (final habit in scheduled) {
@@ -116,6 +214,6 @@ final todayHabitsSummaryProvider = StreamProvider<TodayHabitsSummary>((
         scheduled: scheduled.length,
         done: doneIds.length,
       );
-    });
-  });
+    },
+  );
 });

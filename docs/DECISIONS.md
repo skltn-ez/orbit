@@ -33,3 +33,9 @@ Numbered, short. Each: decision · why · don't change unless.
 15. **Heatmap intensity**: null = unscheduled/future/before-start (UI dims); 0 = scheduled not done; 1 = partial <50% of target; 2 = ≥50% but not done; 3 = done. Cells are Mon–Sun week aligned, ending today.
 
 16. **completionRate leaves a pending today out of both numbers** — today counts only once done (same rule as streaks). Don't count it as a scheduled-but-undone day in the denominator.
+
+17. **Editing a habit's schedule recalculates all streaks.** The engine always evaluates the CURRENT scheduleMask over the full history — past streaks are not preserved per-era. The edit form shows "Past streaks are recalculated with the new schedule." Don't add per-era masks without a schema change.
+
+18. **Combine-latest, never asyncExpand, for multi-stream providers.** Drift watch streams never complete, so `Stream.asyncExpand` stalls forever waiting for the outer stream. `_combineLatest` in habit_providers.dart subscribes to both streams and emits on either update. Reuse that helper for any future provider needing 2+ live inputs.
+
+19. **Widget tests must NOT close the in-memory drift DB.** `db.close()` awaits drift's stream-cleanup timers, which cannot fire inside a widget test's fake-async zone — the teardown hangs forever. Leak the in-memory DB instead; unmount the app and `pumpAndSettle()` so the cancel timers fire before test end.

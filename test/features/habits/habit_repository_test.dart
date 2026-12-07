@@ -94,6 +94,18 @@ void main() {
     expect(await db.select(db.habitLogs).get(), isEmpty);
   });
 
+  test('reorderHabits writes sortOrder by list position', () async {
+    final a = await repo.createHabit(name: 'A', kind: 'check');
+    final b = await repo.createHabit(name: 'B', kind: 'check');
+    final c = await repo.createHabit(name: 'C', kind: 'check');
+    await repo.reorderHabits([c, a, b]);
+    final habits = await repo.getHabits();
+    final byName = {for (final h in habits) h.name: h.sortOrder};
+    expect(byName['C'], 0);
+    expect(byName['A'], 1);
+    expect(byName['B'], 2);
+  });
+
   test('archive/unarchive round-trips', () async {
     final id = await repo.createHabit(name: 'Gym', kind: 'check');
     await repo.archiveHabit(id);
