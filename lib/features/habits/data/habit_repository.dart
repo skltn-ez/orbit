@@ -43,8 +43,17 @@ class HabitRepository {
     int? target,
     String? unit,
     int scheduleMask = 127,
-    int sortOrder = 0,
-  }) {
+    int? sortOrder,
+  }) async {
+    // New habits go to the end of the list unless an explicit order is given.
+    var order = sortOrder;
+    if (order == null) {
+      final maxOrder = await (_db.selectOnly(_db.habits)
+            ..addColumns([_db.habits.sortOrder.max()]))
+          .getSingle()
+          .then((row) => row.read(_db.habits.sortOrder.max()));
+      order = (maxOrder ?? -1) + 1;
+    }
     return _db
         .into(_db.habits)
         .insert(
@@ -55,7 +64,7 @@ class HabitRepository {
             target: Value(target),
             unit: Value(unit),
             scheduleMask: Value(scheduleMask),
-            sortOrder: Value(sortOrder),
+            sortOrder: Value(order),
             createdAt: _nowMs,
           ),
         );
@@ -70,14 +79,24 @@ class HabitRepository {
     String? unit,
     int? scheduleMask,
     int? sortOrder,
+    bool clearTarget = false,
+    bool clearUnit = false,
   }) {
     return (_db.update(_db.habits)..where((t) => t.id.equals(id))).write(
       HabitsCompanion(
         name: name == null ? const Value.absent() : Value(name),
         icon: icon == null ? const Value.absent() : Value(icon),
         kind: kind == null ? const Value.absent() : Value(kind),
-        target: target == null ? const Value.absent() : Value(target),
-        unit: unit == null ? const Value.absent() : Value(unit),
+        target: clearTarget
+            ? const Value<int?>(null)
+            : target == null
+            ? const Value.absent()
+            : Value(target),
+        unit: clearUnit
+            ? const Value<String?>(null)
+            : unit == null
+            ? const Value.absent()
+            : Value(unit),
         scheduleMask: scheduleMask == null
             ? const Value.absent()
             : Value(scheduleMask),
@@ -86,6 +105,20 @@ class HabitRepository {
             : Value(sortOrder),
       ),
     );
+  }
+
+  /// Persists a new manual order: [orderedIds] gets sortOrder 0,1,2,…
+  /// Habits not listed keep their existing sortOrder.
+  Future<void> reorderHabits(List<int> orderedIds) {
+    return _db.batch((b) {
+      for (var i = 0; i < orderedIds.length; i++) {
+        b.update(
+          _db.habits,
+          HabitsCompanion(sortOrder: Value(i)),
+          where: (t) => t.id.equals(orderedIds[i]),
+        );
+      }
+    });
   }
 
   /// Soft delete — the habit keeps its logs.
