@@ -4,7 +4,19 @@ import 'package:drift_flutter/drift_flutter.dart';
 part 'app_database.g.dart';
 part 'tables.dart';
 
-@DriftDatabase(tables: [AppMeta])
+@DriftDatabase(
+  tables: [
+    AppMeta,
+    Habits,
+    HabitLogs,
+    Profile,
+    WeightEntries,
+    FoodEntries,
+    MoneyCategories,
+    Transactions,
+    MonthlyBudgets,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   /// Production constructor — opens the on-device SQLite database.
   AppDatabase() : super(driftDatabase(name: 'orbit'));
@@ -13,5 +25,73 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _seedDefaultMoneyCategories();
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        // v1 had only app_meta; create every other table, then indexes.
+        final entities = allSchemaEntities.toList();
+        for (final e in entities.whereType<TableInfo>()) {
+          if (e.actualTableName != appMeta.actualTableName) {
+            await m.createTable(e);
+          }
+        }
+        for (final e in entities.where((e) => e is! TableInfo)) {
+          await m.create(e);
+        }
+        await _seedDefaultMoneyCategories();
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
+
+  Future<void> _seedDefaultMoneyCategories() {
+    const expenseSeeds = [
+      ('Food', 'utensils'),
+      ('Transport', 'car'),
+      ('Bills', 'receipt'),
+      ('Shopping', 'shopping-bag'),
+      ('Health', 'heart-pulse'),
+      ('Education', 'graduation-cap'),
+      ('Other', 'tag'),
+    ];
+    const incomeSeeds = [
+      ('Salary/Tuition', 'banknote'),
+      ('Other', 'circle-plus'),
+    ];
+    return batch((b) {
+      var order = 0;
+      for (final (name, icon) in expenseSeeds) {
+        b.insert(
+          moneyCategories,
+          MoneyCategoriesCompanion.insert(
+            name: name,
+            icon: Value(icon),
+            kind: 'expense',
+            sortOrder: Value(order++),
+          ),
+        );
+      }
+      order = 0;
+      for (final (name, icon) in incomeSeeds) {
+        b.insert(
+          moneyCategories,
+          MoneyCategoriesCompanion.insert(
+            name: name,
+            icon: Value(icon),
+            kind: 'income',
+            sortOrder: Value(order++),
+          ),
+        );
+      }
+    });
+  }
 }
