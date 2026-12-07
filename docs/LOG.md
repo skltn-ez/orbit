@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-07 — Devin — chore/app-icon
+
+- Task: Custom launcher icon for Orbit.
+- Changed: android/app/src/main/res mipmap icons (legacy PNGs all densities + adaptive foreground PNGs + mipmap-anydpi-v26/ic_launcher.xml + values/colors.xml); scripts/make_icon.py generator.
+- Commits: <this commit>
+- Checks: release build PASS · installed on A24 via adb install -r PASS (analyze/tests unaffected — resources only)
+- Notes: design = Blocks palette — ground #121214 bg, lilac #C4B5FD planet, habit-mid #8B7BD0 orbit ring, ink #F4F4F5 moon; adaptive icon + monochrome layer for Android 13+ themed icons; legacy PNGs kept for API <26.
+
 ## 2026-12-07 — Devin — phase/2b-habit-screens
 
 - Task: Phase 2b — habit screens on top of the Phase 2 engine (Today rows, log sheet, add/edit form, detail+heatmap, manage/reorder/archive) + owner code tour.
