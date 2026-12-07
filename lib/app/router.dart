@@ -2,6 +2,9 @@ import 'package:go_router/go_router.dart';
 
 import '../app/shell.dart';
 import '../features/fuel/ui/fuel_screen.dart';
+import '../features/habits/ui/habit_detail_screen.dart';
+import '../features/habits/ui/habit_form_screen.dart';
+import '../features/habits/ui/manage_habits_screen.dart';
 import '../features/insights/ui/insights_screen.dart';
 import '../features/plan/ui/plan_screen.dart';
 import '../features/settings/ui/about_screen.dart';
@@ -66,6 +69,26 @@ GoRouter buildOrbitRouter() => GoRouter(
           ],
         ),
       ],
+    ),
+    GoRoute(
+      path: '/habit/new',
+      builder: (context, state) => const HabitFormScreen(),
+    ),
+    GoRoute(
+      path: '/habits/manage',
+      builder: (context, state) => const ManageHabitsScreen(),
+    ),
+    GoRoute(
+      path: '/habit/:id/edit',
+      builder: (context, state) => HabitFormScreen(
+        habitId: int.parse(state.pathParameters['id']!),
+      ),
+    ),
+    GoRoute(
+      path: '/habit/:id',
+      builder: (context, state) => HabitDetailScreen(
+        habitId: int.parse(state.pathParameters['id']!),
+      ),
     ),
     GoRoute(
       path: '/settings',
