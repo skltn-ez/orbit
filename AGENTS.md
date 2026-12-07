@@ -4,6 +4,20 @@ Personal Android app: a day tracker where every part of life owns a colour
 (design: `docs/design/DESIGN-SYSTEM.md` + `docs/design/tokens.json` — the
 design source of truth). Repo: github.com/skltn-ez/orbit.
 
+## Start here
+
+1. Read `docs/STATUS.md` (where we are), then `docs/DECISIONS.md` (why
+   things are the way they are), then the current phase spec
+   (`docs/phase<N>/SPEC.md`).
+2. Finish line for every task:
+   `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1`
+   must be green (analyze + tests + release build; `-Install` also installs).
+3. Every session must end with a `docs/LOG.md` entry; update
+   `docs/STATUS.md` if the phase state changed.
+4. One agent per folder at a time — use `git worktree` for parallel work.
+5. Never edit drift schema/migrations without a migration test
+   (`test/drift/`).
+
 ## Rules
 
 - Spec-first: behaviour specs live in `C:\dev\flightdeck\docs` and
