@@ -227,8 +227,40 @@ void main() {
         '2026-03-14',
         today,
       );
-      // Scheduled days 03-08..03-14 = 7; done = 3.
-      expect(rate, closeTo(3 / 7, 1e-9));
+      // Scheduled days 03-08..03-13 = 6 (pending today excluded);
+      // done = 3.
+      expect(rate, 0.5);
+    });
+
+    test('today done counts; today pending is left out of both numbers', () {
+      final h = habit(createdAtMs: createdMs);
+      final pending = completionRate(
+        h,
+        logs(['2026-03-13']),
+        '2026-03-13',
+        '2026-03-14',
+        today, // 03-14 not logged -> excluded entirely
+      );
+      expect(pending, 1.0); // only 03-13 counts: 1 scheduled, 1 done
+
+      final doneToday = completionRate(
+        h,
+        logs(['2026-03-13', '2026-03-14']),
+        '2026-03-13',
+        '2026-03-14',
+        today, // 03-14 done -> counts in both numbers
+      );
+      expect(doneToday, 1.0); // 2 scheduled, 2 done
+
+      // Pending today with nothing else scheduled -> still null.
+      final onlyToday = completionRate(
+        habit(mask: 64, createdAtMs: createdMs), // Sundays only; today is Sat
+        const {},
+        '2026-03-14',
+        '2026-03-14',
+        today,
+      );
+      expect(onlyToday, isNull);
     });
 
     test('future days in range are ignored', () {
@@ -362,7 +394,8 @@ void main() {
       expect(stats.bestStreak, 6);
       expect(stats.todayScheduled, isTrue);
       expect(stats.todayDone, isFalse); // today not logged yet
-      expect(stats.completion7d, closeTo(6 / 7, 1e-9));
+      // Pending today is excluded: 6 scheduled days (03-08..03-13), all done.
+      expect(stats.completion7d, 1.0);
       expect(stats.completion30d, isNotNull);
     });
 

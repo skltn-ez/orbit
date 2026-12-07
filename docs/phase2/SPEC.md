@@ -76,8 +76,9 @@ and pure functions of them (via `core/time/kathmandu_day.dart`).
    day = `min(dayKey(createdAtMs), earliest log day)` when `createdAtMs`
    exists, else earliest log day, else today (empty habit → streak 0).
 5. **completionRate(from, to)**: done scheduled days ÷ scheduled days in
-   the inclusive range, counting only days ≤ today (future ignored).
-   Returns `null` when the range contains zero scheduled days.
+   the inclusive range, ignoring days after today. Today counts only if
+   already done — a pending today is left out of both numbers. Returns
+   `null` when the counted range holds zero scheduled days.
 6. **Archived** habits still compute their own stats; they are excluded
    only from *aggregate* views (today summary).
 7. All day math via `KathmanduDay` — Asia/Kathmandu, UTC+05:45, no DST.
@@ -101,7 +102,8 @@ bool isScheduledDay(HabitInfo habit, String dayKey);
 );
 
 /// Fraction 0..1 of scheduled days done in [fromDay]..[toDay] inclusive,
-/// ignoring days after [todayDay]. Null when no scheduled days in range.
+/// ignoring days after [todayDay]; a pending today counts in neither
+/// number. Null when no scheduled days in range.
 double? completionRate(
   HabitInfo habit,
   Map<String, int> logsByDay,
