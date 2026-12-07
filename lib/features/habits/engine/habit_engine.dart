@@ -1,0 +1,318 @@
+/// Pure-Dart habits engine — streaks, completion rates and heatmaps.
+///
+/// No Flutter imports, no drift/DB imports. Inputs are plain [HabitInfo] /
+/// [HabitLogInfo] values; callers adapt drift rows. All day math uses
+/// 'YYYY-MM-DD' day keys in Asia/Kathmandu (see docs/phase2/SPEC.md).
+library;
+
+import '../../../core/time/kathmandu_day.dart';
+
+/// Snapshot of the habit fields the engine needs.
+class HabitInfo {
+  const HabitInfo({
+    required this.id,
+    required this.kind,
+    required this.scheduleMask,
+    this.target,
+    this.createdAtMs,
+    this.archivedAtMs,
+  });
+
+  final int id;
+
+  /// 'check' | 'count' | 'duration'.
+  final String kind;
+
+  /// Goal amount for count/duration; null for check.
+  final int? target;
+
+  /// Weekday bitmask: Mon=1, Tue=2, Wed=4, Thu=8, Fri=16, Sat=32, Sun=64.
+  final int scheduleMask;
+
+  /// UTC ms when the habit was created (null = unknown).
+  final int? createdAtMs;
+
+  /// UTC ms when archived (null = active). Archived habits still compute
+  /// their own stats; aggregates must exclude them.
+  final int? archivedAtMs;
+}
+
+/// One day's logged value for a habit.
+class HabitLogInfo {
+  const HabitLogInfo({required this.day, required this.value});
+
+  /// 'YYYY-MM-DD' in Kathmandu time.
+  final String day;
+  final int value;
+}
+
+/// One heatmap cell. [intensity] is null for unscheduled or future days
+/// (UI should dim those); otherwise 0..3 per the SPEC thresholds.
+class HeatmapCell {
+  const HeatmapCell({required this.day, required this.intensity});
+
+  final String day;
+  final int? intensity;
+}
+
+/// Stats bundle returned by [computeHabitStats].
+class HabitStats {
+  const HabitStats({
+    required this.currentStreak,
+    required this.bestStreak,
+    required this.todayDone,
+    required this.todayScheduled,
+    required this.completion7d,
+    required this.completion30d,
+  });
+
+  final int currentStreak;
+  final int bestStreak;
+
+  /// Today is a scheduled day AND its target was met.
+  final bool todayDone;
+
+  /// Today falls on the habit's schedule at all.
+  final bool todayScheduled;
+
+  /// Fraction (0..1) of scheduled days done in the last 7 / 30 days,
+  /// counting today. Null when the window holds no scheduled days.
+  final double? completion7d;
+  final double? completion30d;
+}
+
+// ---------------------------------------------------------------------------
+// Day-key helpers (calendar math only — immune to device time zones/DST)
+// ---------------------------------------------------------------------------
+
+DateTime _dateOf(String dayKey) => KathmanduDay.fromDayKey(dayKey)!;
+
+String _keyOf(DateTime d) {
+  final m = d.month.toString().padLeft(2, '0');
+  final day = d.day.toString().padLeft(2, '0');
+  return '${d.year}-$m-$day';
+}
+
+/// Adds [n] calendar days to a 'YYYY-MM-DD' key (n may be negative).
+String addDays(String dayKey, int n) {
+  final d = _dateOf(dayKey);
+  return _keyOf(DateTime(d.year, d.month, d.day + n));
+}
+
+/// Weekday of a day key: Mon=1 … Sun=7 (DateTime.weekday convention).
+int weekdayOf(String dayKey) => _dateOf(dayKey).weekday;
+
+/// Monday of the week containing [dayKey].
+String mondayOfWeek(String dayKey) => addDays(dayKey, -(weekdayOf(dayKey) - 1));
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+/// Is [value] enough for [habit] on a given day?
+/// check -> value >= 1; count/duration -> value >= target (no target = never).
+bool habitDayDone(HabitInfo habit, int value) {
+  if (habit.kind == 'check') return value >= 1;
+  final target = habit.target;
+  if (target == null) return false;
+  return value >= target;
+}
+
+/// Is [dayKey] a scheduled day for [habit]?
+bool isScheduledDay(HabitInfo habit, String dayKey) {
+  final bit = 1 << (weekdayOf(dayKey) - 1);
+  return (habit.scheduleMask & bit) != 0;
+}
+
+/// First day the habit can count: earliest of its creation day and its
+/// first log day. Null when neither exists (brand-new habit, no logs).
+String? _startDay(HabitInfo habit, Map<String, int> logsByDay) {
+  String? start;
+  final createdMs = habit.createdAtMs;
+  if (createdMs != null) {
+    start = KathmanduDay.dayKey(
+      DateTime.fromMillisecondsSinceEpoch(createdMs, isUtc: true),
+    );
+  }
+  if (logsByDay.isNotEmpty) {
+    final firstLog = logsByDay.keys.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+    if (start == null || firstLog.compareTo(start) < 0) start = firstLog;
+  }
+  return start;
+}
+
+/// Whether [dayKey] counts as done for streak/rate purposes: it must be on
+/// or after the start day, scheduled, logged, and meet the target.
+bool _countsDone(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String? startDay,
+  String dayKey,
+  String todayDay,
+) {
+  if (dayKey.compareTo(todayDay) > 0) return false;
+  if (startDay != null && dayKey.compareTo(startDay) < 0) return false;
+  if (!isScheduledDay(habit, dayKey)) return false;
+  final value = logsByDay[dayKey];
+  if (value == null) return false;
+  return habitDayDone(habit, value);
+}
+
+/// Current and best streaks in scheduled days.
+///
+/// Anchor: today if it is scheduled and done; otherwise the most recent
+/// scheduled day before today. Days after the anchor that were scheduled
+/// but not yet done (i.e. today pending) do not break the streak.
+({int current, int best}) habitStreaks(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String todayDay,
+) {
+  final startDay = _startDay(habit, logsByDay);
+  if (startDay == null || startDay.compareTo(todayDay) > 0) {
+    return (current: 0, best: 0);
+  }
+
+  bool done(String day) =>
+      _countsDone(habit, logsByDay, startDay, day, todayDay);
+
+  // Best streak: longest run of done scheduled days in [startDay, today].
+  var best = 0;
+  var run = 0;
+  for (var d = startDay; d.compareTo(todayDay) <= 0; d = addDays(d, 1)) {
+    if (!isScheduledDay(habit, d)) continue;
+    if (done(d)) {
+      run++;
+      if (run > best) best = run;
+    } else {
+      run = 0;
+    }
+  }
+
+  // Current streak: anchor on the reference scheduled day, then count back
+  // over consecutive done scheduled days.
+  String? anchor;
+  if (isScheduledDay(habit, todayDay) && done(todayDay)) {
+    anchor = todayDay;
+  } else {
+    var d = addDays(todayDay, -1);
+    while (d.compareTo(startDay) >= 0) {
+      if (isScheduledDay(habit, d)) {
+        anchor = d;
+        break;
+      }
+      d = addDays(d, -1);
+    }
+  }
+
+  var current = 0;
+  if (anchor != null) {
+    var d = anchor;
+    while (d.compareTo(startDay) >= 0) {
+      if (isScheduledDay(habit, d)) {
+        if (!done(d)) break;
+        current++;
+      }
+      // Unscheduled days are skipped — they neither count nor break.
+      d = addDays(d, -1);
+    }
+  }
+
+  return (current: current, best: best);
+}
+
+/// Fraction (0..1) of scheduled days done in [fromDay]..[toDay] inclusive,
+/// ignoring days after [todayDay] and days before the habit started.
+/// Null when the range holds zero scheduled days.
+double? completionRate(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String fromDay,
+  String toDay,
+  String todayDay,
+) {
+  final startDay = _startDay(habit, logsByDay);
+  var scheduled = 0;
+  var doneCount = 0;
+  for (
+    var d = fromDay;
+    d.compareTo(toDay) <= 0;
+    d = addDays(d, 1)
+  ) {
+    if (d.compareTo(todayDay) > 0) break;
+    if (startDay != null && d.compareTo(startDay) < 0) continue;
+    if (!isScheduledDay(habit, d)) continue;
+    scheduled++;
+    if (_countsDone(habit, logsByDay, startDay, d, todayDay)) doneCount++;
+  }
+  if (scheduled == 0) return null;
+  return doneCount / scheduled;
+}
+
+/// Heatmap cells aligned to Mon-Sun weeks, ending today.
+///
+/// Covers the `weeks` most recent weeks: complete past weeks plus the
+/// current week up to and including today. Intensity per SPEC:
+/// null = unscheduled/future/before habit start; 0 = scheduled not done;
+/// 1..2 = partial (count/duration); 3 = done.
+List<HeatmapCell> habitHeatmap(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String todayDay, {
+  int weeks = 12,
+}) {
+  final startDay = _startDay(habit, logsByDay);
+  final thisMonday = mondayOfWeek(todayDay);
+  final firstDay = addDays(thisMonday, -(weeks - 1) * 7);
+
+  int? intensityFor(String day) {
+    if (day.compareTo(todayDay) > 0) return null;
+    if (startDay != null && day.compareTo(startDay) < 0) return null;
+    if (!isScheduledDay(habit, day)) return null;
+    final value = logsByDay[day];
+    if (value == null || value <= 0) return 0;
+    if (habitDayDone(habit, value)) return 3;
+    final target = habit.target;
+    if (habit.kind == 'check' || target == null || target <= 0) return 0;
+    final fraction = value / target;
+    return fraction < 0.5 ? 1 : 2;
+  }
+
+  return [
+    for (var d = firstDay; d.compareTo(todayDay) <= 0; d = addDays(d, 1))
+      HeatmapCell(day: d, intensity: intensityFor(d)),
+  ];
+}
+
+/// Convenience bundle: streaks + today flags + 7d/30d completion.
+HabitStats computeHabitStats(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String todayDay,
+) {
+  final streaks = habitStreaks(habit, logsByDay, todayDay);
+  final todayValue = logsByDay[todayDay];
+  return HabitStats(
+    currentStreak: streaks.current,
+    bestStreak: streaks.best,
+    todayDone:
+        isScheduledDay(habit, todayDay) &&
+        todayValue != null &&
+        habitDayDone(habit, todayValue),
+    todayScheduled: isScheduledDay(habit, todayDay),
+    completion7d: completionRate(
+      habit,
+      logsByDay,
+      addDays(todayDay, -6),
+      todayDay,
+      todayDay,
+    ),
+    completion30d: completionRate(
+      habit,
+      logsByDay,
+      addDays(todayDay, -29),
+      todayDay,
+      todayDay,
+    ),
+  );
+}
