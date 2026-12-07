@@ -30,6 +30,9 @@ design source of truth). Repo: github.com/skltn-ez/orbit.
 - Time zone is **Asia/Kathmandu (UTC+5:45)**; all dates are local dates —
   use `lib/core/utils/local_clock.dart`, never raw `DateTime.now()` for
   user-facing dates.
+- PowerShell 5.1: `.ps1` scripts must be pure ASCII (no em-dashes/smart
+  quotes — PS 5.1 misreads UTF-8-no-BOM); read UTF-8 files with
+  `Get-Content -Encoding UTF8`.
 - No hard-coded colours or sizes in `lib/features/` — read
   `OrbitColors`/`OrbitText`/`OrbitSpace`/`OrbitRadius` via
   `context.orbitColors` etc. Area colour is passed into shared components,

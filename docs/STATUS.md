@@ -16,12 +16,14 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Phase 2 — habits engine (owner-guided). Behaviour spec lives in
-`C:\dev\streak-plus\docs\plus` and `C:\dev\flightdeck\docs` (READ-ONLY).
-First concrete tasks:
+Phase 2 — habits engine. Split into two steps:
 
-1. `docs/phase2/SPEC.md` — habit CRUD UI + daily check-off + streak/heatmap spec.
-2. Habit list screen on Today tab wired to `HabitRepository`.
+- (a) Engine — streak/completion/heatmap logic + providers + tests
+  (**this phase**, pure Dart, no UI).
+- (b) Today/habit screens — separate later step, guided walkthrough.
+
+Behaviour spec lives in `C:\dev\streak-plus\docs\plus` and
+`C:\dev\flightdeck\docs` (READ-ONLY). First task: `docs/phase2/SPEC.md`.
 
 ## Known issues / open items
 
