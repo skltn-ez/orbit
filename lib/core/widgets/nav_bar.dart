@@ -33,19 +33,35 @@ enum OrbitTab {
 /// border, `radius-lg`. The active tab shows a `habit` pill with `on-block`
 /// icon and label; inactive tabs are `muted`.
 ///
-/// Press-and-drag across the bar previews tabs live — the pill follows the
-/// finger with haptic ticks and the tab only changes on release.
-/// Reduce-motion users get an instant pill.
+/// Press-and-drag previews tabs live: the highlighted slot is the tab
+/// directly under the finger's x position (absolute position, not a swipe
+/// delta), the body previews that tab via [onPreviewChanged], and the real
+/// navigation commits on release via [onPreviewEnded]. Leaving the bar
+/// vertically by more than its height, or a cancelled drag, reverts to the
+/// tab that was active before the drag started. One haptic tick per slot
+/// change; reduce-motion users get an instant pill.
 class OrbitNavBar extends StatefulWidget {
   const OrbitNavBar({
     required this.currentIndex,
     required this.onSelected,
+    this.onPreviewChanged,
+    this.onPreviewEnded,
     super.key,
   });
 
-  /// Index into [OrbitTab.values].
+  /// Index into [OrbitTab.values] of the committed tab.
   final int currentIndex;
+
+  /// Tap on a tab (unchanged behaviour).
   final ValueChanged<int> onSelected;
+
+  /// Called during a drag whenever the highlighted slot changes.
+  final ValueChanged<int>? onPreviewChanged;
+
+  /// Called once when a drag finishes. [index] is the slot under the finger
+  /// on release (commit), or null when the drag was cancelled — the caller
+  /// must then restore [currentIndex]'s content.
+  final ValueChanged<int?>? onPreviewEnded;
 
   /// Visual height of the bar; the shell insets it 16px from the edges.
   static const double height = 68;
@@ -55,42 +71,67 @@ class OrbitNavBar extends StatefulWidget {
 }
 
 class _OrbitNavBarState extends State<OrbitNavBar> {
-  /// Tab being previewed while dragging, or -1 when idle.
+  /// Tab highlighted under the finger while dragging, or -1 when idle.
   int _preview = -1;
-  int _dragStart = 0;
-  double _dragDistance = 0;
   double _itemWidth = 0;
 
-  static const int _count = 5;
+  static const int _count = 5; // OrbitTab.values.length
 
   int get _displayIndex =>
       _preview >= 0 ? _preview : widget.currentIndex;
 
-  void _onDragStart(DragStartDetails _) {
-    setState(() {
-      _preview = widget.currentIndex;
-      _dragStart = widget.currentIndex;
-      _dragDistance = 0;
-    });
+  int _slotFor(double dx) {
+    if (_itemWidth <= 0) return widget.currentIndex;
+    return (dx / _itemWidth).floor().clamp(0, _count - 1);
+  }
+
+  void _highlight(int slot) {
+    if (slot == _preview) return;
+    HapticFeedback.selectionClick();
+    setState(() => _preview = slot);
+    widget.onPreviewChanged?.call(slot);
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    _preview = widget.currentIndex;
+    _highlight(_slotFor(details.localPosition.dx));
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
-    if (_itemWidth <= 0) return;
-    _dragDistance += details.delta.dx;
-    // Dragging left (negative dx) previews the next tab.
-    final next = (_dragStart - (_dragDistance / _itemWidth).round())
-        .clamp(0, _count - 1);
-    if (next != _preview) {
-      HapticFeedback.selectionClick();
-      setState(() => _preview = next);
+    // Cancel when the finger leaves the bar vertically by more than the
+    // bar's height.
+    final dy = details.localPosition.dy;
+    if (dy < -OrbitNavBar.height || dy > OrbitNavBar.height * 2) {
+      _finishDrag(null);
+      return;
     }
+    _highlight(_slotFor(details.localPosition.dx));
   }
 
   void _onDragEnd(DragEndDetails _) {
-    final target = _preview;
-    setState(() => _preview = -1);
-    if (target >= 0 && target != widget.currentIndex) {
-      widget.onSelected(target);
+    final slot = _preview;
+    _finishDrag(slot >= 0 ? slot : null);
+  }
+
+  void _onDragCancel() => _finishDrag(null);
+
+  void _finishDrag(int? slot) {
+    if (slot == null) {
+      setState(() => _preview = -1);
+    }
+    // On commit, keep _preview until the parent's currentIndex catches up
+    // (cleared in didUpdateWidget) so the pill does not flicker back.
+    if (slot == widget.currentIndex) {
+      setState(() => _preview = -1);
+    }
+    widget.onPreviewEnded?.call(slot);
+  }
+
+  @override
+  void didUpdateWidget(covariant OrbitNavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_preview >= 0 && widget.currentIndex == _preview) {
+      _preview = -1;
     }
   }
 
@@ -111,7 +152,7 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
           onHorizontalDragStart: _onDragStart,
           onHorizontalDragUpdate: _onDragUpdate,
           onHorizontalDragEnd: _onDragEnd,
-          onHorizontalDragCancel: () => setState(() => _preview = -1),
+          onHorizontalDragCancel: _onDragCancel,
           child: Container(
             height: OrbitNavBar.height,
             decoration: BoxDecoration(
@@ -123,10 +164,11 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
               borderRadius: BorderRadius.circular(radius.radiusLg),
               child: Stack(
                 children: [
-                  // Selection pill — slides between tabs, follows the drag.
+                  // Selection pill — slides between tabs, follows the finger.
                   AnimatedPositioned(
-                    duration:
-                        reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
                     curve: Curves.easeOut,
                     left: _displayIndex * pillWidth,
                     top: space.space1,
@@ -135,8 +177,9 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: colors.habit,
-                        borderRadius:
-                            BorderRadius.circular(radius.radiusLg - space.space1),
+                        borderRadius: BorderRadius.circular(
+                          radius.radiusLg - space.space1,
+                        ),
                       ),
                     ),
                   ),

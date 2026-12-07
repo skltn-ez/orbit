@@ -12,14 +12,16 @@ import '../core/widgets/nav_bar.dart';
 
 /// App router. The five tabs live in a [StatefulShellRoute] so each keeps
 /// its own navigation state; Settings and About are pushed on top.
-final GoRouter orbitRouter = GoRouter(
+GoRouter buildOrbitRouter() => GoRouter(
   initialLocation: '/${OrbitTab.today.name}',
   routes: [
-    StatefulShellRoute.indexedStack(
+    StatefulShellRoute(
+      navigatorContainerBuilder: OrbitShell.branchContainer,
       builder: (context, state, navigationShell) =>
           OrbitShell(navigationShell: navigationShell),
       branches: [
         StatefulShellBranch(
+          preload: true,
           routes: [
             GoRoute(
               path: '/today',
@@ -28,6 +30,7 @@ final GoRouter orbitRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          preload: true,
           routes: [
             GoRoute(
               path: '/plan',
@@ -36,6 +39,7 @@ final GoRouter orbitRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          preload: true,
           routes: [
             GoRoute(
               path: '/fuel',
@@ -44,6 +48,7 @@ final GoRouter orbitRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          preload: true,
           routes: [
             GoRoute(
               path: '/wallet',
@@ -52,6 +57,7 @@ final GoRouter orbitRouter = GoRouter(
           ],
         ),
         StatefulShellBranch(
+          preload: true,
           routes: [
             GoRoute(
               path: '/insights',
@@ -71,3 +77,6 @@ final GoRouter orbitRouter = GoRouter(
     ),
   ],
 );
+
+/// Shared router instance used by the app.
+final GoRouter orbitRouter = buildOrbitRouter();
