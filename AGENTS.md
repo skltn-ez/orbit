@@ -27,6 +27,31 @@ design source of truth). Repo: github.com/skltn-ez/orbit.
 - `.gitignore` must keep covering: `*.jks`, `*.keystore`, `key.properties`,
   `local.properties`, `/build`, `*.apk`.
 
+## Commit identity
+
+- Every commit is authored and committed as the repo's configured git user.
+  Never set `--author`, never change `git config user.*`.
+- No "Co-authored-by:", "Generated with", "Devin" or any AI attribution
+  lines in commit messages, PR titles/bodies, tags or release notes.
+
+## Branching
+
+- `main` is always releasable. Work happens on `phase/<n>-<name>` or
+  `fix/<name>` branches, merged via PR with
+  `gh pr merge --merge --delete-branch`.
+- Tags and releases only on `main` after merge.
+
+## Data rules
+
+- Money: integer paisa (1 NPR = 100 paisa). Never double for money.
+- Calendar days: TEXT 'YYYY-MM-DD' in Asia/Kathmandu local time
+  (UTC+05:45, no DST), via one shared helper. Instants: INTEGER UTC
+  milliseconds.
+- All "now"/"today" go through an injectable Clock provider. Tests use a
+  fixed clock — never `DateTime.now()`.
+- Every schema change = schemaVersion bump + migration + schema dump +
+  migration test.
+
 ## Pipeline (every task)
 
 1. `flutter analyze` clean + `flutter test` FULLY green.

@@ -36,10 +36,19 @@ void main() {
     await db.validateDatabaseSchema();
   });
 
-  test('fresh database opens at schemaVersion 1', () async {
+  test('fresh database opens at schemaVersion 2', () async {
     final db = AppDatabase.test(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 1);
+    expect(db.schemaVersion, 2);
     await db.customSelect('SELECT 1').get();
+  });
+
+  test('v2 schema matches generated entities', () async {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.validateDatabaseSchema();
+    // Seeded categories exist on a fresh install too.
+    final categories = await db.select(db.moneyCategories).get();
+    expect(categories, hasLength(9));
   });
 }

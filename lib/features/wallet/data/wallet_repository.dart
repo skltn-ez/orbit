@@ -1,0 +1,184 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/db/app_database.dart';
+import '../../../core/db/providers.dart';
+import '../../../core/time/clock.dart';
+
+/// CRUD + watch streams for the Wallet tab: categories, transactions and
+/// monthly budgets. All money is integer paisa.
+class WalletRepository {
+  WalletRepository(this._db, this._clock);
+
+  final AppDatabase _db;
+  final Clock _clock;
+
+  int get _nowMs => _clock().millisecondsSinceEpoch;
+
+  // ---- categories ----
+
+  /// Categories (unarchived by default), by kind then sort order.
+  Stream<List<MoneyCategory>> watchCategories({
+    String? kind,
+    bool includeArchived = false,
+  }) {
+    final query = _db.select(_db.moneyCategories)
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.kind),
+        (t) => OrderingTerm.asc(t.sortOrder),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    if (kind != null) query.where((t) => t.kind.equals(kind));
+    if (!includeArchived) query.where((t) => t.archivedAt.isNull());
+    return query.watch();
+  }
+
+  Future<int> addCategory({
+    required String name,
+    String? icon,
+    required String kind,
+    int sortOrder = 0,
+  }) {
+    return _db
+        .into(_db.moneyCategories)
+        .insert(
+          MoneyCategoriesCompanion.insert(
+            name: name,
+            icon: Value(icon),
+            kind: kind,
+            sortOrder: Value(sortOrder),
+          ),
+        );
+  }
+
+  Future<void> archiveCategory(int id) {
+    return (_db.update(_db.moneyCategories)
+          ..where((t) => t.id.equals(id)))
+        .write(MoneyCategoriesCompanion(archivedAt: Value(_nowMs)));
+  }
+
+  Future<void> unarchiveCategory(int id) {
+    return (_db.update(_db.moneyCategories)
+          ..where((t) => t.id.equals(id)))
+        .write(const MoneyCategoriesCompanion(archivedAt: Value(null)));
+  }
+
+  /// Hard delete — fails (restrict) while transactions reference it.
+  Future<void> deleteCategory(int id) {
+    return (_db.delete(_db.moneyCategories)
+          ..where((t) => t.id.equals(id)))
+        .go();
+  }
+
+  // ---- transactions ----
+
+  /// Transactions, newest day first; optionally one day or one kind.
+  Stream<List<Transaction>> watchTransactions({
+    String? day,
+    String? kind,
+  }) {
+    final query = _db.select(_db.transactions)
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.day),
+        (t) => OrderingTerm.desc(t.id),
+      ]);
+    if (day != null) query.where((t) => t.day.equals(day));
+    if (kind != null) query.where((t) => t.kind.equals(kind));
+    return query.watch();
+  }
+
+  /// Records a transaction. [amountPaisa] must be positive; [kind] is
+  /// 'expense' or 'income'.
+  Future<int> addTransaction({
+    required String day,
+    required int amountPaisa,
+    required String kind,
+    required int categoryId,
+    String? note,
+  }) {
+    return _db
+        .into(_db.transactions)
+        .insert(
+          TransactionsCompanion.insert(
+            day: day,
+            amountPaisa: amountPaisa,
+            kind: kind,
+            categoryId: categoryId,
+            note: Value(note),
+            createdAt: _nowMs,
+          ),
+        );
+  }
+
+  Future<void> updateTransaction(
+    int id, {
+    String? day,
+    int? amountPaisa,
+    String? kind,
+    int? categoryId,
+    String? note,
+  }) {
+    return (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
+      TransactionsCompanion(
+        day: day == null ? const Value.absent() : Value(day),
+        amountPaisa: amountPaisa == null
+            ? const Value.absent()
+            : Value(amountPaisa),
+        kind: kind == null ? const Value.absent() : Value(kind),
+        categoryId: categoryId == null
+            ? const Value.absent()
+            : Value(categoryId),
+        note: note == null ? const Value.absent() : Value(note),
+      ),
+    );
+  }
+
+  Future<void> deleteTransaction(int id) {
+    return (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
+  }
+
+  // ---- monthly budgets ----
+
+  /// All budgets keyed by 'YYYY-MM'.
+  Stream<List<MonthlyBudget>> watchMonthlyBudgets() {
+    return (_db.select(_db.monthlyBudgets)
+          ..orderBy([(t) => OrderingTerm.asc(t.month)]))
+        .watch();
+  }
+
+  Stream<MonthlyBudget?> watchMonthlyBudget(String month) {
+    return (_db.select(_db.monthlyBudgets)
+          ..where((t) => t.month.equals(month))
+          ..limit(1))
+        .watchSingleOrNull();
+  }
+
+  /// Sets (or replaces) the budget for [month] ('YYYY-MM').
+  Future<void> setMonthlyBudget({
+    required String month,
+    required int amountPaisa,
+  }) {
+    return _db
+        .into(_db.monthlyBudgets)
+        .insert(
+          MonthlyBudgetsCompanion.insert(
+            month: month,
+            amountPaisa: amountPaisa,
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+  }
+
+  Future<void> deleteMonthlyBudget(String month) {
+    return (_db.delete(_db.monthlyBudgets)
+          ..where((t) => t.month.equals(month)))
+        .go();
+  }
+}
+
+final walletRepositoryProvider = Provider<WalletRepository>(
+  (ref) => WalletRepository(
+    ref.watch(appDatabaseProvider),
+    ref.watch(clockProvider),
+  ),
+);
