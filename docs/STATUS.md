@@ -4,24 +4,23 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 1 (data foundation) — **DONE**, merged to `main`.
-- Working branch: none — next work starts on `phase/2-habits` (or similar).
-- Version: `0.2.0+3`, tag `v0.2.0-phase1`.
+- Phase 2 (habits engine) — engine + providers DONE on `phase/2-habits`,
+  pending merge. Screens are a separate later step.
+- Version: `0.3.0+4` (this branch), last tag `v0.2.0-phase1`.
 
 ## Done
 
 - Phase 0 — scaffold, theme, widgets, 5-tab shell, empty screens → `v0.1.0-phase0`
 - Phase 0.1 — NavBar absolute-position drag-to-preview fix + OFL.txt → `v0.1.1-phase0`
 - Phase 1 — data foundation: schema v2 (8 tables + seeded categories), KathmanduDay/Clock/Paisa, 4 repositories → `v0.2.0-phase1`
+- Phase 2a — habits engine: pure-Dart streaks/completion/heatmap + providers (habitStatsProvider, habitHeatmapProvider, todayHabitsSummaryProvider), no UI → this branch
 
 ## Next
 
-Phase 2 — habits engine (owner-guided). Behaviour spec lives in
-`C:\dev\streak-plus\docs\plus` and `C:\dev\flightdeck\docs` (READ-ONLY).
-First concrete tasks:
-
-1. `docs/phase2/SPEC.md` — habit CRUD UI + daily check-off + streak/heatmap spec.
-2. Habit list screen on Today tab wired to `HabitRepository`.
+Phase 2b — Today/habit screens (guided walkthrough with Claude): habit
+list on Today tab, check-off UI, streak/heatmap display, wired to the
+Phase-2 providers. Behaviour spec: `C:\dev\streak-plus\docs\plus` +
+`C:\dev\flightdeck\docs` (READ-ONLY); engine rules: `docs/phase2/SPEC.md`.
 
 ## Known issues / open items
 

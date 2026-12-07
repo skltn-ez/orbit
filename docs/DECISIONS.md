@@ -25,3 +25,9 @@ Numbered, short. Each: decision · why · don't change unless.
 11. **NavBar drag = absolute position**: highlighted tab = slot under the finger's x (`localPosition.dx / itemWidth`), commit on release, revert on vertical-leave/cancel. Root cause of the Phase-0.1 inversion: the old code accumulated `details.delta.dx` swipe distance with the wrong sign (swipe-delta semantics, not position) and never previewed the body. Don't reintroduce delta-based or velocity-based tab selection.
 
 12. **go_router tab preview needs `preload: true`** on every StatefulShellBranch, else unvisited tabs have no navigator to preview. Don't remove preload.
+
+13. **Habit streaks count scheduled days only.** Unscheduled days neither break nor extend a streak; a log on an unscheduled day is ignored. Today pending does not break the streak — it anchors on the latest scheduled day ≤ today (today itself if already done). Don't "fix" this to calendar-day streaks.
+
+14. **Habit lifetime start = earliest of createdAt-day and first-log-day** (Kathmandu days). An early log is treated as evidence the habit existed earlier; `createdAt` bounds the window only when no earlier log exists. Archived habits keep computable stats but are excluded from aggregates (today summary).
+
+15. **Heatmap intensity**: null = unscheduled/future/before-start (UI dims); 0 = scheduled not done; 1 = partial <50% of target; 2 = ≥50% but not done; 3 = done. Cells are Mon–Sun week aligned, ending today.
