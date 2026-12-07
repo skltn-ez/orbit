@@ -221,9 +221,10 @@ bool _countsDone(
   return (current: current, best: best);
 }
 
-/// Fraction (0..1) of scheduled days done in [fromDay]..[toDay] inclusive,
-/// ignoring days after [todayDay] and days before the habit started.
-/// Null when the range holds zero scheduled days.
+/// Fraction (0..1) of scheduled days done in [fromDay]..[toDay] inclusive.
+/// Future days are ignored, and today counts only when already done — a
+/// pending today is left out of both numbers. Null when the range holds
+/// zero scheduled days.
 double? completionRate(
   HabitInfo habit,
   Map<String, int> logsByDay,
@@ -242,8 +243,10 @@ double? completionRate(
     if (d.compareTo(todayDay) > 0) break;
     if (startDay != null && d.compareTo(startDay) < 0) continue;
     if (!isScheduledDay(habit, d)) continue;
+    final isDone = _countsDone(habit, logsByDay, startDay, d, todayDay);
+    if (d == todayDay && !isDone) continue; // today pending: out of both
     scheduled++;
-    if (_countsDone(habit, logsByDay, startDay, d, todayDay)) doneCount++;
+    if (isDone) doneCount++;
   }
   if (scheduled == 0) return null;
   return doneCount / scheduled;

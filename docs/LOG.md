@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-07 — Devin — fix/completion-rate-today
+
+- Task: Owner correction — completionRate must leave a pending today out of both numbers (counts only once done).
+- Changed: habit_engine.dart completionRate; SPEC.md rule 5 + API note; engine tests updated + new pending-today cases; DECISIONS.md #16.
+- Commits: f648e8c (+ version bump)
+- Checks: analyze ✅ · tests 120 passed · build/install via check.ps1 (see below)
+- Notes: pending today was previously counted as scheduled-not-done in the denominator; now skipped entirely until done.
+
 ## 2026-12-07 — Devin — phase/2-habits
 
 - Task: Phase 2a — habits engine (pure Dart + providers, no UI).
