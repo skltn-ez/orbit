@@ -13,6 +13,57 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Claude — phase/8-todos-steps
+
+- Task: Phase 8 — schema v5 plus two features: to-dos on Today and habits
+  with sub-tasks ("steps"). One additive migration for both.
+- Changed:
+  - spec: `docs/phase8/SPEC.md` (owner's decided rules copied verbatim),
+    `docs/DECISIONS.md` #32 (to-dos) and #33 (steps: partial days count
+    as credit, a streak day still needs the full checklist).
+  - schema v5: `lib/core/db/tables.dart` (`Todos`, `HabitSteps`,
+    `HabitStepLogs`), `app_database.dart` (schemaVersion 5, one
+    `createTable`-only step), `drift_schema_v5.json`, regenerated
+    `test/drift/**/generated`, `test/drift/app_database_migration_test.dart`
+    (fresh = 5, new tables present), `test/drift/app_database/migration_test.dart`
+    (v4->v5 with rows in every table), `backup_files.dart`
+    (`requiredTablesForVersion`: v5 tables required only at user_version>=5),
+    `backup_test.dart` (v5 round-trip, v4 backup -> restore -> migrate,
+    fake v5 without tables is rejected).
+  - engine: `habit_engine.dart` — `HabitInfo.hasSteps`, `habitDayCredit()`,
+    `_stepsCompletionRate()`; steps habits are `kind='count'` with
+    `target` = active step count, so the CHECK constraint is untouched.
+  - data: `lib/features/todos/data/todo_repository.dart`,
+    `lib/features/habits/data/steps_repository.dart` (step toggle writes
+    `habit_step_logs` and `habit_logs.value` in ONE transaction; value 0
+    removes the day log), providers in `features/todos/providers/` and
+    `features/habits/providers/habit_steps_providers.dart`
+    (`combineLatest3`), `habitIdsWithSteps` on `TodayHabitBoard`.
+  - UI: `features/todos/ui/{todo_format,todo_sheet,todos_section}.dart`
+    (quick-add, overdue-first list with a coral chip, tick with pop +
+    haptic, `Done (n)` collapse for the last 7 days, edit sheet with
+    Undo delete), `features/habits/ui/steps_sheet.dart`, the "2/4 steps"
+    tile with `AnimatedProgressBar` in `habit_tile.dart`, a Steps kind
+    with a 2..10 row editor in `habit_form_screen.dart`, `TodosSection`
+    wired into Today plus a sixth Create new item (colours.train).
+  - tests: `habit_steps_engine_test.dart` (23), `todo_and_steps_repository_test.dart`
+    (11), `todos_section_test.dart` (8), `habit_steps_screens_test.dart`
+    (5); `today_create_menu_test.dart` now expects six items and targets
+    the pill's own plus (the to-dos quick-add has one too);
+    `sheets_navbar_test.dart` targets the habit-log sheet's field
+    (Today has a text field now).
+- Commits: spec commit, `bca9071` (schema v5), `b267938` (repos +
+  providers + engine), `8e59eda` (UI)
+- Checks: analyze clean · tests 542 passed, 1 skipped · build not run
+  (agent rule: no APK locally) · installed not run
+- Notes / assumptions / left undone: no version bump (Devin tags).
+  Device pass still open (checklist sheet, 2/4 tile, overdue ordering,
+  Undo, 320 dp @ 1.3x). Partial days count as credit but not as streak
+  days, and editing a checklist re-scores past days — both accepted in
+  DECISIONS #33. Repeats, reminders, notes and Coach are explicitly out
+  of scope for to-dos. Branch is stacked on `feat/today-create-menu`, so
+  that PR lands first.
+
 ## 2026-12-09 — Claude — feat/today-create-menu
 
 - Task: a "Create new" menu on Today (Watermelon UI's Create New
