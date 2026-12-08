@@ -45,3 +45,7 @@ Numbered, short. Each: decision · why · don't change unless.
 21. **Widget-test DB teardown: `tester.runAsync(() => db.close)`** after unmount+pumpAndSettle — runAsync escapes the fake-async zone so drift's cleanup futures complete. Supersedes the leak workaround in #19; all widget tests now close their DB.
 
 22. **Weight "near" window = ±3 days** for change-vs-N-days-ago; nearest weigh-in wins, ties go earlier. On-target kcal window = ±10% inclusive. 7-day average counts only days WITH entries (unlogged ≠ zero, per flightdeck data rules).
+
+23. **All modal bottom sheets go through `showOrbitSheet`** (`lib/core/widgets/orbit_sheet.dart`): `useRootNavigator: true` + `isScrollControlled: true`. Root navigator puts the sheet ABOVE the shell's floating OrbitNavBar — branch-navigator sheets rendered underneath it and covered Save. Content pads bottom by `MediaQuery.viewInsets.bottom` so Save stays above the keyboard. The nav bar hides entirely while `viewInsets.bottom > 0` (it must never ride the keyboard). Don't add per-screen `showModalBottomSheet` calls.
+
+24. **`updateFoodEntry` macro params are `Value<double?>?`** — omit = unchanged, `Value(x)` = set, `const Value(null)` = clear. Plain `double?` can't express "clear to NULL" vs "leave alone"; the food sheet always sends all three so a blank field clears the macro.

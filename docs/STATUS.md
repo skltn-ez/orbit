@@ -4,9 +4,10 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 3 (Fuel) — **COMPLETE on `phase/3-fuel`**, pending merge:
-  kcal card + food log + weight trend, all screens.
-- Version: `0.5.0+7` (this branch), last tag `v0.4.0-phase2b`.
+- Phase 3 (Fuel) — **MERGED** via PR #7, tag `v0.5.0-phase3`.
+- Fix `fix/sheets-navbar` — bottom sheets above nav bar + keyboard fix +
+  food macro clearing → this branch, version `0.5.1+8`.
+- Last tag `v0.5.0-phase3`.
 
 ## Done
 
@@ -16,7 +17,7 @@ Update this file at the end of every session. Newest state on top.
 - Phase 2a — habits engine: pure-Dart streaks/completion/heatmap + providers, no UI → `v0.3.0-phase2`
 - Phase 2a-fix — completionRate excludes pending today → `v0.3.1-phase2`
 - Phase 2b — habit screens: Today tab habits section, log sheet, add/edit form, detail+heatmap, manage/reorder/archive → `v0.4.0-phase2b`
-- Phase 3 — Fuel: kcal card w/ day nav, food entries + recent chips + undo delete, weight log + 30d chart + history screen, kcal target in Settings → this branch (schema stays v2)
+- Phase 3 — Fuel: kcal card w/ day nav, food entries + recent chips + undo delete, weight log + 30d chart + history screen, kcal target in Settings → `v0.5.0-phase3` (schema stays v2)
 
 ## Next
 
