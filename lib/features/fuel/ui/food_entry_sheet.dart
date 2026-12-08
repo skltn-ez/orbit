@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -113,9 +114,9 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
         meal: _meal,
         name: name,
         kcal: kcal,
-        proteinG: protein,
-        carbsG: carbs,
-        fatG: fat,
+        proteinG: Value(protein),
+        carbsG: Value(carbs),
+        fatG: Value(fat),
       );
     } else {
       await repo.addFoodEntry(

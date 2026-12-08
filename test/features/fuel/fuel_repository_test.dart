@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/db/app_database.dart';
@@ -80,7 +81,7 @@ void main() {
       name: 'Apple',
       kcal: 95,
     );
-    await repo.updateFoodEntry(id, kcal: 100, proteinG: 0.5);
+    await repo.updateFoodEntry(id, kcal: 100, proteinG: const Value(0.5));
     var entry = await (db.select(
       db.foodEntries,
     )..where((t) => t.id.equals(id))).getSingle();
@@ -90,5 +91,40 @@ void main() {
 
     await repo.deleteFoodEntry(id);
     expect(await db.select(db.foodEntries).get(), isEmpty);
+  });
+
+  test('updateFoodEntry clears macros with Value(null), keeps with absent',
+      () async {
+    final id = await repo.addFoodEntry(
+      day: '2026-03-11',
+      meal: 'snack',
+      name: 'Yogurt',
+      kcal: 150,
+      proteinG: 10,
+      carbsG: 12,
+      fatG: 4,
+    );
+
+    // Omitting macro params leaves them unchanged.
+    await repo.updateFoodEntry(id, kcal: 160);
+    var entry = await (db.select(
+      db.foodEntries,
+    )..where((t) => t.id.equals(id))).getSingle();
+    expect(entry.proteinG, 10);
+    expect(entry.carbsG, 12);
+    expect(entry.fatG, 4);
+
+    // Value(null) clears the macro to NULL.
+    await repo.updateFoodEntry(
+      id,
+      proteinG: const Value(null),
+      fatG: const Value(null),
+    );
+    entry = await (db.select(
+      db.foodEntries,
+    )..where((t) => t.id.equals(id))).getSingle();
+    expect(entry.proteinG, isNull);
+    expect(entry.carbsG, 12); // not mentioned -> unchanged
+    expect(entry.fatG, isNull);
   });
 }
