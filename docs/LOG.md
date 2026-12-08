@@ -13,6 +13,23 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Devin — ship/wallet-redesign (feat/wallet-redesign)
+
+- Task: review + ship Wallet redesign (4 commits, 450 tests).
+- Review findings: `compareMonths` was receiving only current-month
+  transactions, so `previousExpense` was always null; fixed by passing
+  unfiltered `pair.transactions` and covered by a new provider test.
+  Theme tokens used throughout; `alert` coral only for over-budget /
+  negative net; animations 250 ms easeOut with `Duration.zero` when
+  animations disabled and controllers disposed. Edited tests updated to
+  match new UI text without weakening assertions; new Coach card test
+  covers wallet cards at 280 dp.
+- Changed: version `0.12.0+19`; `docs/STATUS.md` updated.
+- Commits: review/ship commit on `ship/wallet-redesign`.
+- Checks: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Install`.
+- Notes / assumptions / left undone: installed on attached device via
+  `adb install -r` only; no uninstall/pm clear.
+
 ## 2026-12-08 — wallet-redesign — feat/wallet-redesign
 
 - Task: restyle the Wallet tab and shared Wallet cards (`WalletSummaryCard`,
