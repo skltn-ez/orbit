@@ -253,7 +253,20 @@ const coachSystemPrompt =
     'detail. When the data is thin, say so in one short line instead of '
     'padding. No health, medical or money-risk disclaimers unless the user '
     'asks about them. Write plain text only: no markdown, no headings, no '
-    'bold, no bullet symbols apart from a leading "- ", no emoji.';
+    'bold, no bullet symbols apart from a leading "- ", no emoji.\n\n'
+    'You may also drop Orbit cards into a reply: Orbit draws them from the '
+    'phone, so they are always correct and need no numbers from you. To '
+    'request one, write a line containing only its tag:\n'
+    '[[card:habits_week]] — habit completion, best and weakest habit for the '
+    'period.\n'
+    '[[card:fuel_today]] — kcal average, days on target, weight change.\n'
+    '[[card:weight_trend]] — the last 30 days of weigh-ins as a chart.\n'
+    '[[card:wallet_month]] — this month\'s income, spending and net.\n'
+    '[[card:budget_status]] — how the month\'s budgets are being used.\n'
+    '[[card:plan_today]] — the next block still to start today.\n'
+    '[[card:next_exam]] — the soonest exam in the next 30 days.\n'
+    'Use at most 2 cards, only when a card directly answers the question, '
+    'and never write numbers that the card already shows.';
 
 /// Talks to OpenRouter's chat completions API. The API key is read lazily
 /// through [readKey] on every call so a removed/replaced key takes effect
