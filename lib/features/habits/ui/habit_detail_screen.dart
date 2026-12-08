@@ -11,6 +11,7 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/animated_number.dart';
+import '../../../core/widgets/appear_on_mount.dart';
 import '../data/habit_repository.dart';
 import '../providers/habit_providers.dart';
 import 'habit_log_sheet.dart';
@@ -167,11 +168,15 @@ class HabitDetailScreen extends ConsumerWidget {
                       final todayDay = KathmanduDay.dayKey(
                         ref.watch(clockProvider)(),
                       );
-                      return _HeatmapGrid(
-                        habit: habit,
-                        cells: cells,
-                        logByDay: logByDay,
-                        todayDay: todayDay,
+                      // Fade only: the grid is the screen's body, not a row.
+                      return AppearOnMount(
+                        slidePixels: 0,
+                        child: _HeatmapGrid(
+                          habit: habit,
+                          cells: cells,
+                          logByDay: logByDay,
+                          todayDay: todayDay,
+                        ),
                       );
                     },
                   ),

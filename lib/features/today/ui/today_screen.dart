@@ -8,6 +8,7 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/animated_number.dart';
+import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
@@ -147,10 +148,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
                       // Scheduled today
                       for (final habit in board.scheduled)
-                        HabitTile(
-                          habit: habit,
-                          day: today,
-                          log: board.logsByHabit[habit.id],
+                        AppearOnMount(
+                          key: ValueKey('habit-${habit.id}'),
+                          child: HabitTile(
+                            habit: habit,
+                            day: today,
+                            log: board.logsByHabit[habit.id],
+                          ),
                         ),
 
                       // Not scheduled today (collapsed)
@@ -187,10 +191,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         ),
                         if (_showUnscheduled)
                           for (final habit in board.unscheduled)
-                            HabitTile(
-                              habit: habit,
-                              day: today,
-                              log: board.logsByHabit[habit.id],
+                            AppearOnMount(
+                              key: ValueKey('habit-${habit.id}'),
+                              child: HabitTile(
+                                habit: habit,
+                                day: today,
+                                log: board.logsByHabit[habit.id],
+                              ),
                             ),
                       ],
                     ],

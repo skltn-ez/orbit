@@ -8,6 +8,7 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/add_fab.dart';
+import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/animated_number.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_card.dart';
@@ -173,7 +174,12 @@ class _FuelBody extends ConsumerWidget {
               )
             else ...[
               for (final e in day.entries) ...[
-                _FoodRow(entry: e, day: selectedDay),
+                // Keyed by id: a row that is new to the list fades in once;
+                // edits and rebuilds keep the same State and stay still.
+                AppearOnMount(
+                  key: ValueKey('food-${e.id}'),
+                  child: _FoodRow(entry: e, day: selectedDay),
+                ),
                 SizedBox(height: space.space2),
               ],
             ],
