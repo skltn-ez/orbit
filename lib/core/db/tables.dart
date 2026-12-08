@@ -151,3 +151,24 @@ class MonthlyBudgets extends Table {
     'CHECK (amount_paisa >= 0)',
   ];
 }
+
+/// One spending budget per expense category per month ('YYYY-MM').
+/// Added in schema v3 — per-category limits had nowhere to live in v2.
+@TableIndex(name: 'idx_category_budgets_month', columns: {#month})
+class CategoryBudgets extends Table {
+  TextColumn get month => text()();
+  IntColumn get categoryId => integer().references(
+    MoneyCategories,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
+  IntColumn get amountPaisa => integer()();
+
+  @override
+  Set<Column> get primaryKey => {month, categoryId};
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (amount_paisa >= 0)',
+  ];
+}

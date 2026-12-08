@@ -11,6 +11,7 @@ import '../features/plan/ui/plan_screen.dart';
 import '../features/settings/ui/about_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/today/ui/today_screen.dart';
+import '../features/wallet/ui/wallet_manage_screen.dart';
 import '../features/wallet/ui/wallet_screen.dart';
 import '../core/widgets/nav_bar.dart';
 
@@ -81,28 +82,27 @@ GoRouter buildOrbitRouter() => GoRouter(
     ),
     GoRoute(
       path: '/habit/:id/edit',
-      builder: (context, state) => HabitFormScreen(
-        habitId: int.parse(state.pathParameters['id']!),
-      ),
+      builder: (context, state) =>
+          HabitFormScreen(habitId: int.parse(state.pathParameters['id']!)),
     ),
     GoRoute(
       path: '/habit/:id',
-      builder: (context, state) => HabitDetailScreen(
-        habitId: int.parse(state.pathParameters['id']!),
-      ),
+      builder: (context, state) =>
+          HabitDetailScreen(habitId: int.parse(state.pathParameters['id']!)),
     ),
     GoRoute(
       path: '/fuel/weight',
       builder: (context, state) => const WeightScreen(),
     ),
     GoRoute(
+      path: '/wallet/manage',
+      builder: (context, state) => const WalletManageScreen(),
+    ),
+    GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
     ),
-    GoRoute(
-      path: '/about',
-      builder: (context, state) => const AboutScreen(),
-    ),
+    GoRoute(path: '/about', builder: (context, state) => const AboutScreen()),
   ],
 );
 

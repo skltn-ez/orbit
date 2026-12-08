@@ -79,7 +79,7 @@ void main() {
     await gesture.moveTo(_slotCenter(rect.topLeft, 3, rect.width));
     await tester.pump();
     await tester.pump();
-    expect(find.text('No transactions yet — budgeting arrives in Phase 4.'),
+    expect(find.text('No transactions yet this month.'),
         findsOneWidget);
 
     // Leave the bar vertically by more than its height.
@@ -92,7 +92,7 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(find.text(_todayEmpty), findsOneWidget);
-    expect(find.text('No transactions yet — budgeting arrives in Phase 4.'),
+    expect(find.text('No transactions yet this month.'),
         findsNothing);
     await _disposeApp(tester);
   });

@@ -4,10 +4,9 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 3 (Fuel) — **MERGED** via PR #7, tag `v0.5.0-phase3`.
-- Fix `fix/sheets-navbar` — bottom sheets above nav bar + keyboard fix +
-  food macro clearing → this branch, version `0.5.1+8`.
-- Last tag `v0.5.0-phase3`.
+- Phase 4 (Wallet) — **on branch `phase/4-wallet`**, version `0.6.0+9`.
+- Fix `fix/sheets-navbar` — MERGED via PR #8, tag `v0.5.1-phase3`.
+- Last tag `v0.5.1-phase3`.
 
 ## Done
 
@@ -18,13 +17,11 @@ Update this file at the end of every session. Newest state on top.
 - Phase 2a-fix — completionRate excludes pending today → `v0.3.1-phase2`
 - Phase 2b — habit screens: Today tab habits section, log sheet, add/edit form, detail+heatmap, manage/reorder/archive → `v0.4.0-phase2b`
 - Phase 3 — Fuel: kcal card w/ day nav, food entries + recent chips + undo delete, weight log + 30d chart + history screen, kcal target in Settings → `v0.5.0-phase3` (schema stays v2)
+- Phase 4 — Wallet: month totals + net, category breakdown, daily-spend chart, overall + per-category budgets (warn ≥80%, over ≥100%), transaction add/edit/delete+undo, categories & budgets manager → schema v3 (`category_budgets`)
 
 ## Next
 
-Phase 4 — Wallet tab (owner-guided): transactions, categories, monthly
-budget hero ("Budget left"), over-budget `alert` states. Tables
-(`transactions`, seeded `money_categories`, `monthly_budgets`) and
-`WalletRepository` exist from Phase 1. See `docs/ROADMAP.md` Phase 4.
+Phase 5 — Plan/Calendar (owner-guided): see `docs/ROADMAP.md`.
 
 ## Known issues / open items
 
