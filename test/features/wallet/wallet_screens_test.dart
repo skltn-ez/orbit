@@ -197,6 +197,7 @@ void main() {
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Tea'), 200);
       expect(find.text('Tea'), findsOneWidget);
       await disposeApp(tester);
     });
@@ -276,6 +277,10 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
 
+      await tester.scrollUntilVisible(
+        find.text('Rs 250.50 / Rs 200'),
+        200,
+      );
       expect(find.text('Rs 250.50 / Rs 200'), findsOneWidget);
       expect(find.text('Rs 50.50 over'), findsOneWidget);
       await disposeApp(tester);
@@ -365,6 +370,109 @@ void main() {
         await disposeApp(tester);
       },
     );
+  });
+
+  group('where it went breakdown card', () {
+    testWidgets('hidden when there is no expense this month', (tester) async {
+      final salaryId = await categoryId('Salary/Tuition', kind: 'income');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 500000,
+        kind: 'income',
+        categoryId: salaryId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      expect(find.byKey(const Key('where-it-went-card')), findsNothing);
+      expect(find.text('Where it went'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('sums categories beyond top 4 into Other with 6 categories', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      final transportId = await categoryId('Transport');
+      final billsId = await categoryId('Bills');
+      final shoppingId = await categoryId('Shopping');
+      final healthId = await categoryId('Health');
+      final educationId = await categoryId('Education');
+
+      // Top 4: Food (6000), Transport (4000), Bills (3000), Shopping (2000).
+      // Remaining 2: Health (600) + Education (400) = Other (1000 Rs = 100000 paisa).
+      // Total = 16000 Rs -> Rs 16K.
+      await repo.addTransaction(
+        day: '2026-03-01',
+        amountPaisa: 600000,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-02',
+        amountPaisa: 400000,
+        kind: 'expense',
+        categoryId: transportId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-03',
+        amountPaisa: 300000,
+        kind: 'expense',
+        categoryId: billsId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-04',
+        amountPaisa: 200000,
+        kind: 'expense',
+        categoryId: shoppingId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-05',
+        amountPaisa: 60000,
+        kind: 'expense',
+        categoryId: healthId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-06',
+        amountPaisa: 40000,
+        kind: 'expense',
+        categoryId: educationId,
+      );
+
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('where-it-went-card')),
+        200,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Where it went'), findsOneWidget);
+      expect(find.text('Rs 16K'), findsOneWidget);
+      expect(find.text('Breakdown'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Other'), 200);
+      await tester.pumpAndSettle();
+      final card = find.byKey(const Key('where-it-went-card'));
+      expect(
+        find.descendant(of: card, matching: find.text('Other')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Rs 1,000')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Health')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Education')),
+        findsNothing,
+      );
+      await disposeApp(tester);
+    });
   });
 
   group('manage screen', () {

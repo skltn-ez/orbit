@@ -1,3 +1,4 @@
+import '../../../core/money/paisa.dart';
 import '../../../core/time/kathmandu_day.dart';
 
 /// 'YYYY-MM-DD' + n days (n may be negative). Same convention as the
@@ -35,3 +36,23 @@ String walletDayLabel(String day, String today) {
 
 /// 'YYYY-MM-DD' day key for [instant] in Kathmandu time.
 String walletDayKeyOf(DateTime instant) => KathmanduDay.dayKey(instant);
+
+/// Compact rupee label for tight spaces (donut centre etc.):
+/// `< 1000` -> plain [formatPaisa] (`Rs 750`, `Rs 250.50`),
+/// `1,000..99,999` -> `Rs X.XK` (`Rs 10.1K`, `Rs 1K`),
+/// `>= 1,00,000` -> `Rs X.XL` (`Rs 1.2L`, `Rs 15L`).
+String formatPaisaShort(int paisa) {
+  final absPaisa = paisa.abs();
+  if (absPaisa < 100000) {
+    return formatPaisa(paisa);
+  }
+  final prefix = paisa < 0 ? '-Rs ' : 'Rs ';
+  final rupees = absPaisa / 100;
+  if (rupees >= 100000) {
+    return '$prefix${_trimTrailingZero((rupees / 100000).toStringAsFixed(1))}L';
+  }
+  return '$prefix${_trimTrailingZero((rupees / 1000).toStringAsFixed(1))}K';
+}
+
+String _trimTrailingZero(String formatted) =>
+    formatted.endsWith('.0') ? formatted.substring(0, formatted.length - 2) : formatted;

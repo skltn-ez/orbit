@@ -11,6 +11,7 @@ import '../../../core/widgets/add_fab.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/wallet_providers.dart';
 import 'transaction_sheet.dart';
+import 'wallet_breakdown_card.dart';
 import 'wallet_budget_card.dart';
 import 'wallet_format.dart';
 import 'wallet_icons.dart';
@@ -190,6 +191,12 @@ class _WalletBody extends ConsumerWidget {
               todayDayKey: today,
             ),
             SizedBox(height: space.space4),
+
+            // ---- where it went ----
+            if (m.totals.expense > 0 && m.expenseBreakdown.isNotEmpty) ...[
+              WalletBreakdownCard(month: m, catById: catById),
+              SizedBox(height: space.space4),
+            ],
 
             // ---- budget card ----
             WalletBudgetCard(month: m, catById: catById),

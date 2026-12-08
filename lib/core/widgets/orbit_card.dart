@@ -8,12 +8,14 @@ class OrbitCard extends StatelessWidget {
   const OrbitCard({
     required this.child,
     this.padding,
+    this.borderRadius,
     this.onTap,
     super.key,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+  final double? borderRadius;
   final VoidCallback? onTap;
 
   @override
@@ -21,13 +23,14 @@ class OrbitCard extends StatelessWidget {
     final colors = context.orbitColors;
     final radius = context.orbitRadius;
     final space = context.orbitSpace;
+    final effectiveRadius = BorderRadius.circular(borderRadius ?? radius.radiusMd);
 
     return Material(
       color: colors.surface,
-      borderRadius: BorderRadius.circular(radius.radiusMd),
+      borderRadius: effectiveRadius,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
+        borderRadius: effectiveRadius,
         child: Padding(
           padding: padding ?? EdgeInsets.all(space.space4),
           child: child,
