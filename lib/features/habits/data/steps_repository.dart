@@ -118,6 +118,17 @@ class StepsRepository {
     });
   }
 
+  /// Archives every active step WITHOUT touching `habits.target` — used when
+  /// a habit stops being a steps habit. [setSteps] always re-syncs target to
+  /// the active count, which is right for a checklist but would stomp the
+  /// target the form just wrote for the habit's new kind.
+  Future<void> archiveAllSteps(int habitId) {
+    return (_db.update(_db.habitSteps)..where(
+          (t) => t.habitId.equals(habitId) & t.archivedAt.isNull(),
+        ))
+        .write(HabitStepsCompanion(archivedAt: Value(_nowMs)));
+  }
+
   /// Checks or un-checks one step for [day] and rewrites
   /// `habit_logs.value` = checked count, in ONE transaction.
   ///

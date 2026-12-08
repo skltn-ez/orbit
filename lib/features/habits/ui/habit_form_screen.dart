@@ -232,8 +232,10 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
             (id: step.id, title: step.controller.text.trim()),
         ]);
       } else if (_isEdit && _steps.isNotEmpty) {
-        // Switching away from Steps archives the old checklist.
-        await stepsRepo.setSteps(habitId, const []);
+        // Switching away from Steps archives the old checklist. archiveAllSteps
+        // (not setSteps) so habits.target keeps the value updateHabit just
+        // wrote for the new kind.
+        await stepsRepo.archiveAllSteps(habitId);
       }
       if (mounted) context.pop();
     } finally {

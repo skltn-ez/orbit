@@ -42,9 +42,12 @@ class HabitTile extends ConsumerWidget {
     return '$value / $targetText$unitText';
   }
 
-  Future<void> _onTap(BuildContext context, WidgetRef ref) async {
-    if (ref.read(habitIdsWithStepsProvider).value?.contains(habit.id) ??
-        false) {
+  Future<void> _onTap(
+    BuildContext context,
+    WidgetRef ref,
+    bool hasSteps,
+  ) async {
+    if (hasSteps) {
       await StepsSheet.show(context, habit: habit, day: day);
       return;
     }
@@ -109,8 +112,12 @@ class HabitTile extends ConsumerWidget {
         color: colors.surface,
         borderRadius: BorderRadius.circular(radius.radiusMd),
         child: InkWell(
-          onTap: () => _onTap(context, ref),
-          onLongPress: _isCheck
+          onTap: () => _onTap(context, ref, hasSteps),
+          // A steps habit's value IS its checklist — the numeric log sheet
+          // would write habit_logs.value without touching step logs.
+          onLongPress: hasSteps
+              ? () => StepsSheet.show(context, habit: habit, day: day)
+              : _isCheck
               ? null
               : () => HabitLogSheet.show(
                   context,
