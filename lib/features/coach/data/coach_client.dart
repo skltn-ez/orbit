@@ -37,11 +37,14 @@ class CoachReply {
 }
 
 /// Base type for every coach failure. [message] is safe to show verbatim —
-/// it never contains the API key or response bodies.
+/// it never contains the API key or response bodies. [details] is a short
+/// safe category (e.g. `socket errno=13`) for the "Details" expander —
+/// also never the key or a response body.
 sealed class CoachException implements Exception {
-  const CoachException(this.message);
+  const CoachException(this.message, {this.details});
 
   final String message;
+  final String? details;
 
   @override
   String toString() => message;
@@ -55,38 +58,53 @@ final class CoachNoKeyException extends CoachException {
 
 /// HTTP 401 — the stored key was rejected.
 final class CoachAuthException extends CoachException {
-  const CoachAuthException()
-    : super('That key was rejected — check it in Settings → Coach.');
+  const CoachAuthException({String? details})
+    : super('That key was rejected — check it in Settings → Coach.',
+        details: details);
 }
 
 /// HTTP 402 (out of credit) or 429 (rate limited).
 final class CoachLimitException extends CoachException {
-  const CoachLimitException()
-    : super('OpenRouter says the account is out of credit or rate limited — try again later.');
+  const CoachLimitException({String? details})
+    : super('OpenRouter says the account is out of credit or rate limited — try again later.',
+        details: details);
 }
 
 /// HTTP 5xx — the provider is down.
 final class CoachUnavailableException extends CoachException {
-  const CoachUnavailableException()
-    : super("Couldn't reach the coach right now — try again in a moment.");
+  const CoachUnavailableException({String? details})
+    : super("Couldn't reach the coach right now — try again in a moment.",
+        details: details);
 }
 
 /// The request exceeded its timeout.
 final class CoachTimeoutException extends CoachException {
-  const CoachTimeoutException()
-    : super("The coach took too long to answer — check your connection and try again.");
+  const CoachTimeoutException({String? details})
+    : super("The coach took too long to answer — check your connection and try again.",
+        details: details);
 }
 
 /// No network route / DNS / socket failure.
 final class CoachOfflineException extends CoachException {
-  const CoachOfflineException()
-    : super("Couldn't reach the coach — check your connection and try again.");
+  const CoachOfflineException({String? details})
+    : super("Couldn't reach the coach — check your connection and try again.",
+        details: details);
+}
+
+/// The OS refused the socket — on Android this is what a missing INTERNET
+/// permission looks like in a release build, even while the phone is online.
+final class CoachBlockedException extends CoachException {
+  const CoachBlockedException({String? details})
+    : super('The phone blocked the connection — Orbit may be missing its '
+        'network permission.',
+        details: details);
 }
 
 /// Any other non-200 or malformed response.
 final class CoachExceptionGeneric extends CoachException {
-  const CoachExceptionGeneric([String? message])
-    : super(message ?? "The coach couldn't answer — try again.");
+  const CoachExceptionGeneric([String? message, String? details])
+    : super(message ?? "The coach couldn't answer — try again.",
+        details: details);
 }
 
 /// The network seam. Tests substitute a fake; production uses
@@ -112,6 +130,32 @@ class CoachHttpResponse {
 
   final int statusCode;
   final String body;
+}
+
+/// Maps a [SocketException] to the honest typed error. EACCES/EPERM means
+/// the OS refused the socket — on Android that is what a missing INTERNET
+/// permission looks like in release builds, even on a phone that is online.
+/// Only the errno number is surfaced in [CoachException.details]; the raw
+/// socket message can contain hostnames and is never shown.
+CoachException coachSocketError(SocketException error) {
+  final code = error.osError?.errorCode;
+  final message = error.message.toLowerCase();
+  final errnoText = code == null ? '' : ' errno=$code';
+  if (code == 1 || code == 13 || message.contains('permission denied')) {
+    return CoachBlockedException(
+      details: 'socket$errnoText (permission denied)',
+    );
+  }
+  if (message.contains('failed host lookup') ||
+      message.contains('unknown host') ||
+      message.contains('name or service not known')) {
+    return const CoachOfflineException(details: 'dns lookup failed');
+  }
+  if (message.contains('network is unreachable') ||
+      message.contains('no route to host')) {
+    return CoachOfflineException(details: 'socket$errnoText (no route)');
+  }
+  return CoachOfflineException(details: 'socket$errnoText');
 }
 
 /// `dart:io` transport: 60 s timeout, UTF-8 bodies, typed network errors.
@@ -145,15 +189,19 @@ class DartIoCoachTransport implements CoachTransport {
     try {
       request = await _client
           .openUrl(method, uri)
-          .timeout(timeout, onTimeout: () => throw CoachTimeoutException());
+          .timeout(timeout, onTimeout: () => throw const CoachTimeoutException(details: 'timeout'));
     } on CoachException {
       rethrow;
-    } on SocketException {
-      throw const CoachOfflineException();
+    } on SocketException catch (error) {
+      throw coachSocketError(error);
     } on TimeoutException {
-      throw const CoachTimeoutException();
+      throw const CoachTimeoutException(details: 'timeout');
+    } on HandshakeException {
+      throw const CoachUnavailableException(details: 'tls');
+    } on TlsException {
+      throw const CoachUnavailableException(details: 'tls');
     } on HttpException {
-      throw const CoachOfflineException();
+      throw const CoachOfflineException(details: 'http-client');
     }
 
     headers.forEach(request.headers.set);
@@ -166,18 +214,22 @@ class DartIoCoachTransport implements CoachTransport {
     try {
       response = await request.close().timeout(
         timeout,
-        onTimeout: () => throw CoachTimeoutException(),
+        onTimeout: () => throw const CoachTimeoutException(details: 'timeout'),
       );
     } on CoachException {
       rethrow;
-    } on SocketException {
-      throw const CoachOfflineException();
+    } on SocketException catch (error) {
+      throw coachSocketError(error);
     } on TimeoutException {
-      throw const CoachTimeoutException();
+      throw const CoachTimeoutException(details: 'timeout');
+    } on HandshakeException {
+      throw const CoachUnavailableException(details: 'tls');
+    } on TlsException {
+      throw const CoachUnavailableException(details: 'tls');
     }
     final text = await utf8.decodeStream(response).timeout(
       timeout,
-      onTimeout: () => throw CoachTimeoutException(),
+      onTimeout: () => throw const CoachTimeoutException(details: 'timeout'),
     );
     return CoachHttpResponse(statusCode: response.statusCode, body: text);
   }
@@ -252,7 +304,10 @@ class OpenRouterCoachClient {
     try {
       decoded = jsonDecode(response.body);
     } on FormatException {
-      throw const CoachExceptionGeneric('The coach sent an unreadable reply.');
+      throw const CoachExceptionGeneric(
+        'The coach sent an unreadable reply.',
+        'bad-response',
+      );
     }
     final choices = decoded is Map<String, Object?>
         ? decoded['choices']
@@ -264,7 +319,10 @@ class OpenRouterCoachClient {
     final content = message is Map<String, Object?> ? message['content'] : null;
     final text = content is String ? content.trim() : '';
     if (text.isEmpty) {
-      throw const CoachExceptionGeneric("The coach didn't say anything.");
+      throw const CoachExceptionGeneric(
+        "The coach didn't say anything.",
+        'empty-reply',
+      );
     }
     return CoachReply(text);
   }
@@ -294,11 +352,17 @@ class OpenRouterCoachClient {
     try {
       decoded = jsonDecode(response.body);
     } on FormatException {
-      throw const CoachExceptionGeneric("Couldn't read the model list.");
+      throw const CoachExceptionGeneric(
+        "Couldn't read the model list.",
+        'bad-response',
+      );
     }
     final data = decoded is Map<String, Object?> ? decoded['data'] : null;
     if (data is! List) {
-      throw const CoachExceptionGeneric("Couldn't read the model list.");
+      throw const CoachExceptionGeneric(
+        "Couldn't read the model list.",
+        'bad-response',
+      );
     }
     final free = <String>[];
     for (final entry in data) {
@@ -329,9 +393,15 @@ class OpenRouterCoachClient {
   /// surfaced — they can echo request details.
   void _checkStatus(int status) {
     if (status >= 200 && status < 300) return;
-    if (status == 401) throw const CoachAuthException();
-    if (status == 402 || status == 429) throw const CoachLimitException();
-    if (status >= 500) throw const CoachUnavailableException();
-    throw const CoachExceptionGeneric();
+    if (status == 401) {
+      throw const CoachAuthException(details: 'http-401');
+    }
+    if (status == 402 || status == 429) {
+      throw CoachLimitException(details: 'http-$status');
+    }
+    if (status >= 500) {
+      throw CoachUnavailableException(details: 'http-$status');
+    }
+    throw CoachExceptionGeneric(null, 'http-$status');
   }
 }

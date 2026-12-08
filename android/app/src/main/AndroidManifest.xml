@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release builds need this explicitly: debug/profile manifests add
+         it for development only, so without it here every Coach/OpenRouter
+         request fails with a socket permission error. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Orbit"
         android:name="${applicationName}"

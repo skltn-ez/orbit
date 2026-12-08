@@ -456,39 +456,76 @@ class _PrivacyNotice extends ConsumerWidget {
   }
 }
 
-class _ErrorBar extends ConsumerWidget {
+class _ErrorBar extends ConsumerStatefulWidget {
   const _ErrorBar({required this.error});
 
   final CoachException error;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ErrorBar> createState() => _ErrorBarState();
+}
+
+class _ErrorBarState extends ConsumerState<_ErrorBar> {
+  bool _showDetails = false;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final error = widget.error;
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: space.space4,
         vertical: space.space2,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              error.message,
-              key: const Key('coach-error'),
-              style: text.caption.copyWith(color: colors.alert),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  error.message,
+                  key: const Key('coach-error'),
+                  style: text.caption.copyWith(color: colors.alert),
+                ),
+              ),
+              if (error.details != null)
+                TextButton(
+                  key: const Key('coach-error-details-toggle'),
+                  onPressed: () =>
+                      setState(() => _showDetails = !_showDetails),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    _showDetails ? 'Hide' : 'Details',
+                    style: text.caption.copyWith(color: colors.habit),
+                  ),
+                ),
+              TextButton(
+                key: const Key('coach-retry'),
+                onPressed: () =>
+                    ref.read(coachChatProvider.notifier).retry(),
+                child: Text(
+                  'Retry',
+                  style: text.label.copyWith(color: colors.habit),
+                ),
+              ),
+            ],
           ),
-          TextButton(
-            key: const Key('coach-retry'),
-            onPressed: () =>
-                ref.read(coachChatProvider.notifier).retry(),
-            child: Text(
-              'Retry',
-              style: text.label.copyWith(color: colors.habit),
+          if (_showDetails && error.details != null)
+            Padding(
+              padding: EdgeInsets.only(top: space.space1),
+              child: Text(
+                error.details!,
+                key: const Key('coach-error-details'),
+                style: text.caption.copyWith(color: colors.muted),
+              ),
             ),
-          ),
         ],
       ),
     );
