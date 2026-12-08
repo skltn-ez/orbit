@@ -13,6 +13,32 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Devin — fix/coach-network
+
+- Task: fix Coach unreachable in release builds + honest errors +
+  check.ps1 adb serial parsing; ship as `0.10.1+16`.
+- Changed: `INTERNET` permission added to the MAIN AndroidManifest
+  (debug/profile had it; release did not — root cause of every Coach
+  request failing); `coach_client.dart` typed-error rework —
+  `CoachException.details` safe category, new `CoachBlockedException`
+  for EACCES/EPERM socket denials, DNS/no-route/TLS mapping, status
+  codes carry `http-N` details; chat error bar gets a "Details"
+  expander, Settings snackbars append the category; `CoachChat._send`
+  catch-all so unexpected errors can't stick on "sending";
+  `check.ps1` gains a main-manifest permission guard, TAB-based
+  `adb devices` parsing (`Get-FirstAdbSerial`, quoted `adb -s`), and a
+  `-SelfTest` switch; version 0.10.1+16.
+- Commits: 3d647c7, bc60d47, version/docs commit, this entry.
+- Checks: secrets scan ✅ · manifest guard ✅ · analyze ✅ · tests ✅
+  (389 passed, +1 skipped live) · build ✅ · `adb install -r` ✅ on the
+  mDNS serial (previously SKIPped by the broken parser) · on-device
+  Settings → Coach → Test connection = "Connection works." with the
+  owner's saved key (never viewed/copied/logged; read-only GET /key).
+- Notes / assumptions / left undone: device left on the Today tab, no
+  data touched. mDNS serial `adb-RZ8W40GBDSA-9WxFDU
+  (2)._adb-tls-connect._tcp` confirmed as the real-world case the old
+  regex could not parse.
+
 ## 2026-12-12 — Devin — phase/6b-coach
 
 - Task: Phase 6b — Coach chat (Insights → Coach) per
