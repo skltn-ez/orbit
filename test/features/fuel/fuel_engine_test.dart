@@ -251,4 +251,24 @@ void main() {
       expect(after, '2026-03-11');
     });
   });
+
+  group('weight kg helpers', () {
+    test('parseWeightKg: "72.4" -> 72400, comma ok, bounds enforced', () {
+      expect(parseWeightKg('72.4'), 72400);
+      expect(parseWeightKg('72,4'), 72400);
+      expect(parseWeightKg(' 80 '), 80000);
+      expect(parseWeightKg('19.9'), isNull);
+      expect(parseWeightKg('300.1'), isNull);
+      expect(parseWeightKg('abc'), isNull);
+      expect(parseWeightKg(''), isNull);
+      expect(parseWeightKg('20'), 20000);
+      expect(parseWeightKg('300'), 300000);
+    });
+
+    test('formatWeightKg: one decimal', () {
+      expect(formatWeightKg(72400), '72.4');
+      expect(formatWeightKg(70000), '70.0');
+      expect(formatWeightKg(70540), '70.5');
+    });
+  });
 }

@@ -276,3 +276,23 @@ List<double?> movingAverageGrams(List<WeightPoint> series, {int window = 7}) {
   }
   return (minGrams: min, maxGrams: max);
 }
+
+// ---------------------------------------------------------------------------
+// kg <-> grams display/parsing helpers (UI boundary, still pure Dart)
+// ---------------------------------------------------------------------------
+
+/// Valid weight range in kg (inclusive), per SPEC.
+const double minWeightKg = 20.0;
+const double maxWeightKg = 300.0;
+
+/// Parses user input like "72.4" or "72,4" into grams. Returns null when
+/// the text is not a number or outside [minWeightKg]..[maxWeightKg].
+int? parseWeightKg(String text) {
+  final normalized = text.trim().replaceAll(',', '.');
+  final kg = double.tryParse(normalized);
+  if (kg == null || kg < minWeightKg || kg > maxWeightKg) return null;
+  return (kg * 1000).round();
+}
+
+/// Formats grams as kg with one decimal: 72400 -> "72.4".
+String formatWeightKg(int grams) => (grams / 1000).toStringAsFixed(1);

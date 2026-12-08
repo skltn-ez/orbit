@@ -1,0 +1,23 @@
+import '../../../core/time/kathmandu_day.dart';
+import '../engine/fuel_engine.dart';
+
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// Absolute date label for a 'YYYY-MM-DD' day: "Wed, 11 Mar".
+String fuelDateLabel(String day) {
+  final d = KathmanduDay.fromDayKey(day);
+  if (d == null) return day;
+  return '${_weekdays[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+}
+
+/// Human label for a 'YYYY-MM-DD' day relative to [todayDay]:
+/// "Today", "Yesterday", or the absolute [fuelDateLabel].
+String fuelDayLabel(String day, String todayDay) {
+  if (day == todayDay) return 'Today';
+  if (day == addDays(todayDay, -1)) return 'Yesterday';
+  return fuelDateLabel(day);
+}

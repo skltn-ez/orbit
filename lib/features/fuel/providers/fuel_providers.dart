@@ -14,7 +14,12 @@ export '../engine/fuel_engine.dart'
         FoodEntryInfo,
         WeightEntryInfo,
         KcalDayStats,
-        WeightPoint;
+        WeightPoint,
+        addDays,
+        formatWeightKg,
+        maxWeightKg,
+        minWeightKg,
+        parseWeightKg;
 
 FoodEntryInfo _foodInfo(FoodEntry e) => FoodEntryInfo(
   day: e.day,
@@ -227,6 +232,11 @@ final weightDashboardProvider = StreamProvider<WeightDashboard>((ref) {
     );
   });
 });
+
+/// Raw weigh-ins, newest day first (weight history screen).
+final allWeightEntriesProvider = StreamProvider<List<WeightEntry>>(
+  (ref) => ref.watch(fuelRepositoryProvider).watchWeightEntries(),
+);
 
 /// Up to 8 distinct recent food entries for one-tap re-add. Distinct by
 /// (meal, name, kcal); input is newest-first so the first occurrence of
