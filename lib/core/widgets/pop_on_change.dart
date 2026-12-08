@@ -22,27 +22,36 @@ class PopOnChange extends StatefulWidget {
 
 class _PopOnChangeState extends State<PopOnChange>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: OrbitMotion.quick,
-  );
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
 
-  late final Animation<double> _scale = TweenSequence<double>([
-    TweenSequenceItem(
-      tween: Tween<double>(
-        begin: 1,
-        end: OrbitMotion.popScale,
-      ).chain(CurveTween(curve: OrbitMotion.curve)),
-      weight: 1,
-    ),
-    TweenSequenceItem(
-      tween: Tween<double>(
-        begin: OrbitMotion.popScale,
-        end: 1,
-      ).chain(CurveTween(curve: OrbitMotion.curve)),
-      weight: 1,
-    ),
-  ]).animate(_controller);
+  @override
+  void initState() {
+    super.initState();
+    // Built eagerly: `dispose` must never be the first thing to touch the
+    // controller, or a tile that never popped would create a ticker after
+    // deactivation.
+    _controller = AnimationController(
+      vsync: this,
+      duration: OrbitMotion.quick,
+    );
+    _scale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 1,
+          end: OrbitMotion.popScale,
+        ).chain(CurveTween(curve: OrbitMotion.curve)),
+        weight: 1,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: OrbitMotion.popScale,
+          end: 1,
+        ).chain(CurveTween(curve: OrbitMotion.curve)),
+        weight: 1,
+      ),
+    ]).animate(_controller);
+  }
 
   @override
   void didUpdateWidget(PopOnChange oldWidget) {
