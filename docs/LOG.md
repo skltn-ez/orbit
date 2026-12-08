@@ -13,6 +13,26 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Devin — phase/5-plan (final review + ship)
+
+- Task: Final review of the Phase 5 branch (another agent's work), merge
+  fix/drift-cleanup first, merge main into the branch, version 0.7.0+11,
+  full check + device verification, docs, PR/merge/tag.
+- Changed: reviewed all phase/5-plan commits (schema v4 migration +
+  data-integrity test, engine, providers, screens, fix round); discarded
+  stale uncommitted wallet-test variants on main (superseded by the
+  committed fix/drift-cleanup versions); merged main into phase/5-plan
+  (clean); pubspec 0.7.0+11; STATUS/DECISIONS #27; this LOG entry.
+- Commits: <merge + docs commits on phase/5-plan>
+- Checks: analyze ✅ · tests 288 passed · build/install via check.ps1 -Install
+- Notes / assumptions / left undone: schema v4 is additive only
+  (plan_items + plan_events + 2 indexes; v1→vN loop excludes them, v3→v4
+  step creates them); migration test seeds every v3 table and asserts all
+  fields survive; plan `note` column exists but the sheet has no note
+  field (reserved, occurrences carry it through); overlap detection is
+  warn-only by owner decision; nextUpProvider computes "now" once per
+  provider build (re-emits on data change, not on a timer).
+
 ## 2026-12-08 — Freepi (deepseek-v4.1-flash) — phase/5-plan (fix round)
 
 - Task: fix round on top of the Phase 5 work — merge `fix/drift-cleanup`,

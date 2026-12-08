@@ -4,12 +4,13 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 5 (Plan/Calendar) — **branch `phase/5-plan`**: schema v4
-  (`plan_items` + `plan_events`), pure-Dart engine, providers and the
-  Day/Week screens with the add/edit sheet; version `0.6.1+10`.
-  Not merged, not tagged.
-- Fix `fix/drift-cleanup` — budget-FK delete coverage; pending merge.
-- Phase 4 (Wallet) — merged, tag `v0.6.0-phase4`. Last tag `v0.6.0-phase4`.
+- Phase 5 (Plan/Calendar) — **done on `phase/5-plan`**, version
+  `0.7.0+11`: schema v4 (`plan_items` + `plan_events`), pure-Dart engine,
+  providers, Day/Week screens + add/edit sheet.
+- Phase 4 fix `fix/drift-cleanup` — MERGED via PR #10, tag
+  `v0.6.1-phase4`.
+- Phase 4 (Wallet) — merged, tag `v0.6.0-phase4`.
+- Last tag `v0.6.1-phase4`.
 
 ## Done
 
@@ -29,10 +30,9 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Merge `phase/5-plan` to main via PR once `scripts/check.ps1` is green, then
-release `v0.7.0-phase5`. Phase 6 (Insights) after that. Still open in Plan:
-Settings → Plan manage list (archive/restore) — the repository already
-exposes `getItems(includeArchived: true)` and `unarchiveItem`.
+Backup/restore, then Phase 6 (Coach) — see `docs/ROADMAP.md`. Still open
+in Plan: Settings → Plan manage list (archive/restore) — the repository
+already exposes `getItems(includeArchived: true)` and `unarchiveItem`.
 
 ## Known issues / open items
 
