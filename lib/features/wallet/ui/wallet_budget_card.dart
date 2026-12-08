@@ -32,6 +32,7 @@ class WalletBudgetCard extends StatelessWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final radius = context.orbitRadius;
     final usage = month.overallUsage;
     final hasAnyBudget =
         usage.state != BudgetState.none || month.categoryUsages.isNotEmpty;
@@ -39,6 +40,7 @@ class WalletBudgetCard extends StatelessWidget {
 
     return OrbitCard(
       key: cardKey,
+      borderRadius: radius.radiusLg,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -101,13 +103,18 @@ class _UsageRow extends StatelessWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final radius = context.orbitRadius;
     final ratio = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
+    final isOver = state == BudgetState.over;
     final barColor = switch (state) {
       BudgetState.over => colors.alert,
       BudgetState.warn => colors.food,
       _ => colors.money,
     };
     final remaining = limit - spent;
+    final pillText = remaining >= 0
+        ? '${formatPaisa(remaining)} left'
+        : '${formatPaisa(-remaining)} over';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -117,12 +124,29 @@ class _UsageRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: text.caption.copyWith(color: colors.ink),
+                style: text.rowTitle.copyWith(color: colors.ink),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            Text(
-              '${formatPaisa(spent)} / ${formatPaisa(limit)}',
-              style: text.caption.copyWith(color: colors.muted),
+            SizedBox(width: space.space2),
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: space.space2,
+                vertical: space.space1 / 2,
+              ),
+              decoration: BoxDecoration(
+                color: (isOver ? colors.alert : colors.money).withValues(
+                  alpha: 0.18,
+                ),
+                borderRadius: BorderRadius.circular(radius.radiusRound),
+              ),
+              child: Text(
+                pillText,
+                style: text.caption.copyWith(
+                  color: isOver ? colors.alert : colors.ink,
+                ),
+              ),
             ),
           ],
         ),
@@ -144,12 +168,8 @@ class _UsageRow extends StatelessWidget {
         ),
         SizedBox(height: space.space1),
         Text(
-          remaining >= 0
-              ? '${formatPaisa(remaining)} left'
-              : '${formatPaisa(-remaining)} over',
-          style: text.caption.copyWith(
-            color: state == BudgetState.over ? colors.alert : colors.muted,
-          ),
+          '${formatPaisa(spent)} / ${formatPaisa(limit)}',
+          style: text.caption.copyWith(color: colors.muted),
         ),
       ],
     );

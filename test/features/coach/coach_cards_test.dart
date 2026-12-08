@@ -140,6 +140,12 @@ void main() {
       expect(find.text('Rs 2,500.50'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      await pumpCard(tester, CoachCardId.budgetStatus);
+      expect(find.text('Budget'), findsOneWidget);
+      expect(find.text('Rs 2,499.50 left'), findsOneWidget);
+      expect(find.text('Rs 500.50 over'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       await tester.pump(Duration.zero);

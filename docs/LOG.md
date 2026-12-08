@@ -13,6 +13,45 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — wallet-redesign — feat/wallet-redesign
+
+- Task: restyle the Wallet tab and shared Wallet cards (`WalletSummaryCard`,
+  `WalletBudgetCard`), add `DonutChart` and the "Where it went" breakdown
+  card, and polish transaction/budget rows.
+- Changed: `lib/core/widgets/donut_chart.dart` (new CustomPainter ring
+  chart with 250ms easeOut sweep, reduced-motion support, and optional
+  >=8% surface badges); `lib/core/widgets/orbit_card.dart` (optional
+  `borderRadius`); `lib/features/wallet/providers/wallet_providers.dart`
+  (pass all transactions to `compareMonths` so month-over-month
+  comparison sees previous month spend); `lib/features/wallet/ui/spend_chart.dart`
+  (optional `barColor`, `highlightIndex`, `highlightColor`, `gridColor`,
+  250ms grow-up animation); `lib/features/wallet/ui/wallet_summary_card.dart`
+  (green `money` hero block with "Spent this month"/"Spent in <Month>",
+  overall budget line, comparison pill chip, embedded daily-spend bars
+  with today highlighted, and side-by-side Income/Net tiles; `compact`
+  mode for Coach cards); `lib/features/wallet/ui/wallet_format.dart`
+  (`formatPaisaShort`); `lib/features/wallet/ui/wallet_breakdown_card.dart`
+  ("Where it went" card with top 4 categories + "Other" and hairline
+  Breakdown tiles, hidden when expense is 0);
+  `lib/features/wallet/ui/wallet_budget_card.dart` (`radiusLg` card,
+  "left"/"over" pill on row title, spent/limit below bar, 280dp-safe);
+  `lib/features/wallet/ui/wallet_screen.dart` (money-tinted transaction
+  icon tiles, green income pills, `WalletBreakdownCard`);
+  `lib/features/coach/ui/coach_cards.dart` (pass `monthKey`, `isCurrent`,
+  `todayDayKey`, and `compact: true` to `WalletSummaryCard`); tests in
+  `test/core/widgets/donut_chart_test.dart`,
+  `test/features/wallet/wallet_format_test.dart`,
+  `test/features/wallet/wallet_providers_test.dart`,
+  `test/features/wallet/wallet_screens_test.dart`,
+  `test/features/coach/coach_cards_test.dart`, and
+  `test/app/shell_drag_test.dart`.
+- Commits: c55f3b0, 6d2f579, 7cb75f5, plus Part 4 commit on `feat/wallet-redesign`.
+- Checks: analyze ✅ · tests 450 passed (+1 skipped live) · build/install skipped (not allowed for this task).
+- Notes / assumptions / left undone: `wallet_providers.dart` now passes
+  unfiltered `pair.transactions` into `compareMonths` so `WalletMonth.comparison`
+  has previous-month expenses when present in DB; APK build, `adb install`,
+  and PR merge left for review.
+
 ## 2026-12-12 — Devin — ship/coach-cards (feat/coach-cards)
 
 - Task: review + ship Coach cards (8 commits, spec

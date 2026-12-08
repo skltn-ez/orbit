@@ -282,7 +282,28 @@ void main() {
         200,
       );
       expect(find.text('Rs 250.50 / Rs 200'), findsOneWidget);
-      expect(find.text('Rs 50.50 over'), findsOneWidget);
+      final overText = tester.widget<Text>(find.text('Rs 50.50 over'));
+      expect(overText.style?.color, OrbitColors.dark.alert);
+      await disposeApp(tester);
+    });
+
+    testWidgets('under-budget pill uses ink text on money-tinted pill', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 50000);
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 20000,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.scrollUntilVisible(find.text('Rs 300 left'), 200);
+      final leftText = tester.widget<Text>(find.text('Rs 300 left'));
+      expect(leftText.style?.color, OrbitColors.dark.ink);
       await disposeApp(tester);
     });
 

@@ -279,7 +279,7 @@ class _TransactionRow extends ConsumerWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: colors.ground,
+                  color: colors.money.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(radius.radiusSm),
                 ),
                 child: Icon(icon, size: 18, color: colors.money),
@@ -303,12 +303,26 @@ class _TransactionRow extends ConsumerWidget {
                   ],
                 ),
               ),
-              Text(
-                '${isIncome ? '+' : '−'}${formatPaisa(txn.amountPaisa)}',
-                style: text.rowTitle.copyWith(
-                  color: isIncome ? colors.money : colors.ink,
+              if (isIncome)
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: space.space2,
+                    vertical: space.space1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.money.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(radius.radiusRound),
+                  ),
+                  child: Text(
+                    '+${formatPaisa(txn.amountPaisa)}',
+                    style: text.label.copyWith(color: colors.money),
+                  ),
+                )
+              else
+                Text(
+                  '−${formatPaisa(txn.amountPaisa)}',
+                  style: text.rowTitle.copyWith(color: colors.ink),
                 ),
-              ),
             ],
           ),
         ),
