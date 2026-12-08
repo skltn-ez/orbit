@@ -9,7 +9,9 @@ import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/insights/providers/insights_providers.dart';
 import 'package:orbit/features/plan/data/plan_repository.dart';
 import 'package:orbit/features/profile/data/profile_repository.dart';
+import 'package:orbit/features/todos/data/todo_repository.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
+import 'package:orbit/features/habits/data/steps_repository.dart';
 
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
 final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
@@ -21,6 +23,8 @@ const secretFoodName = 'SECRETFOODNAME';
 const secretTxnNote = 'SECRETTXNNOTE';
 const secretHabitNote = 'SECRETHABITNOTE';
 const secretPlanNote = 'SECRETPLANNOTE';
+const secretTodoTitle = 'SECRETTODOTITLE';
+const secretStepTitle = 'SECRETSTEPTITLE';
 
 void main() {
   late AppDatabase db;
@@ -257,5 +261,30 @@ void main() {
     final after = container.read(insightsProvider).value!;
     expect(after.habits.completionPct, 100);
     expect(after.habits.scheduledDays, 1);
+  });
+
+  test('coach context never contains to-do or step titles', () async {
+    await container
+        .read(todoRepositoryProvider)
+        .addTodo(title: secretTodoTitle, dueDay: today);
+    final habitId = await habits.createHabit(
+      name: 'Walk',
+      kind: 'count',
+      target: 2,
+    );
+    await container.read(stepsRepositoryProvider).setSteps(habitId, [
+      (id: null, title: secretStepTitle),
+      (id: null, title: 'Second step'),
+    ]);
+    // value == target: the only active habit, so it is the "best" habit
+    // named in the context — proving real habit data reaches it while the
+    // to-do and step titles do not.
+    await habits.upsertHabitLog(habitId: habitId, day: today, value: 2);
+
+    await snapshot();
+    final text = container.read(coachContextProvider)!;
+    expect(text, isNot(contains(secretTodoTitle)));
+    expect(text, isNot(contains(secretStepTitle)));
+    expect(text, contains('"Walk"'));
   });
 }
