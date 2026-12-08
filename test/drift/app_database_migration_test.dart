@@ -36,10 +36,10 @@ void main() {
     await db.validateDatabaseSchema();
   });
 
-  test('fresh database opens at schemaVersion 2', () async {
+  test('fresh database opens at schemaVersion 3', () async {
     final db = AppDatabase.test(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 2);
+    expect(db.schemaVersion, 3);
     await db.customSelect('SELECT 1').get();
   });
 

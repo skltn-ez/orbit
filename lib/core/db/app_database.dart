@@ -15,6 +15,7 @@ part 'tables.dart';
     MoneyCategories,
     Transactions,
     MonthlyBudgets,
+    CategoryBudgets,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -25,7 +26,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -38,14 +39,25 @@ class AppDatabase extends _$AppDatabase {
         // v1 had only app_meta; create every other table, then indexes.
         final entities = allSchemaEntities.toList();
         for (final e in entities.whereType<TableInfo>()) {
-          if (e.actualTableName != appMeta.actualTableName) {
+          // app_meta exists since v1; category_budgets is created by the
+          // v3 step below so a v1->v3 upgrade doesn't create it twice.
+          if (e.actualTableName != appMeta.actualTableName &&
+              e.actualTableName != categoryBudgets.actualTableName) {
             await m.createTable(e);
           }
         }
         for (final e in entities.where((e) => e is! TableInfo)) {
+          // The category_budgets index is created by the v3 step below —
+          // the table doesn't exist yet at this point.
+          if (identical(e, idxCategoryBudgetsMonth)) continue;
           await m.create(e);
         }
         await _seedDefaultMoneyCategories();
+      }
+      if (from < 3 && to >= 3) {
+        // v3 adds per-category monthly budgets (additive only).
+        await m.createTable(categoryBudgets);
+        await m.create(idxCategoryBudgetsMonth);
       }
     },
     beforeOpen: (details) async {
