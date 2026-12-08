@@ -13,6 +13,43 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Freepi (deepseek-v4.1-flash) — phase/5-plan (fix round)
+
+- Task: fix round on top of the Phase 5 work — merge `fix/drift-cleanup`,
+  tighten `plan_items.weekdayMask`, cover the real time picker, quality grep.
+- Changed: merge of fix/drift-cleanup (LOG.md conflict resolved by keeping
+  both entries, newest first); lib/core/db/tables.dart
+  (weekday_mask is now `integer()` with no default and
+  `CHECK (weekday_mask >= 1 AND weekday_mask <= 127)`), regenerated
+  app_database.g.dart/.steps.dart, drift_schemas/.../drift_schema_v4.json and
+  test/drift/**/generated with the documented commands (schema dump →
+  move into drift_schemas/app_database/ → make-migrations → schema
+  generate into test/drift/generated/schema.dart/);
+  lib/features/plan/data/plan_repository.dart (weekdayMask no longer wrapped
+  in a Value); test/features/plan/plan_repository_test.dart (+ mask 0 is
+  rejected); test/features/plan/plan_screens_test.dart (+ a test that opens
+  the add sheet, sets start AND end through the real showTimePicker dialog in
+  keyboard mode, saves, and asserts 08:30/10:15 in the DB);
+  lib/features/plan/ui/*.dart (Lucide chevrons/clock/alert/x instead of
+  Material icons, to match the rest of the app).
+- Commits: 8cc71cc merge, a014810 schema CHECK, 09233c2 picker test,
+  26044e5 icons, <this commit> docs.
+- Checks: analyze ✅ · tests 288 passed (was 286) · build/install NOT run (task
+  forbids APK/adb).
+- Notes / assumptions / left undone: the v3→v4 data-integrity test already
+  seeded a real row in every v3 table (habits, habit_logs, profile,
+  food_entries, weight_entries, money_categories, transactions,
+  monthly_budgets, category_budgets) and asserted each field, so nothing was
+  added there. The weekday_mask DEFAULT had to go with the CHECK: a default
+  of 0 would have produced rows the constraint rejects, and a default of 127
+  would silently mean "every day", so the column is now required and the
+  repository always passes it. Quality grep found nothing to fix:
+  `DateTime.now(` appears only as the injected-clock fallback inside
+  orbitNow, `asyncExpand` only in comments explaining why it is not used,
+  `showModalBottomSheet` only inside the shared showOrbitSheet helper, and
+  every `colors.alert` use is a warning, validation error or destructive
+  action.
+
 ## 2026-12-08 — Freepi (deepseek-v4.1-flash) — phase/5-plan
 
 - Task: Phase 5 Plan tab, end to end in five parts: spec/owner decisions,
