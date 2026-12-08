@@ -123,10 +123,10 @@ TransactionInfo _txnInfo(Transaction txn) => TransactionInfo(
   note: txn.note,
 );
 
-/// The whole period summary for the selected [insightsPeriodProvider] and
-/// today. Emits again on any data change (habit, log, food, weight, profile,
-/// transaction, category, budget, plan row) or when the period/today change.
-final insightsProvider = StreamProvider<InsightsSnapshot>((ref) {
+/// Builds the snapshot stream for one period. Shared by [insightsProvider]
+/// (the Insights tab's selected period) and [insightsSnapshotForPeriodProvider]
+/// (the Coach chat's independent period chip).
+Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
   final habits = ref.watch(habitRepositoryProvider);
   final fuel = ref.watch(fuelRepositoryProvider);
   final wallet = ref.watch(walletRepositoryProvider);
@@ -134,7 +134,6 @@ final insightsProvider = StreamProvider<InsightsSnapshot>((ref) {
   final profile = ref.watch(profileRepositoryProvider);
 
   final today = ref.watch(insightsTodayProvider);
-  final period = ref.watch(insightsPeriodProvider);
   final month = today.substring(0, 7);
 
   return _combineAll(
@@ -188,7 +187,21 @@ final insightsProvider = StreamProvider<InsightsSnapshot>((ref) {
       return computeInsights(input, period);
     },
   );
-});
+}
+
+/// The whole period summary for the selected [insightsPeriodProvider] and
+/// today. Emits again on any data change (habit, log, food, weight, profile,
+/// transaction, category, budget, plan row) or when the period/today change.
+final insightsProvider = StreamProvider<InsightsSnapshot>(
+  (ref) => _snapshotStream(ref, ref.watch(insightsPeriodProvider)),
+);
+
+/// The same snapshot for an arbitrary period — the Coach chat picks its own
+/// period without disturbing the Insights tab selector.
+final insightsSnapshotForPeriodProvider =
+    StreamProvider.family<InsightsSnapshot, InsightsPeriod>(
+      (ref, period) => _snapshotStream(ref, period),
+    );
 
 /// The exact plain-text block the Coach would receive, or null while the
 /// snapshot is still loading.
@@ -196,3 +209,12 @@ final coachContextProvider = Provider<String?>((ref) {
   final snapshot = ref.watch(insightsProvider).value;
   return snapshot == null ? null : coachContext(snapshot);
 });
+
+/// [coachContextProvider] for an arbitrary period (the chat screen).
+final coachContextForPeriodProvider =
+    Provider.family<String?, InsightsPeriod>((ref, period) {
+      final snapshot = ref
+          .watch(insightsSnapshotForPeriodProvider(period))
+          .value;
+      return snapshot == null ? null : coachContext(snapshot);
+    });

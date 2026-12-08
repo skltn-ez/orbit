@@ -1,5 +1,5 @@
 # Orbit verification script - PowerShell 5.1 compatible.
-# Runs: flutter analyze -> flutter test -> flutter build apk --release --split-per-abi
+# Runs: secrets scan -> flutter analyze -> flutter test -> flutter build apk --release --split-per-abi
 # Stops on first failure. Optional -Install adb-installs the arm64-v8a APK
 # on the first attached device (install -r only; never wipes app data).
 #
@@ -33,6 +33,20 @@ function Invoke-Step {
   $script:steps += [pscustomobject]@{ Step = $Name; Result = 'PASS' }
   return $true
 }
+
+# 0. secrets scan - a real-looking OpenRouter key must never be tracked.
+#    The pattern needs 16+ key chars after "sk-or-" so the masked-display
+#    literals in the source ("sk-or-...") do not match.
+$ok = Invoke-Step 'secrets scan (sk-or- keys)' {
+  $hits = @(git grep -n -E 'sk-or-[A-Za-z0-9_-]{16,}' 2>$null)
+  if ($hits.Count -gt 0) {
+    $hits | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+    $global:LASTEXITCODE = 1
+  } else {
+    $global:LASTEXITCODE = 0
+  }
+}
+if (-not $ok) { exit 1 }
 
 # 1. flutter analyze
 $ok = Invoke-Step 'flutter analyze' { flutter analyze }

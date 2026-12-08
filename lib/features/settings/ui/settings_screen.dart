@@ -287,6 +287,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             SizedBox(height: space.space3),
             OrbitCard(
+              onTap: () => context.push('/settings/coach'),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.sparkles, color: colors.habit, size: 22),
+                  SizedBox(width: space.space3),
+                  Expanded(
+                    child: Text(
+                      'Coach',
+                      style: text.rowTitle.copyWith(color: colors.ink),
+                    ),
+                  ),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    color: colors.muted,
+                    size: 18,
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: space.space3),
+            OrbitCard(
               onTap: () => context.push('/about'),
               child: Row(
                 children: [
