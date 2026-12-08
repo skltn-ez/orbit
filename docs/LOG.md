@@ -13,6 +13,34 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Freepi (deepseek-v4.1-flash) — fix/drift-cleanup
+
+- Task: make the blocked-category-delete message accurate for both FK
+  blockers (transactions AND per-category budgets).
+- Changed: lib/features/wallet/ui/wallet_manage_screen.dart (the catch no
+  longer claims "has transactions"; it now says "Food is used by
+  transactions or budgets — archive it instead?"); test/features/wallet/
+  wallet_screens_test.dart (both the transaction case and the budget-only
+  case assert the exact new wording, and the budget-only case also asserts
+  the old wording is gone).
+- Commits: <this commit>.
+- Checks: analyze ✅ · tests 213 passed · build/install NOT run (task forbids
+  APK/adb).
+- Notes / assumptions / left undone: the delete path itself was already
+  correct — `category_budgets.categoryId` is `ON DELETE RESTRICT`, so a
+  budget-only category throws the same `SqliteException` and lands in the
+  same catch. Only the copy was wrong. The wording names both blockers
+  because the repository cannot tell which FK fired without an extra query,
+  and either way the right action is Archive.
+
+## 2026-12-08 — Freepi (Particle-1) — fix/drift-cleanup
+
+- Task: Cleanup pass on the drift migration test assets + lock down the category-delete FK path with tests.
+- Changed: test/features/wallet/wallet_repository_test.dart (new: deleting a category that has a `category_budgets` row but no transactions throws and deletes nothing); test/features/wallet/wallet_screens_test.dart (new: same case through Manage categories & budgets — no crash, no raw exception, archive offer shown, category + budget survive); version 0.6.1+10.
+- Commits: <this commit>
+- Checks: analyze ✅ · tests 213 passed (was 211) · build/install NOT run (task forbids APK/adb; use scripts/check.ps1).
+- Notes / assumptions / left undone: `test/drift/generated/schema.dart` is a DIRECTORY (drift's `schema generate <path>.dart` quirk) and is USED — `test/drift/app_database_migration_test.dart:7` imports `generated/schema.dart/schema.dart`, so it was NOT deleted. A later fix would be to regenerate into `test/drift/generated/schema/` (no `.dart`) and update that import; not done here because no schema work is allowed on this branch. The delete flow needs no fix: a budget-only category already falls into the generic catch and shows the "has transactions — archive it instead?" snackbar with a working Archive action — correct behaviour, but the wording is imprecise for the budget-only case (says "transactions" when a budget is the blocker). Existing screens were left untouched per instructions.
+
 ## 2026-12-08 — Devin — phase/4-wallet
 
 - Task: Phase 4 — Wallet tab (money in/out, categories, monthly budgets), pure-Dart engine + providers + screens; schema v3 for per-category budgets.

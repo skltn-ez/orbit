@@ -105,6 +105,28 @@ void main() {
     expect(march.amountPaisa, 600000);
   });
 
+  test('deleting a category with a budget row fails and deletes nothing', () async {
+    final categoryId = await seedCategory(name: 'Pets');
+    await repo.setCategoryBudget(
+      month: '2026-03',
+      categoryId: categoryId,
+      amountPaisa: 5000,
+    );
+
+    // category_budgets.category_id is ON DELETE RESTRICT, so the delete must
+    // throw rather than silently cascade the budget away.
+    await expectLater(
+      repo.deleteCategory(categoryId),
+      throwsA(isA<Exception>()),
+    );
+
+    final categories = await repo.watchCategories(includeArchived: true).first;
+    expect(categories.map((c) => c.id), contains(categoryId));
+    final budgets = await repo.watchCategoryBudgets('2026-03').first;
+    expect(budgets, hasLength(1));
+    expect(budgets.single.categoryId, categoryId);
+  });
+
   test('deleteTransaction removes the row', () async {
     final categoryId = await seedCategory();
     final id = await repo.addTransaction(
