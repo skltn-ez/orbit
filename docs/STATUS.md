@@ -4,6 +4,11 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- `fix/coach-network` — MERGED via PR #17, tag `v0.10.1`, version
+  `0.10.1+16`: INTERNET permission in the main manifest (release builds
+  could not reach OpenRouter), honest socket-error categories with a
+  Details expander, `check.ps1` TAB-based adb serial parsing +
+  `-SelfTest` + manifest guard.
 - Phase 6b (Coach chat) — MERGED via PR #16, tag `v0.10.0-phase6b`,
   version `0.10.0+15`:
   `docs/phase6/COACH_SPEC.md`, OpenRouter key in
@@ -40,7 +45,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.10.0-phase6b`.
+- Last tag `v0.10.1`.
 
 ## Done
 
