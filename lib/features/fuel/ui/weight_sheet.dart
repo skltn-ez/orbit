@@ -101,6 +101,7 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
           Text(widget.day, style: text.caption.copyWith(color: colors.muted)),
           SizedBox(height: space.space4),
           TextField(
+            key: const Key('weight-kg'),
             controller: _controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [

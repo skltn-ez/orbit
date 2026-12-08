@@ -1,0 +1,292 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:orbit/app/orbit_app.dart';
+import 'package:orbit/app/router.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/core/widgets/nav_bar.dart';
+import 'package:orbit/features/fuel/data/fuel_repository.dart';
+import 'package:orbit/features/fuel/ui/fuel_screen.dart';
+import 'package:orbit/features/fuel/ui/weight_chart.dart';
+import 'package:orbit/features/fuel/ui/weight_screen.dart';
+import 'package:orbit/features/profile/data/profile_repository.dart';
+import 'package:orbit/features/settings/ui/settings_screen.dart';
+
+/// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
+void main() {
+  final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
+  const today = '2026-03-11';
+
+  late AppDatabase db;
+  late FuelRepository fuel;
+  late ProfileRepository profile;
+
+  setUp(() {
+    db = AppDatabase.test(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => fixedInstant),
+      ],
+    );
+    fuel = container.read(fuelRepositoryProvider);
+    profile = container.read(profileRepositoryProvider);
+    addTearDown(container.dispose);
+  });
+
+  List<Override> overrides() => [
+    appDatabaseProvider.overrideWithValue(db),
+    clockProvider.overrideWithValue(() => fixedInstant),
+  ];
+
+  Widget app(Widget home) =>
+      ProviderScope(overrides: overrides(), child: MaterialApp(home: home));
+
+  Future<void> pumpFuel(WidgetTester tester) async {
+    // FuelScreen has no Scaffold of its own (the shell provides one in the
+    // app); wrap it so SnackBars have somewhere to present.
+    await tester.pumpWidget(
+      app(Scaffold(body: const FuelScreen())),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Unmount + flush drift timers + close the DB for real (DECISIONS #19).
+  Future<void> disposeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => db.close());
+  }
+
+  Future<void> openAddSheet(WidgetTester tester) async {
+    await tester.tap(find.byIcon(LucideIcons.plus));
+    await tester.pumpAndSettle();
+    expect(find.text('Add food'), findsOneWidget);
+  }
+
+  Future<void> fillAndSave(
+    WidgetTester tester, {
+    required String name,
+    required String kcal,
+  }) async {
+    await tester.enterText(find.byKey(const Key('food-name')), name);
+    await tester.enterText(find.byKey(const Key('food-kcal')), kcal);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+  }
+
+  group('kcal card', () {
+    testWidgets('empty day + no-target prompt', (tester) async {
+      await pumpFuel(tester);
+      expect(find.text('No food logged for this day.'), findsOneWidget);
+      expect(
+        find.text('Set a daily calorie target to see what is left.'),
+        findsOneWidget,
+      );
+      expect(find.text('Set target'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('add food updates eaten and remaining', (tester) async {
+      await profile.saveProfile(kcalTarget: 2000);
+      await pumpFuel(tester);
+
+      await openAddSheet(tester);
+      await fillAndSave(tester, name: 'Poha', kcal: '350');
+
+      expect(find.text('Poha'), findsOneWidget);
+      expect(find.text('350 kcal'), findsOneWidget);
+      expect(find.text('1,650 left'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('over target shows "over"', (tester) async {
+      await profile.saveProfile(kcalTarget: 500);
+      await pumpFuel(tester);
+      await openAddSheet(tester);
+      await fillAndSave(tester, name: 'Feast', kcal: '600');
+      expect(find.text('100 over'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('recent chip refills the form for one-tap re-add', (
+      tester,
+    ) async {
+      await pumpFuel(tester);
+      await openAddSheet(tester);
+      await fillAndSave(tester, name: 'Poha', kcal: '350');
+
+      await openAddSheet(tester);
+      await tester.tap(find.textContaining('Poha · 350'));
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final entries = await db.select(db.foodEntries).get();
+      expect(entries, hasLength(2));
+      expect(entries.every((e) => e.name == 'Poha' && e.kcal == 350), isTrue);
+      await disposeApp(tester);
+    });
+
+    testWidgets('delete shows undo snackbar that restores the entry', (
+      tester,
+    ) async {
+      await pumpFuel(tester);
+      await openAddSheet(tester);
+      await fillAndSave(tester, name: 'Chips', kcal: '300');
+      expect(find.text('Chips'), findsOneWidget);
+
+      await tester.tap(find.byIcon(LucideIcons.trash2));
+      await tester.pumpAndSettle();
+      expect(find.text('Chips'), findsNothing);
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chips'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('day nav: past day is empty, forward returns to today', (
+      tester,
+    ) async {
+      await pumpFuel(tester);
+      await openAddSheet(tester);
+      await fillAndSave(tester, name: 'Poha', kcal: '350');
+
+      await tester.tap(find.byKey(const Key('day-prev')));
+      await tester.pumpAndSettle();
+      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('No food logged for this day.'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('day-next')));
+      await tester.pumpAndSettle();
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Poha'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('food validation rejects bad kcal', (tester) async {
+      await pumpFuel(tester);
+      await openAddSheet(tester);
+      await tester.enterText(find.byKey(const Key('food-name')), 'X');
+      await tester.enterText(find.byKey(const Key('food-kcal')), '99999');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1–5000'), findsOneWidget);
+      expect(find.text('Add food'), findsOneWidget); // sheet still open
+      await disposeApp(tester);
+    });
+  });
+
+  group('weight', () {
+    /// Pumps the full app and switches to the Fuel tab via the nav bar.
+    Future<void> pumpAppOnFuel(WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: overrides(),
+          child: OrbitApp(router: buildOrbitRouter()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(OrbitNavBar),
+          matching: find.text('Fuel'),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('log weight via card, then replace same day on history', (
+      tester,
+    ) async {
+      await pumpAppOnFuel(tester);
+      expect(find.text('Log weight'), findsOneWidget);
+
+      await tester.tap(find.text('Log weight'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('weight-kg')), '72.4');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('72.4 kg'), findsOneWidget);
+
+      // Open weight history via the card, edit the row.
+      await tester.tap(find.text('72.4 kg'));
+      await tester.pumpAndSettle();
+      expect(find.text('Weight'), findsWidgets);
+      await tester.tap(find.text('72.4 kg'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('weight-kg')), '72.1');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final rows = await db.select(db.weightEntries).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.weightGrams, 72100);
+      await disposeApp(tester);
+    });
+
+    testWidgets('weight validation rejects out-of-range kg', (tester) async {
+      await pumpAppOnFuel(tester);
+      await tester.tap(find.text('Log weight'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('weight-kg')), '15');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('between 20 and 300'), findsOneWidget);
+      await disposeApp(tester);
+    });
+  });
+
+  group('weight history screen', () {
+    testWidgets('renders chart with 0, 1 and many points', (tester) async {
+      await tester.pumpWidget(app(const WeightScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('No weigh-ins in this range.'), findsOneWidget);
+      expect(find.byType(WeightChart), findsNothing);
+
+      await fuel.upsertWeightEntry(day: today, weightGrams: 70000);
+      await tester.pumpAndSettle();
+      expect(find.byType(WeightChart), findsOneWidget);
+
+      for (var i = 1; i <= 10; i++) {
+        await fuel.upsertWeightEntry(
+          day: '2026-03-${(10 - i).toString().padLeft(2, '0')}',
+          weightGrams: 70000 + i * 100,
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(WeightChart), findsOneWidget);
+      expect(find.text('70.0 kg'), findsWidgets);
+      await disposeApp(tester);
+    });
+  });
+
+  group('settings target', () {
+    testWidgets('kcal target set in Settings updates the Fuel card', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(const SettingsScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('Not set'), findsOneWidget);
+
+      await tester.tap(find.text('Daily calorie target'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('kcal-target')), '2000');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(app(const FuelScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('Set target'), findsNothing);
+      expect(find.text('Edit target'), findsOneWidget);
+      expect(find.textContaining('2,000'), findsWidgets);
+      await disposeApp(tester);
+    });
+  });
+}

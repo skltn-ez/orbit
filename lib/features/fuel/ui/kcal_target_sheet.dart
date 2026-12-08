@@ -102,6 +102,7 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
           ),
           SizedBox(height: space.space4),
           TextField(
+            key: const Key('kcal-target'),
             controller: _controller,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],

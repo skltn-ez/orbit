@@ -10,7 +10,7 @@ import 'package:orbit/core/widgets/nav_bar.dart';
 
 const _todayEmpty =
     'No habits yet — add your first one to start your day.';
-const _fuelEmpty = 'No meals logged — nutrition tracking arrives in Phase 3.';
+const _fuelEmpty = 'No food logged for this day.';
 
 late AppDatabase _db;
 

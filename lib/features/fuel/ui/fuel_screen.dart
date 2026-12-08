@@ -120,6 +120,7 @@ class _FuelBody extends ConsumerWidget {
             Row(
               children: [
                 IconButton(
+                  key: const Key('day-prev'),
                   icon: Icon(LucideIcons.chevronLeft, color: colors.ink),
                   onPressed: onPrev,
                 ),
@@ -132,6 +133,7 @@ class _FuelBody extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
+                  key: const Key('day-next'),
                   icon: Icon(
                     LucideIcons.chevronRight,
                     color: onNext == null ? colors.hairline : colors.ink,
@@ -139,7 +141,11 @@ class _FuelBody extends ConsumerWidget {
                   onPressed: onNext,
                 ),
                 if (!isToday)
-                  TextButton(onPressed: onToday, child: const Text('Today')),
+                  TextButton(
+                    key: const Key('day-today'),
+                    onPressed: onToday,
+                    child: const Text('Today'),
+                  ),
               ],
             ),
             SizedBox(height: space.space3),

@@ -36,7 +36,7 @@ void main() {
   });
 
   test('profileProvider emits null then the saved row', () async {
-    final sub = container.listen(profileProvider, (_, __) {});
+    final sub = container.listen(profileProvider, (_, _) {});
     addTearDown(sub.close);
     expect(container.read(profileProvider).value, isNull);
 
@@ -48,7 +48,7 @@ void main() {
   });
 
   test('fuelDayProvider combines entries, target and weigh-in', () async {
-    final sub = container.listen(fuelDayProvider(today), (_, __) {});
+    final sub = container.listen(fuelDayProvider(today), (_, _) {});
     addTearDown(sub.close);
 
     await profile.saveProfile(kcalTarget: 2000);
@@ -82,7 +82,7 @@ void main() {
   });
 
   test('fuelDayProvider updates when a new entry lands', () async {
-    final sub = container.listen(fuelDayProvider(today), (_, __) {});
+    final sub = container.listen(fuelDayProvider(today), (_, _) {});
     addTearDown(sub.close);
     await pumpEventQueue();
     expect(container.read(fuelDayProvider(today)).value!.eatenKcal, 0);
@@ -98,7 +98,7 @@ void main() {
   });
 
   test('fuelWeekStatsProvider computes avg and on-target days', () async {
-    final sub = container.listen(fuelWeekStatsProvider, (_, __) {});
+    final sub = container.listen(fuelWeekStatsProvider, (_, _) {});
     addTearDown(sub.close);
     await profile.saveProfile(kcalTarget: 2000);
     // Mon 03-09: 2000 (on target), Tue 03-10: 1000 (not), Wed 03-11: 2100
@@ -130,7 +130,7 @@ void main() {
   });
 
   test('fuelWeekStatsProvider null avg and zero counts without target', () async {
-    final sub = container.listen(fuelWeekStatsProvider, (_, __) {});
+    final sub = container.listen(fuelWeekStatsProvider, (_, _) {});
     addTearDown(sub.close);
     await pumpEventQueue();
     final stats = container.read(fuelWeekStatsProvider).value!;
@@ -139,7 +139,7 @@ void main() {
   });
 
   test('weightDashboardProvider exposes latest, changes and series', () async {
-    final sub = container.listen(weightDashboardProvider, (_, __) {});
+    final sub = container.listen(weightDashboardProvider, (_, _) {});
     addTearDown(sub.close);
     await pumpEventQueue();
 
@@ -157,7 +157,7 @@ void main() {
   });
 
   test('recentFoodsProvider dedupes by meal+name+kcal, newest first', () async {
-    final sub = container.listen(recentFoodsProvider, (_, __) {});
+    final sub = container.listen(recentFoodsProvider, (_, _) {});
     addTearDown(sub.close);
     await fuel.addFoodEntry(
       day: '2026-03-10',

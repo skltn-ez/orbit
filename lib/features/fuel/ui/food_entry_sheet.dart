@@ -228,6 +228,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
             ),
 
             _field(
+              key: const Key('food-name'),
               controller: _name,
               hint: 'Name (e.g. Dal bhat)',
               colors: colors,
@@ -259,6 +260,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
             SizedBox(height: space.space3),
 
             _field(
+              key: const Key('food-kcal'),
               controller: _kcal,
               hint: 'Calories (kcal)',
               colors: colors,
@@ -275,6 +277,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                   child: _field(
                     controller: _protein,
                     hint: 'Protein g',
+                    key: const Key('food-protein'),
                     colors: colors,
                     text: text,
                     radius: radius,
@@ -286,6 +289,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                   child: _field(
                     controller: _carbs,
                     hint: 'Carbs g',
+                    key: const Key('food-carbs'),
                     colors: colors,
                     text: text,
                     radius: radius,
@@ -297,6 +301,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                   child: _field(
                     controller: _fat,
                     hint: 'Fat g',
+                    key: const Key('food-fat'),
                     colors: colors,
                     text: text,
                     radius: radius,
@@ -350,6 +355,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
   }
 
   Widget _field({
+    Key? key,
     required TextEditingController controller,
     required String hint,
     required OrbitColors colors,
@@ -358,6 +364,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
     bool number = false,
   }) {
     return TextField(
+      key: key,
       controller: controller,
       keyboardType: number
           ? const TextInputType.numberWithOptions(decimal: true)
