@@ -39,6 +39,41 @@ Template:
   (2)._adb-tls-connect._tcp` confirmed as the real-world case the old
   regex could not parse.
 
+## 2026-12-12 — Devin — fix/coach-polish
+
+- Task: Coach polish — no markdown package, insight-first prompt, honest
+  coach-context wording, and a header that fits a 360dp phone.
+- Changed: `coach/domain/coach_markdown.dart` (tiny parser: `**bold**`
+  runs, `- `/`* ` bullets, every other `*`/`#` stripped) +
+  `ui/coach_markdown_view.dart` renderer; `coachSystemPrompt` rewritten
+  (lead with 1-2 insights, one concrete suggestion, ~90 words, no number
+  dumps, no disclaimers unless asked, thin data = one short line);
+  `coachContext` says today/tomorrow, pluralises counts (1 class /
+  3 classes) and omits `weakest` when it is the same habit as `best`;
+  Coach header: period chip on its own row, eye icon in the app bar
+  (tooltip "What Coach sees") beside the trash, messages start at the
+  top and the quick-prompt chips live in the empty state; tests
+  (`coach_markdown_test.dart`, 360x640 no-overflow / bold / eye-icon
+  widget tests, engine wording tests).
+- Commits: 8542040, 3370ddc (merge main), 89159a0 (review fix: restored
+  the not-medical/not-financial-advice rule the rewrite had dropped —
+  COACH_SPEC still requires it), version/docs commit, this entry.
+- Checks: secrets scan ✅ · manifest guard ✅ · analyze ✅ · tests 402
+  passed (+1 skipped live) · build ✅ · `adb install -r` ✅ · on-device:
+  Coach header shows eye icon + period chip on its own row, a real
+  reply rendered with zero asterisks (bold path covered by widget
+  tests — the model answered plain text per the new prompt), Clear
+  chat verified.
+- Review findings: markdown parser safe on nested/unclosed `**`
+  (unmatched markers stripped, no crash, no leftovers); coachContext
+  wording keeps names+numbers only — no-notes/no-food-names tests
+  intact; 360dp layout covered by a no-overflow widget test. One real
+  fix: system prompt had dropped the medical/financial-advice ban.
+- Notes / assumptions / left undone: one habit (or an all-equal field)
+  now reports `weakestHabitName == null`, so the 50/50 tie test expects
+  null instead of `Alpha`. Arrow keys and markdown beyond bold/bullets
+  are still stripped, not rendered.
+
 ## 2026-12-12 — Devin — phase/6b-coach
 
 - Task: Phase 6b — Coach chat (Insights → Coach) per

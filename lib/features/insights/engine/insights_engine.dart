@@ -372,8 +372,14 @@ HabitsInsight _habits(InsightsInput input, InsightsRange range) {
         : (strengthSum / strengthCount).round(),
     bestHabitName: best?.name,
     bestHabitStrength: best?.strength,
-    weakestHabitName: weakest?.name,
-    weakestHabitStrength: weakest?.strength,
+    // A lone habit (or an all-equal field) picks the same habit as "best";
+    // reporting it as "weakest" too would be noise.
+    weakestHabitName: weakest != null && weakest.id != best?.id
+        ? weakest.name
+        : null,
+    weakestHabitStrength: weakest != null && weakest.id != best?.id
+        ? weakest.strength
+        : null,
   );
 }
 
@@ -587,9 +593,14 @@ String _habitsLine(HabitsInsight h) {
         ? 'avg strength n/a'
         : 'avg strength ${h.averageStrength}',
   );
-  if (h.bestHabitName != null && h.weakestHabitName != null) {
+  if (h.bestHabitName != null) {
     parts.add('best "${h.bestHabitName}" ${h.bestHabitStrength}');
-    parts.add('weakest "${h.weakestHabitName}" ${h.weakestHabitStrength}');
+    // "weakest" is left out when it is the same habit as best (one habit,
+    // or every habit equally strong).
+    if (h.weakestHabitName != null &&
+        h.weakestHabitName != h.bestHabitName) {
+      parts.add('weakest "${h.weakestHabitName}" ${h.weakestHabitStrength}');
+    }
   }
   return 'Habits: ${parts.join(', ')}';
 }
@@ -649,16 +660,30 @@ String _moneyLine(WalletInsight w) {
 
 String _planLine(PlanInsight p) {
   final parts = <String>[
-    '${p.classCount} class',
-    '${p.trainingCount} training',
-    '${p.examCount} exam',
+    _count(p.classCount, 'class', 'classes'),
+    _count(p.trainingCount, 'training', 'trainings'),
+    _count(p.examCount, 'exam', 'exams'),
   ];
   parts.add(
     p.nextExamName == null
         ? 'no upcoming exam'
-        : 'next exam "${p.nextExamName}" in ${p.nextExamDaysAhead} days',
+        : 'next exam "${p.nextExamName}" ${_dayWord(p.nextExamDaysAhead)}',
   );
   return 'Plan: ${parts.join(', ')}';
+}
+
+/// `1 class` / `3 classes` — never "1 classes" or "0 class".
+String _count(int count, String one, String many) =>
+    '$count ${count == 1 ? one : many}';
+
+/// `today` / `tomorrow` / `in 5 days` instead of a bare "in 0 days".
+String _dayWord(int? daysAhead) {
+  final days = daysAhead ?? 0;
+  return switch (days) {
+    <= 0 => 'today',
+    1 => 'tomorrow',
+    _ => 'in $days days',
+  };
 }
 
 String _stateWord(BudgetState state) => switch (state) {

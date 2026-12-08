@@ -314,7 +314,7 @@ void main() {
       expect(lines[1], contains('completion 100% (3/3 scheduled)'));
       expect(lines[2], startsWith('Fuel: no calories logged'));
       expect(lines[3], contains('nothing spent'));
-      expect(lines[4], 'Plan: 0 class, 0 training, 0 exam, no upcoming exam');
+      expect(lines[4], 'Plan: 0 classes, 0 trainings, 0 exams, no upcoming exam');
     });
 
     test('food only -> fuel numbers, habits stay empty', () {
@@ -405,6 +405,7 @@ void main() {
       expect(snapshot.plan.examCount, 0);
       expect(snapshot.plan.nextExamName, 'Viva');
       expect(snapshot.plan.nextExamDaysAhead, 9);
+      expect(coachContext(snapshot), contains('next exam "Viva" in 9 days'));
     });
   });
 
@@ -454,7 +455,7 @@ Orbit Insights - week 2026-03-09..2026-03-11 (today 2026-03-11)
 Habits: 2 active, completion 67% (2/3 scheduled), avg strength 42, best "Sleep 7h" 52, weakest "Gym" 31
 Fuel: avg 2150 kcal on 2 logged days, on target 1 of 2, weight -0.3 kg
 Money: spent Rs 2,190 vs Rs 2,050 previous (up Rs 140), top category "Food" Rs 1,890, March 2026 budget 106% (over)
-Plan: 1 class, 2 training, 1 exam, next exam "Database exam" in 0 days''');
+Plan: 1 class, 2 trainings, 1 exam, next exam "Database exam" today''');
     });
 
     test('30 days widens the wallet window and keeps the same totals', () {
@@ -704,7 +705,103 @@ Plan: 1 class, 2 training, 1 exam, next exam "Database exam" in 0 days''');
       );
       expect(build([1, 2]).habits.bestHabitName, 'Alpha');
       expect(build([2, 1]).habits.bestHabitName, 'Alpha');
-      expect(build([1, 2]).habits.weakestHabitName, 'Alpha');
+      // Both are equally strong, so the tie picks the same habit for best
+      // and weakest — weakest is then omitted rather than repeated.
+      expect(build([1, 2]).habits.weakestHabitName, isNull);
+      expect(build([1, 2]).habits.weakestHabitStrength, isNull);
+    });
+  });
+
+  group('coach context wording', () {
+    InsightsSnapshot withExam(String day) => computeInsights(
+      InsightsInput(
+        today: today,
+        planEvents: [
+          PlanEventInfo(
+            id: 1,
+            name: 'Database exam',
+            kind: 'exam',
+            day: day,
+            startMinute: 540,
+            endMinute: 600,
+          ),
+        ],
+      ),
+      InsightsPeriod.week,
+    );
+
+    test('today/tomorrow instead of in 0/1 days', () {
+      expect(
+        coachContext(withExam('2026-03-11')),
+        contains('next exam "Database exam" today'),
+      );
+      expect(
+        coachContext(withExam('2026-03-12')),
+        contains('next exam "Database exam" tomorrow'),
+      );
+      expect(
+        coachContext(withExam('2026-03-14')),
+        contains('next exam "Database exam" in 3 days'),
+      );
+    });
+
+    test('plan counts use the right plural', () {
+      final one = computeInsights(
+        InsightsInput(
+          today: today,
+          planEvents: const [
+            PlanEventInfo(
+              id: 1,
+              name: 'DBMS class',
+              kind: 'class',
+              day: '2026-03-09',
+              startMinute: 600,
+              endMinute: 660,
+            ),
+            PlanEventInfo(
+              id: 2,
+              name: 'Gym',
+              kind: 'training',
+              day: '2026-03-10',
+              startMinute: 1080,
+              endMinute: 1140,
+            ),
+            PlanEventInfo(
+              id: 3,
+              name: 'Gym',
+              kind: 'training',
+              day: '2026-03-11',
+              startMinute: 1080,
+              endMinute: 1140,
+            ),
+          ],
+        ),
+        InsightsPeriod.week,
+      );
+      expect(
+        coachContext(one),
+        contains('Plan: 1 class, 2 trainings, 0 exams'),
+      );
+    });
+
+    test('a single habit is best only, never also weakest', () {
+      final snapshot = computeInsights(
+        InsightsInput(
+          today: today,
+          habits: [
+            habit(id: 1, mask: 127, createdMs: nptMidnightMs(2026, 3, 1)),
+          ],
+          habitNames: const {1: 'Water'},
+          logsByHabit: const {
+            1: {'2026-03-09': 1, '2026-03-10': 1},
+          },
+        ),
+        InsightsPeriod.week,
+      );
+      expect(snapshot.habits.bestHabitName, 'Water');
+      expect(snapshot.habits.weakestHabitName, isNull);
+      expect(coachContext(snapshot), contains('best "Water"'));
+      expect(coachContext(snapshot), isNot(contains('weakest')));
     });
   });
 }

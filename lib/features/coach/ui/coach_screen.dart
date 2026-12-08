@@ -13,6 +13,7 @@ import '../../../core/widgets/segmented_selector.dart';
 import '../../insights/engine/insights_engine.dart' show InsightsPeriod;
 import '../data/coach_client.dart';
 import '../providers/coach_providers.dart';
+import 'coach_markdown_view.dart';
 
 /// The Coach chat — Insights → Coach. Sends the "What Coach sees" context
 /// block plus the conversation to OpenRouter. History is memory-only.
@@ -92,9 +93,9 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final period = ref.watch(coachPeriodProvider);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        space.space3,
         space.space2,
-        space.space5,
+        space.space1,
+        space.space2,
         space.space2,
       ),
       child: Column(
@@ -104,59 +105,59 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
             children: [
               IconButton(
                 key: const Key('coach-back'),
+                tooltip: 'Back',
                 icon: Icon(LucideIcons.arrowLeft, color: colors.ink),
                 onPressed: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: Text(
                   'Coach',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: text.screenTitle.copyWith(color: colors.ink),
                 ),
+              ),
+              IconButton(
+                key: const Key('coach-what-sees'),
+                tooltip: 'What Coach sees',
+                icon: Icon(LucideIcons.eye, color: colors.muted),
+                onPressed: () =>
+                    context.push('/insights/coach-context', extra: period),
               ),
               IconButton(
                 key: const Key('coach-clear'),
                 tooltip: 'Clear chat',
                 icon: Icon(LucideIcons.trash2, color: colors.muted),
-                onPressed: () =>
-                    ref.read(coachChatProvider.notifier).clear(),
+                onPressed: () => ref.read(coachChatProvider.notifier).clear(),
               ),
             ],
           ),
+          // The period chip gets its own row so nothing is clipped at 360dp.
           Padding(
-            padding: EdgeInsets.only(left: space.space3),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 220,
-                  child: SegmentedSelector(
-                    key: const Key('coach-period'),
-                    segments: const [
-                      OrbitSegment(label: 'Week'),
-                      OrbitSegment(label: '30 days'),
-                    ],
-                    selectedIndex: period == InsightsPeriod.week ? 0 : 1,
-                    accentColor: colors.habit,
-                    onSelected: (index) =>
-                        ref.read(coachPeriodProvider.notifier).state =
-                            index == 0
-                            ? InsightsPeriod.week
-                            : InsightsPeriod.thirtyDays,
-                  ),
+            padding: EdgeInsets.fromLTRB(
+              space.space3,
+              space.space2,
+              space.space3,
+              0,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 220,
+                child: SegmentedSelector(
+                  key: const Key('coach-period'),
+                  segments: const [
+                    OrbitSegment(label: 'Week'),
+                    OrbitSegment(label: '30 days'),
+                  ],
+                  selectedIndex: period == InsightsPeriod.week ? 0 : 1,
+                  accentColor: colors.habit,
+                  onSelected: (index) =>
+                      ref.read(coachPeriodProvider.notifier).state = index == 0
+                      ? InsightsPeriod.week
+                      : InsightsPeriod.thirtyDays,
                 ),
-                SizedBox(width: space.space3),
-                TextButton.icon(
-                  key: const Key('coach-what-sees'),
-                  onPressed: () => context.push(
-                    '/insights/coach-context',
-                    extra: period,
-                  ),
-                  icon: Icon(LucideIcons.eye, size: 16, color: colors.habit),
-                  label: Text(
-                    'What Coach sees',
-                    style: text.caption.copyWith(color: colors.habit),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -213,40 +214,77 @@ class _NoKeyCard extends StatelessWidget {
   }
 }
 
-class _ChatBody extends ConsumerWidget {
+class _ChatBody extends ConsumerStatefulWidget {
   const _ChatBody({required this.input, required this.onSend});
 
   final TextEditingController input;
   final void Function(String text) onSend;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ChatBody> createState() => _ChatBodyState();
+}
+
+class _ChatBodyState extends ConsumerState<_ChatBody> {
+  final _scroll = ScrollController();
+
+  /// The last message count / status we scrolled for, so a rebuild that
+  /// adds nothing new does not yank the list.
+  int _seenCount = 0;
+  CoachChatStatus _seenStatus = CoachChatStatus.idle;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Keeps the newest bubble in view — the list now grows downwards from
+  /// the top instead of being bottom-anchored.
+  void _scrollToEndIfChanged(int count, CoachChatStatus status) {
+    if (count == _seenCount && status == _seenStatus) return;
+    _seenCount = count;
+    _seenStatus = status;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     final chat = ref.watch(coachChatProvider);
-
     final messages = chat.messages;
+    final sending = chat.status == CoachChatStatus.sending;
+
+    _scrollToEndIfChanged(messages.length, chat.status);
 
     return Column(
       children: [
         if (chat.noticePending) _PrivacyNotice(space: space),
         Expanded(
-          child: messages.isEmpty && chat.status == CoachChatStatus.idle
-              ? _EmptyHints(space: space)
+          child: messages.isEmpty
+              ? _EmptyHints(
+                  space: space,
+                  sending: sending,
+                  onSend: widget.onSend,
+                )
               : ListView.builder(
                   key: const Key('coach-messages'),
-                  reverse: true,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: space.space4,
-                    vertical: space.space3,
+                  controller: _scroll,
+                  // Oldest first, starting at the top of the pane.
+                  padding: EdgeInsets.fromLTRB(
+                    space.space4,
+                    space.space2,
+                    space.space4,
+                    space.space3,
                   ),
-                  itemCount:
-                      messages.length + (chat.status == CoachChatStatus.sending ? 1 : 0),
+                  itemCount: messages.length + (sending ? 1 : 0),
                   itemBuilder: (context, index) {
-                    // reverse:true — index 0 is the newest row.
-                    if (index == 0 && chat.status == CoachChatStatus.sending) {
+                    if (sending && index == messages.length) {
                       return _Bubble(
                         isUser: false,
                         child: Row(
@@ -263,39 +301,33 @@ class _ChatBody extends ConsumerWidget {
                             SizedBox(width: space.space2),
                             Text(
                               'Coach is thinking…',
-                              style: text.caption.copyWith(
-                                color: colors.muted,
-                              ),
+                              style: text.caption.copyWith(color: colors.muted),
                             ),
                           ],
                         ),
                       );
                     }
-                    // reverse:true — index 0 is the newest row. With the
-                    // sending indicator at index 0, message rows shift by 1.
-                    final offset = chat.status == CoachChatStatus.sending ? 1 : 0;
-                    final messageIndex =
-                        messages.length - 1 - index + offset;
-                    final message = messages[messageIndex];
+                    final message = messages[index];
                     return _Bubble(
                       isUser: message.isUser,
-                      child: Text(
-                        message.text,
-                        style: text.body.copyWith(
-                          color: message.isUser
-                              ? colors.onBlock
-                              : colors.ink,
-                        ),
-                      ),
+                      child: message.isUser
+                          ? Text(
+                              message.text,
+                              style: text.body.copyWith(color: colors.onBlock),
+                            )
+                          : CoachMarkdownView(
+                              source: message.text,
+                              style: text.body.copyWith(color: colors.ink),
+                            ),
                     );
                   },
                 ),
         ),
         if (chat.error != null) _ErrorBar(error: chat.error!),
         _Composer(
-          controller: input,
-          sending: chat.status == CoachChatStatus.sending,
-          onSend: onSend,
+          controller: widget.input,
+          sending: sending,
+          onSend: widget.onSend,
           radius: radius,
         ),
       ],
@@ -303,26 +335,59 @@ class _ChatBody extends ConsumerWidget {
   }
 }
 
+/// The empty chat: the hint and the quick-prompt chips sit at the top of
+/// the message pane, not centred in a big empty gap.
 class _EmptyHints extends StatelessWidget {
-  const _EmptyHints({required this.space});
+  const _EmptyHints({
+    required this.space,
+    required this.sending,
+    required this.onSend,
+  });
 
   final OrbitSpace space;
+  final bool sending;
+  final void Function(String text) onSend;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(space.space5),
-        child: Text(
-          'Ask about your habits, food, money or plan. The coach only '
-          'sees the numbers on the Insights cards — tap a quick prompt '
-          'below to start.',
-          key: const Key('coach-empty-hint'),
-          style: text.body.copyWith(color: colors.muted),
-          textAlign: TextAlign.center,
-        ),
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        space.space4,
+        space.space3,
+        space.space4,
+        space.space3,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Ask about your habits, food, money or plan. The coach only '
+            'sees the numbers on the Insights cards — tap a quick prompt '
+            'to start.',
+            key: const Key('coach-empty-hint'),
+            style: text.body.copyWith(color: colors.muted),
+          ),
+          SizedBox(height: space.space4),
+          Wrap(
+            spacing: space.space2,
+            runSpacing: space.space2,
+            children: [
+              for (final prompt in coachQuickPrompts)
+                ActionChip(
+                  key: Key('coach-quick-$prompt'),
+                  label: Text(
+                    prompt,
+                    style: text.caption.copyWith(color: colors.ink),
+                  ),
+                  backgroundColor: colors.surface,
+                  side: BorderSide(color: colors.hairline),
+                  onPressed: sending ? null : () => onSend(prompt),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -541,8 +606,6 @@ class _ComposerState extends ConsumerState<_Composer> {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final chat = ref.watch(coachChatProvider);
-    final showChips = chat.messages.isEmpty;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
@@ -555,82 +618,51 @@ class _ComposerState extends ConsumerState<_Composer> {
         color: colors.ground,
         border: Border(top: BorderSide(color: colors.hairline)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (showChips)
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final prompt in coachQuickPrompts)
-                    Padding(
-                      padding: EdgeInsets.only(right: space.space2),
-                      child: ActionChip(
-                        key: Key('coach-quick-$prompt'),
-                        label: Text(
-                          prompt,
-                          style: text.caption.copyWith(color: colors.ink),
-                        ),
-                        backgroundColor: colors.surface,
-                        side: BorderSide(color: colors.hairline),
-                        onPressed: widget.sending
-                            ? null
-                            : () => widget.onSend(prompt),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          if (showChips) SizedBox(height: space.space2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('coach-input'),
-                  controller: widget.controller,
-                  minLines: 1,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  style: text.body.copyWith(color: colors.ink),
-                  decoration: InputDecoration(
-                    hintText: 'Ask the coach…',
-                    hintStyle: text.body.copyWith(color: colors.muted),
-                    filled: true,
-                    fillColor: colors.surface,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: space.space3,
-                      vertical: space.space3,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(widget.radius.radiusMd),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(widget.radius.radiusMd),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(widget.radius.radiusMd),
-                      borderSide: BorderSide(color: colors.habit, width: 1.5),
-                    ),
-                  ),
-                  onSubmitted: widget.sending ? null : widget.onSend,
+          Expanded(
+            child: TextField(
+              key: const Key('coach-input'),
+              controller: widget.controller,
+              minLines: 1,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              style: text.body.copyWith(color: colors.ink),
+              decoration: InputDecoration(
+                hintText: 'Ask the coach…',
+                hintStyle: text.body.copyWith(color: colors.muted),
+                filled: true,
+                fillColor: colors.surface,
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: space.space3,
+                  vertical: space.space3,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(widget.radius.radiusMd),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(widget.radius.radiusMd),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(widget.radius.radiusMd),
+                  borderSide: BorderSide(color: colors.habit, width: 1.5),
                 ),
               ),
-              SizedBox(width: space.space2),
-              IconButton.filled(
-                key: const Key('coach-send'),
-                onPressed: widget.sending || !_hasText
-                    ? null
-                    : () => widget.onSend(widget.controller.text),
-                icon: const Icon(LucideIcons.send, size: 18),
-                style: IconButton.styleFrom(backgroundColor: colors.habit),
-              ),
-            ],
+              onSubmitted: widget.sending ? null : widget.onSend,
+            ),
+          ),
+          SizedBox(width: space.space2),
+          IconButton.filled(
+            key: const Key('coach-send'),
+            onPressed: widget.sending || !_hasText
+                ? null
+                : () => widget.onSend(widget.controller.text),
+            icon: const Icon(LucideIcons.send, size: 18),
+            style: IconButton.styleFrom(backgroundColor: colors.habit),
           ),
         ],
       ),
