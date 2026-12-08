@@ -43,6 +43,32 @@ Template:
   pump `Duration.zero` after unmount so drift's `markAsClosed` timer fires
   before `runAsync(db.close)`. Phase 6b (the chat) is untouched.
 
+## 2026-12-08 — Devin — feat/backup
+
+- Task: manual backup + restore in Settings (job A of a two-job goal).
+- Changed: `docs/backup/SPEC.md` (new); `AGENTS.md` (on-device no-trace
+  rule); `lib/features/backup/` (backup_files, backup_service,
+  providers); `lib/features/settings/ui/settings_screen.dart` (Backup
+  section); `lib/core/db/providers.dart` (guarded double-close);
+  `pubspec.yaml`/`pubspec.lock` (`file_picker` 13.4.1 pinned, `path` +
+  `path_provider` declared direct — already transitive, zero new resolved
+  packages); `test/features/backup/backup_test.dart` (12 tests);
+  `docs/DECISIONS.md` #28; version 0.8.0+13.
+- Commits: 6395921 (spec+rule), 9e458ab (feature+tests+version)
+- Checks: analyze ✅ · tests 311 passed · build ✅ · installed ✅
+  (`adb install -r` Success — check.ps1's device regex missed the
+  mDNS serial containing a space, installed manually; owner verified the
+  backup flow on-device themselves, no test files left behind)
+- Notes / assumptions / left undone: export = `VACUUM INTO` temp file →
+  `FilePicker.saveFile` → temp deleted; restore validates header +
+  integrity_check + user_version in [2, schemaVersion] + required v2
+  tables before touching anything, safety-copies current DB to
+  `documents/safety/` (last 3), swaps file, reopens via
+  `appDatabaseProvider` invalidation so drift migrations run; any
+  post-safety failure rolls back automatically. file_picker 13.4.1 chosen
+  over 13.5.0 (published 2026-12-06, under the 7-day rule). content://
+  picks are streamed to a temp file then deleted. No schema change.
+
 ## 2026-12-10 — Devin — main (review + ship)
 
 - Task: final review and ship of `fix/plan-next-up` and
