@@ -96,9 +96,12 @@ class HabitTile extends ConsumerWidget {
     final done = stats?.todayDone ?? false;
     // A steps habit is a checklist, not a counter: tap opens the steps sheet
     // and the caption is "2/4" with a progress bar.
-    final hasSteps =
-        ref.watch(habitIdsWithStepsProvider).value?.contains(habit.id) ??
-        false;
+    final stepsState = ref.watch(habitIdsWithStepsProvider);
+    final hasSteps = stepsState.value?.contains(habit.id) ?? false;
+    // Until the steps set emits, a steps habit (kind 'count') would look
+    // like a plain counter and a tap would +1 the log without touching the
+    // checklist — hold taps for that one frame.
+    final stepsPending = !stepsState.hasValue;
     final target = habit.target ?? 0;
     final checkedToday = log?.value ?? 0;
 
@@ -112,10 +115,12 @@ class HabitTile extends ConsumerWidget {
         color: colors.surface,
         borderRadius: BorderRadius.circular(radius.radiusMd),
         child: InkWell(
-          onTap: () => _onTap(context, ref, hasSteps),
+          onTap: stepsPending ? null : () => _onTap(context, ref, hasSteps),
           // A steps habit's value IS its checklist — the numeric log sheet
           // would write habit_logs.value without touching step logs.
-          onLongPress: hasSteps
+          onLongPress: stepsPending
+              ? null
+              : hasSteps
               ? () => StepsSheet.show(context, habit: habit, day: day)
               : _isCheck
               ? null
