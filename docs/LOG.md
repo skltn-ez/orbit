@@ -13,6 +13,29 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-10 — Devin — main (review + ship)
+
+- Task: final review and ship of `fix/plan-next-up` and
+  `feat/habit-strength` (both written by another agent).
+- Changed: `pubspec.yaml` (0.7.1+12); `docs/STATUS.md`.
+- Commits: merges `e25a416` (PR #12) and `d3b2189` (PR #13); this entry's
+  commit.
+- Checks: analyze ✅ · tests 299 passed · build/installed via
+  `scripts/check.ps1 -Install` ✅
+- Notes / assumptions / left undone: reviewed both diffs before merging —
+  `fix/plan-next-up` adds `MinuteTicker`/`minuteTicks`/`nowTickProvider`
+  (timer cancelled in `ref.onDispose` and stream `onCancel`; no
+  `pumpAndSettle` while ticking; no sleeps/longer timeouts; no committed
+  `test/**/dbg*` files; clock only via `clockProvider`/overrides).
+  `feat/habit-strength` matches `docs/phase2/STRENGTH.md` exactly (90-day
+  scheduled window from `max(startDay, today-89)`, half-life 12 days,
+  `min(value/target, 1)` partial credit, pending today excluded from both
+  sums, `null` when nothing counts), is pure Dart with no schema change,
+  and has table-driven tests incl. the worked example (87). One merge
+  conflict in `docs/LOG.md` resolved keeping both entries newest-first.
+  `C:\dev\orbit-freepi2` worktree unregistered but its empty directory is
+  locked by a process — removal retried at session end.
+
 ## 2026-12-10 — Devin — feat/habit-strength
 
 - Task: habit strength score — a 0..100 "how strong is this habit right

@@ -4,13 +4,19 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 5 (Plan/Calendar) — **done on `phase/5-plan`**, version
-  `0.7.0+11`: schema v4 (`plan_items` + `plan_events`), pure-Dart engine,
-  providers, Day/Week screens + add/edit sheet.
+- Phase 5 (Plan/Calendar) — **done**, merged via PR #11, tag
+  `v0.7.0-phase5`: schema v4 (`plan_items` + `plan_events`), pure-Dart
+  engine, providers, Day/Week screens + add/edit sheet.
+- `fix/plan-next-up` — MERGED via PR #12: `MinuteTicker`/`nowTickProvider`
+  keeps Plan "Next up" honest every minute; no flicker to loading.
+- `feat/habit-strength` — MERGED via PR #13, version `0.7.1+12`:
+  `habitStrength` 0..100 decayed score per `docs/phase2/STRENGTH.md`
+  (90 scheduled days, half-life 12d, partial credit, pending today
+  skipped); shown as "Strength" on the habit detail screen.
 - Phase 4 fix `fix/drift-cleanup` — MERGED via PR #10, tag
   `v0.6.1-phase4`.
 - Phase 4 (Wallet) — merged, tag `v0.6.0-phase4`.
-- Last tag `v0.6.1-phase4`.
+- Last tag `v0.7.1`.
 
 ## Done
 
