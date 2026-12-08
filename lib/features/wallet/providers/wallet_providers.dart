@@ -159,6 +159,7 @@ final walletMonthProvider = StreamProvider.family<WalletMonth, String>((
         if (t.day.startsWith('$month-')) t,
     ];
     final infos = [for (final t in transactions) _txInfo(t)];
+    final allInfos = [for (final t in pair.transactions) _txInfo(t)];
     final totals = monthTotals(infos, month);
     final aux = pair.aux;
     final catBudgets = {
@@ -189,7 +190,7 @@ final walletMonthProvider = StreamProvider.family<WalletMonth, String>((
       categoryBudgets: catBudgets,
       categoryUsages: usages,
       dailySpend: dailySpendSeries(infos, month),
-      comparison: compareMonths(infos, month),
+      comparison: compareMonths(allInfos, month),
     );
   });
 });

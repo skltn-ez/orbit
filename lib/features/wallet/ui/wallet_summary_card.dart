@@ -1,19 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/money/paisa.dart';
 import '../../../core/theme/orbit_theme.dart';
-import '../../../core/widgets/orbit_card.dart';
 import '../providers/wallet_providers.dart';
 import 'spend_chart.dart';
 
-/// The month's income / expense / net plus the daily spend bars.
+/// Hero green "Spent" block + daily spend bars + side-by-side Income / Net
+/// surface tiles.
 ///
 /// Lifted out of the Wallet tab so the Coach `wallet_month` card shows the
 /// exact same numbers from [WalletMonth].
 class WalletSummaryCard extends StatelessWidget {
-  const WalletSummaryCard({required this.month, this.cardKey, super.key});
+  const WalletSummaryCard({
+    required this.month,
+    this.monthKey,
+    this.isCurrent = true,
+    this.todayDayKey,
+    this.compact = false,
+    this.cardKey,
+    super.key,
+  });
 
   final WalletMonth month;
+
+  /// 'YYYY-MM' key of [month]; inferred from [WalletMonth.dailySpend] if omitted.
+  final String? monthKey;
+
+  /// Whether [month] is the current calendar month.
+  final bool isCurrent;
+
+  /// 'YYYY-MM-DD' key for today, used to highlight today's bar when [isCurrent].
+  final String? todayDayKey;
+
+  /// Tighter layout used inline in Coach chat bubbles.
+  final bool compact;
+
   final Key? cardKey;
 
   @override
@@ -21,44 +43,230 @@ class WalletSummaryCard extends StatelessWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final radius = context.orbitRadius;
 
-    Widget stat(String label, int paisa, {bool negative = false}) {
-      final showSign = paisa > 0 && label == 'Net' ? '+' : '';
-      return Column(
+    final resolvedMonthKey =
+        monthKey ??
+        (month.dailySpend.isNotEmpty
+            ? month.dailySpend.first.day.substring(0, 7)
+            : null);
+
+    final caption = isCurrent || resolvedMonthKey == null
+        ? 'Spent this month'
+        : 'Spent in ${monthLabel(resolvedMonthKey)}';
+
+    final usage = month.overallUsage;
+    final budgetLine = switch (usage.state) {
+      BudgetState.none => null,
+      _ when usage.remaining >= 0 =>
+        '${formatPaisa(usage.remaining)} left of ${formatPaisa(usage.limit)} budget',
+      _ =>
+        '${formatPaisa(-usage.remaining)} over ${formatPaisa(usage.limit)} budget',
+    };
+
+    final deltaRatio = month.comparison.deltaRatio;
+    final prevMonthShort = resolvedMonthKey == null
+        ? 'last month'
+        : _shortMonthName(addMonths(resolvedMonthKey, -1));
+
+    int? highlightIndex;
+    if (isCurrent && todayDayKey != null) {
+      final idx = month.dailySpend.indexWhere((d) => d.day == todayDayKey);
+      if (idx >= 0) highlightIndex = idx;
+    }
+
+    final pad = compact ? space.space3 : space.space4;
+
+    return Column(
+      key: cardKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(pad),
+          decoration: BoxDecoration(
+            color: colors.money,
+            borderRadius: BorderRadius.circular(radius.radiusLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                caption,
+                style: text.label.copyWith(color: colors.onBlock),
+              ),
+              SizedBox(height: compact ? space.space1 : space.space2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatPaisa(month.totals.expense),
+                  style: (compact ? text.blockNumber : text.heroNumber)
+                      .copyWith(color: colors.onBlock),
+                ),
+              ),
+              if (budgetLine != null) ...[
+                SizedBox(height: space.space1),
+                Text(
+                  budgetLine,
+                  style: text.caption.copyWith(color: colors.onBlock),
+                ),
+              ],
+              if (deltaRatio != null) ...[
+                SizedBox(height: space.space2),
+                _ComparisonPill(
+                  deltaRatio: deltaRatio,
+                  previousMonthLabel: prevMonthShort,
+                ),
+              ],
+              SizedBox(height: compact ? space.space2 : space.space3),
+              SpendChart(
+                days: month.dailySpend,
+                height: compact ? 48 : 68,
+                barColor: colors.onBlock.withValues(alpha: 0.35),
+                highlightIndex: highlightIndex,
+                highlightColor: colors.onBlock,
+                gridColor: colors.blockTrack,
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: space.space3),
+        Row(
+          children: [
+            Expanded(
+              child: _StatTile(
+                label: 'Income',
+                paisa: month.totals.income,
+                compact: compact,
+              ),
+            ),
+            SizedBox(width: space.space3),
+            Expanded(
+              child: _StatTile(
+                label: 'Net',
+                paisa: month.totals.net,
+                signed: month.totals.net > 0,
+                negative: month.totals.net < 0,
+                compact: compact,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static String _shortMonthName(String monthKey) {
+    const shortNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final m = int.tryParse(monthKey.split('-').last) ?? 1;
+    return shortNames[(m - 1).clamp(0, 11)];
+  }
+}
+
+class _ComparisonPill extends StatelessWidget {
+  const _ComparisonPill({
+    required this.deltaRatio,
+    required this.previousMonthLabel,
+  });
+
+  final double deltaRatio;
+  final String previousMonthLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final pct = (deltaRatio.abs() * 100).round();
+    final icon = deltaRatio > 0
+        ? LucideIcons.arrowUp
+        : deltaRatio < 0
+        ? LucideIcons.arrowDown
+        : LucideIcons.minus;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space2,
+        vertical: space.space1,
+      ),
+      decoration: BoxDecoration(
+        color: colors.blockTrack,
+        borderRadius: BorderRadius.circular(radius.radiusRound),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: colors.onBlock),
+          SizedBox(width: space.space1),
+          Text(
+            '$pct% vs $previousMonthLabel',
+            style: text.caption.copyWith(color: colors.onBlock),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.label,
+    required this.paisa,
+    this.signed = false,
+    this.negative = false,
+    this.compact = false,
+  });
+
+  final String label;
+  final int paisa;
+  final bool signed;
+  final bool negative;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final prefix = signed ? '+' : '';
+
+    return Container(
+      padding: EdgeInsets.all(compact ? space.space3 : space.space4),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(radius.radiusMd),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: text.caption.copyWith(color: colors.muted)),
           SizedBox(height: space.space1),
-          Text(
-            '$showSign${formatPaisa(paisa)}',
-            style: text.rowTitle.copyWith(
-              color: negative ? colors.alert : colors.ink,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '$prefix${formatPaisa(paisa)}',
+              style: text.rowTitle.copyWith(
+                color: negative ? colors.alert : colors.ink,
+              ),
             ),
           ),
-        ],
-      );
-    }
-
-    return OrbitCard(
-      key: cardKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: stat('Income', month.totals.income)),
-              Expanded(child: stat('Expense', month.totals.expense)),
-              Expanded(
-                child: stat(
-                  'Net',
-                  month.totals.net,
-                  negative: month.totals.net < 0,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: space.space3),
-          SpendChart(days: month.dailySpend),
         ],
       ),
     );

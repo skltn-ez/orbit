@@ -183,7 +183,12 @@ class _WalletBody extends ConsumerWidget {
             SizedBox(height: space.space3),
 
             // ---- summary card ----
-            WalletSummaryCard(month: m),
+            WalletSummaryCard(
+              month: m,
+              monthKey: month,
+              isCurrent: isCurrent,
+              todayDayKey: today,
+            ),
             SizedBox(height: space.space4),
 
             // ---- budget card ----
