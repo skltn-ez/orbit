@@ -4,6 +4,10 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- `feat/backup` — manual backup + restore in Settings: `VACUUM INTO`
+  export via `file_picker` save dialog, validated restore with safety
+  copies (last 3) and automatic rollback; version `0.8.0+13`,
+  `docs/backup/SPEC.md`. Schema stays v4.
 - Phase 5 (Plan/Calendar) — **done**, merged via PR #11, tag
   `v0.7.0-phase5`: schema v4 (`plan_items` + `plan_events`), pure-Dart
   engine, providers, Day/Week screens + add/edit sheet.
@@ -36,7 +40,8 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Backup/restore, then Phase 6 (Coach) — see `docs/ROADMAP.md`. Still open
+Backup/restore shipped on `feat/backup` (pending merge), then Phase 6
+(Coach) — see `docs/ROADMAP.md`. Still open
 in Plan: Settings → Plan manage list (archive/restore) — the repository
 already exposes `getItems(includeArchived: true)` and `unarchiveItem`.
 
