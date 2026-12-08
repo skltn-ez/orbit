@@ -13,6 +13,33 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Devin — phase/6b-coach
+
+- Task: Phase 6b — Coach chat (Insights → Coach) per
+  `docs/phase6/COACH_SPEC.md`; OpenRouter key in secure storage,
+  Settings → Coach section, chat screen, tests, ship as `0.10.0+15`.
+- Changed: `flutter_secure_storage` 11.2.0 (only new package) +
+  `android:allowBackup="false"`; `lib/features/coach/` (key store,
+  settings store, `OpenRouterCoachClient` over dart:io HttpClient with
+  typed errors, providers, chat + settings screens); Insights Coach row
+  enabled, `/insights/coach` + `/settings/coach` routes, coach-context
+  period param; `insightsSnapshotForPeriodProvider` family refactor;
+  secrets scan (`sk-or-`) added to `scripts/check.ps1` + AGENTS.md
+  pre-push grep; tests under `test/features/coach/` + updated insights
+  screen test; version 0.10.0+15.
+- Commits: 17c1e9b (spec), 20a5a31, b4d9bf2, e6289b3, version/docs
+  commit, this entry.
+- Checks: analyze ✅ · tests 382 passed (+1 skipped live OpenRouter
+  test) · build pending check.ps1.
+- Notes / assumptions / left undone: real `flutter_secure_storage`
+  channel never completes inside widget-test fake-async — widget tests
+  substitute `FakeCoachKeyStore` (same for `coachSettingsProvider`,
+  which does real file IO). Chat history is memory-only (no schema
+  change); only `coachContext` output + messages leave the phone. No
+  real key available — live path tested via fake transport only;
+  `ORBIT_TEST_OPENROUTER_KEY` env var enables the optional live test.
+  Owner enters the key on device themselves.
+
 ## 2026-12-11 — Devin — ship/phase-6a-insights
 
 - Task: review + ship Phase 6a (Insights) — merged `main` into the branch,
