@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
@@ -173,7 +174,7 @@ class _OccurrenceRow extends StatelessWidget {
                       Padding(
                         padding: EdgeInsets.only(left: space.space1),
                         child: Icon(
-                          Icons.warning_amber_rounded,
+                          LucideIcons.alertTriangle,
                           key: const Key('plan-conflict-marker'),
                           size: 16,
                           color: colors.alert,

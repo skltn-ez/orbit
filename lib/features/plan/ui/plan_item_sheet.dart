@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_colors.dart';
@@ -44,12 +45,7 @@ const List<(String, PlanKind)> _kinds = [
 /// item or a one-off event. Times go through Flutter's own
 /// `showTimePicker` / `showDatePicker`; the form never does date math.
 class PlanItemSheet extends ConsumerStatefulWidget {
-  const PlanItemSheet({
-    required this.day,
-    this.item,
-    this.event,
-    super.key,
-  });
+  const PlanItemSheet({required this.day, this.item, this.event, super.key});
 
   /// Selected day key — the default date for a new one-off entry.
   final String day;
@@ -216,8 +212,7 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
     ];
     for (final day in _candidateDays(today)) {
       for (final other in occurrencesForDay(items, events, day)) {
-        if (_startMinute < other.endMinute &&
-            other.startMinute < _endMinute) {
+        if (_startMinute < other.endMinute && other.startMinute < _endMinute) {
           return true;
         }
       }
@@ -371,9 +366,7 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
             ),
             SizedBox(height: space.space1),
             Text(
-              _weekly
-                  ? 'Repeats weekly'
-                  : planLongDate(_day, today),
+              _weekly ? 'Repeats weekly' : planLongDate(_day, today),
               style: text.caption.copyWith(color: colors.muted),
             ),
             SizedBox(height: space.space4),
@@ -559,7 +552,11 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
               Row(
                 key: const Key('plan-overlap-warning'),
                 children: [
-                  Icon(Icons.warning_amber_rounded, size: 16, color: colors.alert),
+                  Icon(
+                    LucideIcons.alertTriangle,
+                    size: 16,
+                    color: colors.alert,
+                  ),
                   SizedBox(width: space.space1),
                   Expanded(
                     child: Text(
@@ -676,7 +673,7 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
               if (onClear != null)
                 GestureDetector(
                   onTap: onClear,
-                  child: Icon(Icons.close, size: 16, color: colors.muted),
+                  child: Icon(LucideIcons.x, size: 16, color: colors.muted),
                 ),
             ],
           ),

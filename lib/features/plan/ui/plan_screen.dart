@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../core/widgets/segment_pager.dart';
@@ -54,10 +56,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(result.message),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => result.undo(),
-        ),
+        action: SnackBarAction(label: 'Undo', onPressed: () => result.undo()),
       ),
     );
   }
@@ -118,10 +117,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   children: [
                     IconButton(
                       key: const Key('plan-prev'),
-                      icon: Icon(
-                        Icons.chevron_left,
-                        color: colors.ink,
-                      ),
+                      icon: Icon(LucideIcons.chevronLeft, color: colors.ink),
                       onPressed: () => setState(
                         () => _day = addDays(day, showsWeek ? -7 : -1),
                       ),
@@ -139,10 +135,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     ),
                     IconButton(
                       key: const Key('plan-next'),
-                      icon: Icon(
-                        Icons.chevron_right,
-                        color: colors.ink,
-                      ),
+                      icon: Icon(LucideIcons.chevronRight, color: colors.ink),
                       onPressed: () => setState(
                         () => _day = addDays(day, showsWeek ? 7 : 1),
                       ),
@@ -169,8 +162,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       OrbitSegment(label: 'Day'),
                       OrbitSegment(label: 'Week'),
                     ],
-                    onPageChanged: (index) =>
-                        setState(() => _segment = index),
+                    onPageChanged: (index) => setState(() => _segment = index),
                     children: [
                       PlanDayView(
                         day: day,
@@ -230,13 +222,10 @@ class _NextUpCard extends ConsumerWidget {
       key: const Key('plan-next-up'),
       child: Row(
         children: [
-          Icon(Icons.schedule, size: 18, color: colors.train),
+          Icon(LucideIcons.clock, size: 18, color: colors.train),
           SizedBox(width: space.space2),
           Expanded(
-            child: Text(
-              label,
-              style: text.body.copyWith(color: colors.ink),
-            ),
+            child: Text(label, style: text.body.copyWith(color: colors.ink)),
           ),
         ],
       ),

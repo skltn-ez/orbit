@@ -156,9 +156,7 @@ class _WeekDaySection extends StatelessWidget {
                             width: 48,
                             child: Text(
                               formatMinutes(occurrence.startMinute),
-                              style: text.caption.copyWith(
-                                color: colors.muted,
-                              ),
+                              style: text.caption.copyWith(color: colors.muted),
                             ),
                           ),
                           Expanded(
