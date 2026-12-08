@@ -231,3 +231,70 @@ class PlanEvents extends Table {
     'CHECK (end_minute > start_minute)',
   ];
 }
+
+/// One to-do on the Today tab. Added in schema v5.
+///
+/// `dueDay` is a 'YYYY-MM-DD' Kathmandu day key or null (no date); `doneAt`
+/// is UTC milliseconds (null = still open), the same instant encoding as
+/// [Habits.createdAt]. Titles are 1..120 characters — enforced by the DB so
+/// an empty row can never exist.
+@TableIndex(name: 'idx_todos_done_at', columns: {#doneAt})
+@TableIndex(name: 'idx_todos_due_day', columns: {#dueDay})
+class Todos extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get title => text()();
+  TextColumn get dueDay => text().nullable()();
+  IntColumn get doneAt => integer().nullable()();
+  IntColumn get createdAt => integer()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (length(title) BETWEEN 1 AND 120)',
+  ];
+}
+
+/// One step of a "steps" habit ("Water", "Stretch", …). Added in schema v5.
+///
+/// A steps habit keeps `habits.kind = 'count'` and `habits.target` = the
+/// number of ACTIVE steps; this table is the checklist behind it. `archivedAt`
+/// is a soft delete so removing a step never erases its history, and a hard
+/// habit delete cascades here.
+@TableIndex(name: 'idx_habit_steps_habit', columns: {#habitId})
+class HabitSteps extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get habitId =>
+      integer().references(Habits, #id, onDelete: KeyAction.cascade)();
+  TextColumn get title => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  IntColumn get archivedAt => integer().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (length(title) BETWEEN 1 AND 60)',
+  ];
+}
+
+/// One checked step on one day. Added in schema v5.
+///
+/// `habit_logs.value` is kept in sync with this table (count of rows for the
+/// habit + day) inside the same transaction, so the engine never has to know
+/// about steps. UNIQUE(stepId, day) makes a step idempotent per day.
+@TableIndex(
+  name: 'idx_habit_step_logs_habit_day',
+  columns: {#habitId, #day},
+)
+class HabitStepLogs extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get stepId =>
+      integer().references(HabitSteps, #id, onDelete: KeyAction.cascade)();
+  IntColumn get habitId =>
+      integer().references(Habits, #id, onDelete: KeyAction.cascade)();
+  TextColumn get day => text()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  List<Set<Column>>? get uniqueKeys => [
+    {stepId, day},
+  ];
+}

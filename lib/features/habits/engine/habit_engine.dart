@@ -20,6 +20,7 @@ class HabitInfo {
     this.target,
     this.createdAtMs,
     this.archivedAtMs,
+    this.hasSteps = false,
   });
 
   final int id;
@@ -39,6 +40,12 @@ class HabitInfo {
   /// UTC ms when archived (null = active). Archived habits still compute
   /// their own stats; aggregates must exclude them.
   final int? archivedAtMs;
+
+  /// True for a "steps" habit — `kind` is still 'count' and [target] is the
+  /// number of active steps (docs/phase8/SPEC.md). Steps habits are the only
+  /// ones that earn partial credit for completion %; a plain count habit keeps
+  /// its all-or-nothing completion rate.
+  final bool hasSteps;
 }
 
 /// One day's logged value for a habit.
@@ -125,6 +132,20 @@ bool habitDayDone(HabitInfo habit, int value) {
   final target = habit.target;
   if (target == null) return false;
   return value >= target;
+}
+
+/// The day's credit, 0..1, for completion % and strength.
+///
+/// A steps habit earns `min(value / target, 1)` (2 of 4 = 0.5); every other
+/// kind is credited only when the day is actually done (DECISION: partial
+/// days count in the statistics, the streak needs a full day).
+double habitDayCredit(HabitInfo habit, int value) {
+  if (habitDayDone(habit, value)) return 1;
+  if (!habit.hasSteps) return 0;
+  final target = habit.target;
+  if (target == null || target <= 0 || value <= 0) return 0;
+  final fraction = value / target;
+  return fraction > 1 ? 1 : fraction;
 }
 
 /// Is [dayKey] a scheduled day for [habit]?
@@ -274,6 +295,17 @@ double? completionRate(
   String toDay,
   String todayDay,
 ) {
+  // Steps habits are credit-based: 2 of 4 today is half a day, and two half
+  // days are worth one full day. Everything else stays all-or-nothing.
+  if (habit.hasSteps) {
+    return _stepsCompletionRate(
+      habit,
+      logsByDay,
+      fromDay,
+      toDay,
+      todayDay,
+    );
+  }
   final counts = habitCompletionCounts(
     habit,
     logsByDay,
@@ -283,6 +315,33 @@ double? completionRate(
   );
   if (counts.scheduled == 0) return null;
   return counts.done / counts.scheduled;
+}
+
+/// [completionRate] for a steps habit: the sum of daily credits over the
+/// scheduled days in the window, with the same window rules as
+/// [habitCompletionCounts] (future days ignored, days before the start day
+/// skipped, a pending today out of both numbers — DECISIONS #16).
+double? _stepsCompletionRate(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String fromDay,
+  String toDay,
+  String todayDay,
+) {
+  final startDay = habitStartDay(habit, logsByDay);
+  var scheduled = 0;
+  var credit = 0.0;
+  for (var d = fromDay; d.compareTo(toDay) <= 0; d = addDays(d, 1)) {
+    if (d.compareTo(todayDay) > 0) break;
+    if (startDay != null && d.compareTo(startDay) < 0) continue;
+    if (!isScheduledDay(habit, d)) continue;
+    final dayCredit = habitDayCredit(habit, logsByDay[d] ?? 0);
+    if (d == todayDay && dayCredit < 1) continue; // today pending: out of both
+    scheduled++;
+    credit += dayCredit;
+  }
+  if (scheduled == 0) return null;
+  return credit / scheduled;
 }
 
 /// Heatmap cells aligned to Mon-Sun weeks, ending today.
@@ -346,6 +405,8 @@ double _strengthValue(
   bool done,
 ) {
   if (done) return 1;
+  // Steps habits share the completion rule: min(value / target, 1).
+  if (habit.hasSteps) return habitDayCredit(habit, logsByDay[day] ?? 0);
   final value = logsByDay[day];
   if (value == null || value <= 0) return 0;
   if (habit.kind == 'check') return 0;

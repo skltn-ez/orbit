@@ -38,6 +38,18 @@ void useOrbitReducedMotion() => useOrbitMotion(false);
 /// widget test can exercise both the "snap" and the "animate" path without a
 /// full app. The MediaQuery sits *inside* [MaterialApp] because MaterialApp
 /// installs its own from the view and would ignore an outer one.
+///
+/// **A real `AnimationController` also needs [useOrbitMotion]`(true)`.**
+/// `AnimationController` shortens every duration to 5% when
+/// `SemanticsBinding.disableAnimations` is set (the platform flag this
+/// harness's `setUp(useOrbitReducedMotion)` flips), and that flag is *not*
+/// the same thing as the MediaQuery value. A test that measures a mid-frame
+/// value of an implicitly animated widget must therefore do both:
+///
+/// ```dart
+/// useOrbitMotion(true);
+/// await pumpWidget(orbitTestFrame(animationsEnabled: true, child: ...));
+/// ```
 Widget orbitTestFrame({required Widget child, bool animationsEnabled = false}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,

@@ -20,9 +20,9 @@ class BackupValidationException implements Exception {
 }
 
 /// Tables that must exist in any backup we accept. All of them exist since
-/// schema v2; tables added later (`category_budgets`, `plan_items`,
-/// `plan_events`) are created by the normal drift migration when the
-/// restored file is reopened, so they are NOT required here.
+/// schema v2; tables added later are created by the normal drift migration
+/// when the restored file is reopened, so an older file does not have to
+/// carry them.
 const requiredBackupTables = [
   'app_meta',
   'habits',
@@ -33,6 +33,20 @@ const requiredBackupTables = [
   'money_categories',
   'transactions',
   'monthly_budgets',
+];
+
+/// Tables added by schema v5 — a file that CLAIMS to be v5 must already have
+/// them, otherwise it is a truncated/corrupt backup and restoring it would
+/// silently drop to-dos and habit steps. A v2..v4 file is still accepted: the
+/// migration creates these tables on reopen.
+const _v5Tables = ['todos', 'habit_steps', 'habit_step_logs'];
+
+/// Every table a backup at [userVersion] must contain. Version-aware on
+/// purpose: requiring the v5 tables unconditionally would reject the older
+/// backups we explicitly support restoring (and migrating) from.
+List<String> requiredTablesForVersion(int userVersion) => [
+  ...requiredBackupTables,
+  if (userVersion >= 5) ..._v5Tables,
 ];
 
 /// The 16-byte magic every SQLite 3 file starts with.
@@ -161,7 +175,7 @@ Future<void> _checkIntegrityAndSchema(
   );
   final names = {for (final row in tableRows) row.values.first as String};
   final missing = [
-    for (final table in requiredBackupTables)
+    for (final table in requiredTablesForVersion(userVersion))
       if (!names.contains(table)) table,
   ];
   if (missing.isNotEmpty) {

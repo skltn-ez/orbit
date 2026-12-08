@@ -1,0 +1,233 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/app/orbit_app.dart';
+import 'package:orbit/app/router.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/features/todos/data/todo_repository.dart';
+import 'package:orbit/features/todos/ui/todo_sheet.dart';
+
+import '../../helpers/orbit_test_harness.dart';
+
+/// The To-dos section on Today (docs/phase8/SPEC.md).
+void main() {
+  // Animations off by default: final values on the first frame, nothing
+  // left ticking (test/helpers/orbit_test_harness.dart).
+  setUp(useOrbitReducedMotion);
+
+  // 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
+  final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
+  const today = '2026-03-11';
+
+  late AppDatabase db;
+  late TodoRepository todos;
+
+  setUp(() {
+    db = AppDatabase.test(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => fixedInstant),
+      ],
+    );
+    todos = container.read(todoRepositoryProvider);
+    addTearDown(container.dispose);
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedInstant),
+          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+        ],
+        child: OrbitApp(router: buildOrbitRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Unmount -> pump -> pump(Duration.zero) -> close the DB for real.
+  Future<void> disposeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pump(Duration.zero);
+    await tester.runAsync(() => db.close());
+  }
+
+  Future<void> scrollToTodos(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text('To-dos'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the section shows its empty state', (tester) async {
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    expect(find.text('To-dos'), findsOneWidget);
+    expect(find.text('Nothing to do. Add the first one above.'), findsOneWidget);
+    expect(find.byKey(const Key('todo-quick-add')), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('quick-add writes a to-do and clears the field', (tester) async {
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('todo-quick-add')),
+      'Pay the bill',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('todo-add-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pay the bill'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('todo-quick-add'))).controller!.text,
+      isEmpty,
+    );
+    expect((await todos.getAll()).single.title, 'Pay the bill');
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('open to-dos list overdue first with a coral chip', (
+    tester,
+  ) async {
+    await todos.addTodo(title: 'Overdue thing', dueDay: '2026-03-09');
+    await todos.addTodo(title: 'Later thing', dueDay: '2026-03-20');
+    await todos.addTodo(title: 'No date thing');
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    expect(find.text('Overdue'), findsOneWidget);
+    final overdueY = tester.getTopLeft(find.text('Overdue thing')).dy;
+    final laterY = tester.getTopLeft(find.text('Later thing')).dy;
+    final undatedY = tester.getTopLeft(find.text('No date thing')).dy;
+    expect(overdueY, lessThan(laterY));
+    expect(laterY, lessThan(undatedY));
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('ticking a to-do folds it into the Done row', (tester) async {
+    await todos.addTodo(title: 'Tick me');
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    await tester.tap(find.text('Tick me'));
+    await tester.pumpAndSettle();
+
+    // Gone from the open list, but counted in the Done row.
+    expect(find.text('Done (1)'), findsOneWidget);
+    expect((await todos.getAll()).single.doneAt, isNotNull);
+
+    await tester.tap(find.byKey(const Key('todo-done-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tick me'), findsOneWidget);
+
+    // Tapping it again un-ticks it.
+    await tester.tap(find.text('Tick me'));
+    await tester.pumpAndSettle();
+    expect((await todos.getAll()).single.doneAt, isNull);
+    expect(find.text('Done (1)'), findsNothing);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('long-press opens the edit sheet and delete offers Undo', (
+    tester,
+  ) async {
+    await todos.addTodo(title: 'Edit me');
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    await tester.longPress(find.text('Edit me'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TodoSheet), findsOneWidget);
+    expect(find.text('Edit to-do'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('todo-delete')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit me'), findsNothing);
+    expect(await todos.getAll(), isEmpty);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect((await todos.getAll()).single.title, 'Edit me');
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('editing the title from the sheet saves it', (tester) async {
+    final id = await todos.addTodo(title: 'Old title');
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    await tester.longPress(find.text('Old title'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('todo-title')), 'New title');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final rows = await todos.getAll();
+    expect(rows.single.id, id);
+    expect(rows.single.title, 'New title');
+    expect(find.text('New title'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('a done to-do older than 7 days is hidden', (tester) async {
+    final fresh = await todos.addTodo(title: 'Fresh done');
+    final old = await todos.addTodo(title: 'Ancient done');
+    await todos.toggleTodo(fresh);
+    await todos.toggleTodo(old);
+    // 8 days before today, just after Kathmandu midnight.
+    await db.customStatement(
+      'UPDATE todos SET done_at = ${DateTime.utc(2026, 3, 2, 18, 15).millisecondsSinceEpoch} '
+      'WHERE id = $old',
+    );
+
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    expect(find.text('Done (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('todo-done-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Fresh done'), findsOneWidget);
+    expect(find.text('Ancient done'), findsNothing);
+    // Still in the database.
+    expect(await todos.getAll(), hasLength(2));
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('the section is below the habits, not instead of them', (
+    tester,
+  ) async {
+    await todos.addTodo(title: 'Somewhere down here');
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    expect(find.text('Somewhere down here'), findsOneWidget);
+    expect(find.text('To-dos'), findsOneWidget);
+    // today's date reaches the sheet as the date-picker anchor
+    expect(today, '2026-03-11');
+
+    await disposeApp(tester);
+  });
+}

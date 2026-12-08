@@ -6,18 +6,21 @@ import '../../../core/db/app_database.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../habits/data/habit_repository.dart';
+import '../../habits/data/steps_repository.dart';
 import '../engine/habit_engine.dart';
+import 'habit_steps_providers.dart';
 
 export '../engine/habit_engine.dart'
     show HabitInfo, HabitLogInfo, HabitStats, HeatmapCell;
 
-HabitInfo _toInfo(Habit habit) => HabitInfo(
+HabitInfo _toInfo(Habit habit, {bool hasSteps = false}) => HabitInfo(
   id: habit.id,
   kind: habit.kind,
   target: habit.target,
   scheduleMask: habit.scheduleMask,
   createdAtMs: habit.createdAt,
   archivedAtMs: habit.archivedAt,
+  hasSteps: hasSteps,
 );
 
 Map<String, int> _logsByDay(List<HabitLog> logs) =>
@@ -95,14 +98,16 @@ final habitStatsProvider = StreamProvider.family<HabitStats?, int>((
 ) {
   final repo = ref.watch(habitRepositoryProvider);
   final clock = ref.watch(clockProvider);
-  return _combineLatest(
+  final stepsRepo = ref.watch(stepsRepositoryProvider);
+  return combineLatest3(
     repo.watchHabits(includeArchived: true),
     repo.watchHabitLogs(habitId),
-    (habits, logs) {
+    stepsRepo.watchSteps(habitId),
+    (habits, logs, steps) {
       final habit = _findHabit(habits, habitId);
       if (habit == null) return null;
       return computeHabitStats(
-        _toInfo(habit),
+        _toInfo(habit, hasSteps: steps.isNotEmpty),
         _logsByDay(logs),
         KathmanduDay.dayKey(clock()),
       );
@@ -118,14 +123,16 @@ final habitHeatmapProvider =
     ) {
       final repo = ref.watch(habitRepositoryProvider);
       final clock = ref.watch(clockProvider);
-      return _combineLatest(
+      final stepsRepo = ref.watch(stepsRepositoryProvider);
+      return combineLatest3(
         repo.watchHabits(includeArchived: true),
         repo.watchHabitLogs(params.habitId),
-        (habits, logs) {
+        stepsRepo.watchSteps(params.habitId),
+        (habits, logs, steps) {
           final habit = _findHabit(habits, params.habitId);
           if (habit == null) return const <HeatmapCell>[];
           return habitHeatmap(
-            _toInfo(habit),
+            _toInfo(habit, hasSteps: steps.isNotEmpty),
             _logsByDay(logs),
             KathmanduDay.dayKey(clock()),
             weeks: params.weeks,
@@ -141,6 +148,7 @@ class TodayHabitBoard {
     required this.scheduled,
     required this.unscheduled,
     required this.logsByHabit,
+    this.habitIdsWithSteps = const <int>{},
   });
 
   /// Active habits scheduled today, in sortOrder order.
@@ -151,16 +159,21 @@ class TodayHabitBoard {
 
   /// Today's logs keyed by habit id.
   final Map<int, HabitLog> logsByHabit;
+
+  /// Habits that render as a step checklist ("2/4") instead of a counter.
+  final Set<int> habitIdsWithSteps;
 }
 
 final todayHabitBoardProvider = StreamProvider<TodayHabitBoard>((ref) {
   final repo = ref.watch(habitRepositoryProvider);
   final clock = ref.watch(clockProvider);
   final today = KathmanduDay.dayKey(clock());
-  return _combineLatest(
+  return combineLatest3(
     repo.watchHabits(),
     repo.watchLogsForDay(today),
-    (habits, logs) {
+    ref.watch(stepsRepositoryProvider).watchAllSteps(),
+    (habits, logs, steps) {
+      final withSteps = {for (final step in steps) step.habitId};
       final scheduled = <Habit>[];
       final unscheduled = <Habit>[];
       for (final habit in habits) {
@@ -171,6 +184,7 @@ final todayHabitBoardProvider = StreamProvider<TodayHabitBoard>((ref) {
         scheduled: scheduled,
         unscheduled: unscheduled,
         logsByHabit: {for (final log in logs) log.habitId: log},
+        habitIdsWithSteps: withSteps,
       );
     },
   );

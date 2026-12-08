@@ -39,6 +39,10 @@ Orbit keystore outside the repo. Debug builds use the debug key.
 
 ## Credits
 
+- **Create new disclosure** — Today's "Create new" pill (`lib/core/widgets/create_menu.dart`)
+  ports the behaviour of Watermelon UI's Create New disclosure (MIT, Copyright
+  (c) 2025-present Watermelon Contributors). See `THIRD_PARTY_NOTICES.md` for the
+  full licence text.
 - **Plus Jakarta Sans** (bundled in `assets/fonts/`) — Copyright 2020 The
   Plus Jakarta Sans Project Authors, licensed under the SIL Open Font
   License 1.1 (`assets/fonts/OFL.txt`).

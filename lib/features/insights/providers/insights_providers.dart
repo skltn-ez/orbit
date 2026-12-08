@@ -8,6 +8,7 @@ import '../../../core/time/kathmandu_day.dart';
 import '../../fuel/data/fuel_repository.dart';
 import '../../fuel/engine/fuel_engine.dart' show FoodEntryInfo, WeightEntryInfo;
 import '../../habits/data/habit_repository.dart';
+import '../../habits/data/steps_repository.dart';
 import '../../habits/engine/habit_engine.dart' show HabitInfo;
 import '../../plan/data/plan_repository.dart';
 import '../../plan/providers/plan_providers.dart'
@@ -96,13 +97,14 @@ Stream<R> _combineAll<R>(
   return controller.stream;
 }
 
-HabitInfo _habitInfo(Habit habit) => HabitInfo(
+HabitInfo _habitInfo(Habit habit, {bool hasSteps = false}) => HabitInfo(
   id: habit.id,
   kind: habit.kind,
   target: habit.target,
   scheduleMask: habit.scheduleMask,
   createdAtMs: habit.createdAt,
   archivedAtMs: habit.archivedAt,
+  hasSteps: hasSteps,
 );
 
 FoodEntryInfo _foodInfo(FoodEntry entry) => FoodEntryInfo(
@@ -148,6 +150,9 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
       wallet.watchMonthlyBudget(month),
       plan.watchItems(includeArchived: true),
       plan.watchEvents(),
+      // Active steps per habit: a steps habit scores partial days as credit
+      // in the aggregates, same as on its detail screen (DECISIONS #33).
+      ref.watch(stepsRepositoryProvider).watchAllSteps(),
     ],
     (values) {
       final habitRows = values[0] as List<Habit>;
@@ -160,6 +165,8 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
       final budgetRow = values[7] as MonthlyBudget?;
       final itemRows = values[8] as List<PlanItem>;
       final eventRows = values[9] as List<PlanEvent>;
+      final stepRows = values[10] as List<HabitStep>;
+      final habitIdsWithSteps = {for (final step in stepRows) step.habitId};
 
       final logsByHabit = <int, Map<String, int>>{};
       for (final log in logRows) {
@@ -168,7 +175,13 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
 
       final input = InsightsInput(
         today: today,
-        habits: [for (final habit in habitRows) _habitInfo(habit)],
+        habits: [
+          for (final habit in habitRows)
+            _habitInfo(
+              habit,
+              hasSteps: habitIdsWithSteps.contains(habit.id),
+            ),
+        ],
         habitNames: {for (final habit in habitRows) habit.id: habit.name},
         logsByHabit: logsByHabit,
         foodEntries: [for (final entry in foodRows) _foodInfo(entry)],

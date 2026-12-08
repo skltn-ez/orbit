@@ -13,7 +13,7 @@ import '../providers/plan_providers.dart';
 import 'plan_day_view.dart';
 import 'plan_next_up.dart';
 import 'plan_format.dart';
-import 'plan_item_sheet.dart';
+import 'plan_sheet_actions.dart';
 import 'plan_week_view.dart';
 
 /// Plan — classes, training and one-off events on a real calendar. Blue
@@ -43,22 +43,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     });
   }
 
-  void _openSheet(String day, {PlanItem? item, PlanEvent? event}) async {
-    final result = await PlanItemSheet.show(
-      context,
-      day: day,
-      item: item,
-      event: event,
-    );
-    if (!mounted || result == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(result.message),
-        action: SnackBarAction(label: 'Undo', onPressed: () => result.undo()),
-      ),
-    );
+  void _openSheet(String day, {PlanItem? item, PlanEvent? event}) {
+    // Shared with Today's "Create new" menu so both entry points behave the
+    // same (same sheet, same saved/Undo snackbar).
+    openPlanSheet(context, day: day, item: item, event: event);
   }
 
   /// Opens the editor for a tapped row. The raw row is read from the DB

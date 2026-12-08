@@ -13,6 +13,152 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-10 — Devin — ship/phase-8-todos-steps
+
+- Task: review, fix and ship Freepi's Create new menu + Phase 8 to-dos &
+  Steps habits (schema v5) as v0.14.0 (0.14.0+22). Branch
+  `ship/phase-8-todos-steps` off `origin/phase/8-todos-steps`.
+- Changed (review fixes, all small commits):
+  - `archiveAllSteps` on `StepsRepository`: switching a habit away from
+    Steps used `setSteps([])`, which re-synced `habits.target` to 0 and
+    clobbered the target `updateHabit` had just written for the new
+    kind. `habit_form_screen` now calls `archiveAllSteps` (archives only,
+    target untouched).
+  - `habit_tile`: taps AND long-press route by the watched
+    `habitIdsWithStepsProvider` set — long-press on a steps habit used to
+    open the numeric log sheet, which would write `habit_logs.value`
+    without step logs. Taps are held (`null`) until the steps set emits
+    its first value, so a fast tap can't mistake a steps habit for a
+    plain `count` habit and +1 the log.
+  - `todos_section`: a just-ticked to-do stayed in `watchOpen`'s result
+    only until the stream emitted, unmounting the row before
+    `PopOnChange` could play. The section now keeps just-done rows
+    rendered as done for one `OrbitMotion.normal` beat, then they fold
+    into "Done (n)"; unticking inside the window restores the row.
+  - `insights_providers`: `_habitInfo` never set `hasSteps`, so the
+    Insights tab and the Coach context scored steps habits
+    all-or-nothing instead of `min(value/target, 1)`. The snapshot
+    stream now also watches active steps. New test asserts to-do and
+    step titles never reach `coachContext`.
+  - `todos_section`: the overdue due-date label no longer uses the
+    alert colour — coral stays on the "Overdue" chip only.
+  - `create_menu_test`: new test that content under the closed
+    `Positioned.fill` overlay still receives taps (only the pill is
+    hit-testable); sheet-from-panel already closes first and opens on
+    the root navigator above the nav bar.
+- Commits: `371218d`, `353f710`, `4639d9d`, `3a115d5`, `f7183c8`,
+  `16ea1bb`; version bump + this entry in the ship commit.
+- Checks: `scripts/check.ps1 -Install` — see report.
+- Notes / assumptions / left undone: the same skipped live OpenRouter
+  test remains skipped. Review items verified: schema v5 additive-only
+  with v4->v5 migration test (rows in every table), v5 backup
+  round-trip + v4 backup restores then migrates, step toggle is one
+  transaction, engine partial-credit table tests incl. NPT midnight,
+  `git diff origin/main -- test/` shows no changed expectations in
+  existing habit engine tests (additions only), MIT text for Watermelon
+  UI in THIRD_PARTY_NOTICES.md, pubspec.lock unchanged.
+
+## 2026-12-09 — Claude — phase/8-todos-steps
+
+- Task: Phase 8 — schema v5 plus two features: to-dos on Today and habits
+  with sub-tasks ("steps"). One additive migration for both.
+- Changed:
+  - spec: `docs/phase8/SPEC.md` (owner's decided rules copied verbatim),
+    `docs/DECISIONS.md` #32 (to-dos) and #33 (steps: partial days count
+    as credit, a streak day still needs the full checklist).
+  - schema v5: `lib/core/db/tables.dart` (`Todos`, `HabitSteps`,
+    `HabitStepLogs`), `app_database.dart` (schemaVersion 5, one
+    `createTable`-only step), `drift_schema_v5.json`, regenerated
+    `test/drift/**/generated`, `test/drift/app_database_migration_test.dart`
+    (fresh = 5, new tables present), `test/drift/app_database/migration_test.dart`
+    (v4->v5 with rows in every table), `backup_files.dart`
+    (`requiredTablesForVersion`: v5 tables required only at user_version>=5),
+    `backup_test.dart` (v5 round-trip, v4 backup -> restore -> migrate,
+    fake v5 without tables is rejected).
+  - engine: `habit_engine.dart` — `HabitInfo.hasSteps`, `habitDayCredit()`,
+    `_stepsCompletionRate()`; steps habits are `kind='count'` with
+    `target` = active step count, so the CHECK constraint is untouched.
+  - data: `lib/features/todos/data/todo_repository.dart`,
+    `lib/features/habits/data/steps_repository.dart` (step toggle writes
+    `habit_step_logs` and `habit_logs.value` in ONE transaction; value 0
+    removes the day log), providers in `features/todos/providers/` and
+    `features/habits/providers/habit_steps_providers.dart`
+    (`combineLatest3`), `habitIdsWithSteps` on `TodayHabitBoard`.
+  - UI: `features/todos/ui/{todo_format,todo_sheet,todos_section}.dart`
+    (quick-add, overdue-first list with a coral chip, tick with pop +
+    haptic, `Done (n)` collapse for the last 7 days, edit sheet with
+    Undo delete), `features/habits/ui/steps_sheet.dart`, the "2/4 steps"
+    tile with `AnimatedProgressBar` in `habit_tile.dart`, a Steps kind
+    with a 2..10 row editor in `habit_form_screen.dart`, `TodosSection`
+    wired into Today plus a sixth Create new item (colours.train).
+  - tests: `habit_steps_engine_test.dart` (23), `todo_and_steps_repository_test.dart`
+    (11), `todos_section_test.dart` (8), `habit_steps_screens_test.dart`
+    (5); `today_create_menu_test.dart` now expects six items and targets
+    the pill's own plus (the to-dos quick-add has one too);
+    `sheets_navbar_test.dart` targets the habit-log sheet's field
+    (Today has a text field now).
+- Commits: spec commit, `bca9071` (schema v5), `b267938` (repos +
+  providers + engine), `8e59eda` (UI)
+- Checks: analyze clean · tests 542 passed, 1 skipped · build not run
+  (agent rule: no APK locally) · installed not run
+- Notes / assumptions / left undone: no version bump (Devin tags).
+  Device pass still open (checklist sheet, 2/4 tile, overdue ordering,
+  Undo, 320 dp @ 1.3x). Partial days count as credit but not as streak
+  days, and editing a checklist re-scores past days — both accepted in
+  DECISIONS #33. Repeats, reminders, notes and Coach are explicitly out
+  of scope for to-dos. Branch is stacked on `feat/today-create-menu`, so
+  that PR lands first.
+
+## 2026-12-09 — Claude — feat/today-create-menu
+
+- Task: a "Create new" menu on Today (Watermelon UI's Create New
+  disclosure behaviour, reimplemented in Dart), plus the third-party
+  notice it needs. Branch `feat/today-create-menu` off `origin/main`
+  (v0.13.0). No version bump (Devin ships that).
+- Changed:
+  - `lib/core/widgets/create_menu.dart` — new `CreateMenu` /
+    `CreateMenuItem`: a 58 px pill in the area colour (plus + label) that
+    morphs up and left into a `surface` panel (radius-lg, hairline
+    border) with a 3-column tile grid. One `TweenAnimationBuilder`
+    (0 -> 1) on `OrbitMotion.normal` / `Curves.easeOut`; pill fades out
+    over the first 40%, panel fades in over the last 60%, fill lerps
+    area colour -> surface. `ground` 60% scrim (tap closes), `PopScope`
+    so system Back closes the panel first, `HapticFeedback.selectionClick`
+    on open, tiles press with `hairline` + 0.96 scale over
+    `OrbitMotion.press` (new 120 ms token), and a tile awaits the close
+    before running its action once. Reduce motion flips it in one frame.
+  - `lib/features/today/ui/today_screen.dart` — the menu replaces the
+    absent FAB, anchored at the same insets (`navBarReserve - inset +
+    gap`) with items Food / Weight / Expense / Plan entry / New habit;
+    all dates come from `clockProvider`; list padding now clears the
+    pill (`navBarReserve + AddFab.size + space-3`).
+  - `lib/features/plan/ui/plan_sheet_actions.dart` — new
+    `openPlanSheet`; `plan_screen.dart` now delegates to it, so the Plan
+    tab and Today share the sheet + saved/Undo snackbar (no duplication).
+  - `THIRD_PARTY_NOTICES.md` + a README credits line (Watermelon UI MIT
+    copyright, link, what was ported).
+  - Tests: `test/core/widgets/create_menu_test.dart` (open/close via
+    button, scrim, Back, tile-closes-then-onTap-once, one-frame under
+    reduce motion, 250 ms morph widths, 320 px @ textScaler 1.3 with no
+    overflow) and `test/features/today/today_create_menu_test.dart`
+    (pill present, five items in order, each action's sheet/form, last
+    row not covered).
+- Commits: 2401b31 (CreateMenu + tests), 30839d9 (notices), d3273d6
+  (Today wiring + openPlanSheet), <this docs commit>
+- Checks: `flutter analyze` clean · `flutter test` 485 passed, 1 skipped
+  (was 477/1). No APK, no adb, no merge.
+- Notes / assumptions / left undone: `CreateMenu` is placed as
+  `Positioned.fill` (it owns the scrim) and anchors the pill itself with
+  the same insets the FAB uses — a bare `Positioned(right:, bottom:)`
+  could not draw a full-screen scrim. Harness note:
+  `orbitTestFrame(animationsEnabled: true)` alone does NOT animate a real
+  `AnimationController`; `AnimationController` reads
+  `SemanticsBinding.disableAnimations` and shortens durations to 5%, so a
+  motion test also needs `useOrbitMotion(true)` (documented in
+  `test/helpers/orbit_test_harness.dart`). All five lucide icons
+  (utensils, scale, wallet, calendarPlus, repeat) exist in
+  `lucide_icons` 0.257.0.
+
 ## 2026-12-09 — Devin — ship/phase-7-motion
 
 - Task: review, fix and ship Freepi's Phase 7 motion + consistency work as

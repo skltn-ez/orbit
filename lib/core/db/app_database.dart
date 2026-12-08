@@ -18,6 +18,9 @@ part 'tables.dart';
     CategoryBudgets,
     PlanItems,
     PlanEvents,
+    Todos,
+    HabitSteps,
+    HabitStepLogs,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -28,7 +31,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -42,12 +45,16 @@ class AppDatabase extends _$AppDatabase {
         final entities = allSchemaEntities.toList();
         for (final e in entities.whereType<TableInfo>()) {
           // app_meta exists since v1; category_budgets is created by the
-          // v3 step below and the plan tables by the v4 step, so a
-          // v1->v4 upgrade doesn't create them twice.
+          // v3 step below, the plan tables by the v4 step and the to-do /
+          // step tables by the v5 step, so a v1->v5 upgrade doesn't create
+          // them twice.
           if (e.actualTableName != appMeta.actualTableName &&
               e.actualTableName != categoryBudgets.actualTableName &&
               e.actualTableName != planItems.actualTableName &&
-              e.actualTableName != planEvents.actualTableName) {
+              e.actualTableName != planEvents.actualTableName &&
+              e.actualTableName != todos.actualTableName &&
+              e.actualTableName != habitSteps.actualTableName &&
+              e.actualTableName != habitStepLogs.actualTableName) {
             await m.createTable(e);
           }
         }
@@ -57,6 +64,10 @@ class AppDatabase extends _$AppDatabase {
           if (identical(e, idxCategoryBudgetsMonth)) continue;
           if (identical(e, idxPlanItemsArchived)) continue;
           if (identical(e, idxPlanEventsDay)) continue;
+          if (identical(e, idxTodosDoneAt)) continue;
+          if (identical(e, idxTodosDueDay)) continue;
+          if (identical(e, idxHabitStepsHabit)) continue;
+          if (identical(e, idxHabitStepLogsHabitDay)) continue;
           await m.create(e);
         }
         await _seedDefaultMoneyCategories();
@@ -73,6 +84,17 @@ class AppDatabase extends _$AppDatabase {
         await m.create(idxPlanItemsArchived);
         await m.createTable(planEvents);
         await m.create(idxPlanEventsDay);
+      }
+      if (from < 5 && to >= 5) {
+        // v5 adds to-dos and habit steps (additive only — every existing
+        // table is untouched, so all v4 rows survive as they are).
+        await m.createTable(todos);
+        await m.create(idxTodosDoneAt);
+        await m.create(idxTodosDueDay);
+        await m.createTable(habitSteps);
+        await m.create(idxHabitStepsHabit);
+        await m.createTable(habitStepLogs);
+        await m.create(idxHabitStepLogsHabitDay);
       }
     },
     beforeOpen: (details) async {

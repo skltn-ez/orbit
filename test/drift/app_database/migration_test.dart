@@ -10,6 +10,7 @@ import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -388,6 +389,255 @@ void main() {
             );
         expect(await newDb.select(newDb.planItems).get(), hasLength(1));
         expect(await newDb.select(newDb.planEvents).get(), hasLength(1));
+      },
+    );
+  });
+
+  test('migration from v4 to v5 keeps every row, adds to-dos and steps',
+      () async {
+    // v5 is additive: three new tables, no column touched. This seeds REAL
+    // data in EVERY v4 table and proves it all survives, then uses the new
+    // tables to show the upgrade left them usable.
+    await verifier.testWithDataIntegrity(
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
+      openTestedDatabase: AppDatabase.test,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.appMeta,
+          v4.AppMetaData(key: 'schema_marker', value: 'v4'),
+        );
+        batch.insert(
+          oldDb.profile,
+          v4.ProfileData(
+            id: 1,
+            name: 'Sira',
+            heightCm: 170,
+            birthYear: 2002,
+            kcalTarget: 2000,
+            proteinTargetG: 120,
+            updatedAt: 1000,
+          ),
+        );
+        batch.insert(
+          oldDb.habits,
+          v4.HabitsData(
+            id: 1,
+            name: 'Water',
+            icon: 'glass-water',
+            kind: 'count',
+            target: 8,
+            unit: 'glasses',
+            scheduleMask: 127,
+            sortOrder: 0,
+            createdAt: 1000,
+            archivedAt: null,
+          ),
+        );
+        batch.insert(
+          oldDb.habitLogs,
+          v4.HabitLogsData(
+            id: 1,
+            habitId: 1,
+            day: '2026-03-10',
+            value: 6,
+            note: 'morning',
+            createdAt: 2000,
+          ),
+        );
+        batch.insert(
+          oldDb.foodEntries,
+          v4.FoodEntriesData(
+            id: 1,
+            day: '2026-03-10',
+            meal: 'lunch',
+            name: 'Dal bhat',
+            kcal: 650,
+            proteinG: 20,
+            carbsG: 90,
+            fatG: 12,
+            createdAt: 3000,
+          ),
+        );
+        batch.insert(
+          oldDb.weightEntries,
+          v4.WeightEntriesData(
+            id: 1,
+            day: '2026-03-10',
+            weightGrams: 70000,
+          ),
+        );
+        batch.insert(
+          oldDb.moneyCategories,
+          v4.MoneyCategoriesData(
+            id: 1,
+            name: 'Food',
+            icon: 'utensils',
+            kind: 'expense',
+            sortOrder: 0,
+            archivedAt: null,
+          ),
+        );
+        batch.insert(
+          oldDb.transactions,
+          v4.TransactionsData(
+            id: 1,
+            day: '2026-03-10',
+            amountPaisa: 25050,
+            kind: 'expense',
+            categoryId: 1,
+            note: 'Tea',
+            createdAt: 4000,
+          ),
+        );
+        batch.insert(
+          oldDb.monthlyBudgets,
+          v4.MonthlyBudgetsData(month: '2026-03', amountPaisa: 2000000),
+        );
+        batch.insert(
+          oldDb.categoryBudgets,
+          v4.CategoryBudgetsData(
+            month: '2026-03',
+            categoryId: 1,
+            amountPaisa: 500000,
+          ),
+        );
+        batch.insert(
+          oldDb.planItems,
+          v4.PlanItemsData(
+            id: 1,
+            name: 'DBMS',
+            kind: 'class',
+            weekdayMask: 65,
+            startMinute: 600,
+            endMinute: 690,
+            location: 'Room 204',
+            note: null,
+            validFrom: '2026-01-05',
+            validUntil: '2026-05-29',
+            createdAt: 5000,
+            archivedAt: null,
+            sortOrder: 0,
+          ),
+        );
+        batch.insert(
+          oldDb.planEvents,
+          v4.PlanEventsData(
+            id: 1,
+            name: 'Database exam',
+            kind: 'exam',
+            day: '2026-03-11',
+            startMinute: 540,
+            endMinute: 660,
+            location: null,
+            note: 'Hall B',
+            createdAt: 5000,
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        // ---- every v4 row is unchanged ----
+        final meta = await newDb.select(newDb.appMeta).getSingle();
+        expect(meta.value, 'v4');
+
+        final profile = await newDb.select(newDb.profile).getSingle();
+        expect(profile.name, 'Sira');
+        expect(profile.heightCm, 170);
+        expect(profile.kcalTarget, 2000);
+        expect(profile.proteinTargetG, 120);
+
+        final habit = await newDb.select(newDb.habits).getSingle();
+        expect(habit.name, 'Water');
+        expect(habit.kind, 'count');
+        expect(habit.target, 8);
+        expect(habit.unit, 'glasses');
+
+        final log = await newDb.select(newDb.habitLogs).getSingle();
+        expect(log.value, 6);
+        expect(log.note, 'morning');
+
+        expect((await newDb.select(newDb.foodEntries).getSingle()).kcal, 650);
+        expect(
+          (await newDb.select(newDb.weightEntries).getSingle()).weightGrams,
+          70000,
+        );
+        expect(
+          (await newDb.select(newDb.moneyCategories).getSingle()).name,
+          'Food',
+        );
+        expect(
+          (await newDb.select(newDb.transactions).getSingle()).amountPaisa,
+          25050,
+        );
+        expect(
+          (await newDb.select(newDb.monthlyBudgets).getSingle()).amountPaisa,
+          2000000,
+        );
+        expect(
+          (await newDb.select(newDb.categoryBudgets).getSingle()).amountPaisa,
+          500000,
+        );
+        final item = await newDb.select(newDb.planItems).getSingle();
+        expect(item.name, 'DBMS');
+        expect(item.weekdayMask, 65);
+        final event = await newDb.select(newDb.planEvents).getSingle();
+        expect(event.name, 'Database exam');
+        expect(event.note, 'Hall B');
+
+        // ---- the new v5 tables exist and start empty ----
+        expect(await newDb.select(newDb.todos).get(), isEmpty);
+        expect(await newDb.select(newDb.habitSteps).get(), isEmpty);
+        expect(await newDb.select(newDb.habitStepLogs).get(), isEmpty);
+
+        // ---- and they are usable right after the upgrade ----
+        await newDb
+            .into(newDb.todos)
+            .insert(
+              v5.TodosCompanion.insert(
+                title: 'Pay the bill',
+                dueDay: const Value('2026-03-12'),
+                createdAt: 6000,
+              ),
+            );
+        final stepId = await newDb
+            .into(newDb.habitSteps)
+            .insert(
+              v5.HabitStepsCompanion.insert(
+                habitId: 1,
+                title: 'Fill the bottle',
+                sortOrder: const Value(0),
+              ),
+            );
+        await newDb
+            .into(newDb.habitStepLogs)
+            .insert(
+              v5.HabitStepLogsCompanion.insert(
+                stepId: stepId,
+                habitId: 1,
+                day: '2026-03-10',
+                createdAt: 6000,
+              ),
+            );
+        expect(await newDb.select(newDb.todos).get(), hasLength(1));
+        expect(await newDb.select(newDb.habitSteps).get(), hasLength(1));
+        expect(await newDb.select(newDb.habitStepLogs).get(), hasLength(1));
+
+        // UNIQUE(step_id, day) is enforced on the new table.
+        await expectLater(
+          newDb
+              .into(newDb.habitStepLogs)
+              .insert(
+                v5.HabitStepLogsCompanion.insert(
+                  stepId: stepId,
+                  habitId: 1,
+                  day: '2026-03-10',
+                  createdAt: 7000,
+                ),
+              ),
+          throwsA(anything),
+        );
       },
     );
   });
