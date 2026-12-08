@@ -198,6 +198,22 @@ void main() {
       );
     });
 
+    test('CHECK: an entry with no weekdays is rejected', () async {
+      // weekday_mask is 1..127 now: a row with no days would never show up
+      // anywhere, so the schema refuses it instead of storing a dead row.
+      await expectLater(
+        plan.addItem(
+          name: 'Nowhere',
+          kind: 'class',
+          weekdayMask: 0,
+          startMinute: 600,
+          endMinute: 660,
+        ),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(await plan.getItems(includeArchived: true), isEmpty);
+    });
+
     test('CHECK: minute ranges are enforced', () async {
       await expectLater(
         plan.addItem(

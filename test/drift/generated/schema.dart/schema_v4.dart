@@ -867,9 +867,8 @@ class PlanItems extends Table with TableInfo {
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT 0',
-    defaultValue: const CustomExpression('0'),
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
   );
   late final GeneratedColumn<int> startMinute = GeneratedColumn<int>(
     'start_minute',
@@ -980,7 +979,7 @@ class PlanItems extends Table with TableInfo {
   @override
   List<String> get customConstraints => const [
     'CHECK(kind IN (\'class\', \'training\', \'exam\', \'other\'))',
-    'CHECK(weekday_mask >= 0 AND weekday_mask <= 127)',
+    'CHECK(weekday_mask >= 1 AND weekday_mask <= 127)',
     'CHECK(start_minute >= 0 AND start_minute <= 1439)',
     'CHECK(end_minute >= 1 AND end_minute <= 1440)',
     'CHECK(end_minute > start_minute)',

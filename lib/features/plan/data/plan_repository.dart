@@ -73,7 +73,7 @@ class PlanRepository {
           PlanItemsCompanion.insert(
             name: name,
             kind: kind,
-            weekdayMask: Value(weekdayMask),
+            weekdayMask: weekdayMask,
             startMinute: startMinute,
             endMinute: endMinute,
             location: Value(location),

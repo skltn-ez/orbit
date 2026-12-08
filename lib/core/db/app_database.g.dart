@@ -3830,8 +3830,7 @@ class $PlanItemsTable extends PlanItems
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
+    requiredDuringInsert: true,
   );
   static const VerificationMeta _startMinuteMeta = const VerificationMeta(
     'startMinute',
@@ -3986,6 +3985,8 @@ class $PlanItemsTable extends PlanItems
           _weekdayMaskMeta,
         ),
       );
+    } else if (isInserting) {
+      context.missing(_weekdayMaskMeta);
     }
     if (data.containsKey('start_minute')) {
       context.handle(
@@ -4124,6 +4125,9 @@ class PlanItem extends DataClass implements Insertable<PlanItem> {
   final int id;
   final String name;
   final String kind;
+
+  /// Mon=1 … Sun=64 bitmask. No default and a 1..127 CHECK: an entry with
+  /// no weekdays would never appear anywhere, so the DB refuses it.
   final int weekdayMask;
   final int startMinute;
   final int endMinute;
@@ -4388,7 +4392,7 @@ class PlanItemsCompanion extends UpdateCompanion<PlanItem> {
     this.id = const Value.absent(),
     required String name,
     required String kind,
-    this.weekdayMask = const Value.absent(),
+    required int weekdayMask,
     required int startMinute,
     required int endMinute,
     this.location = const Value.absent(),
@@ -4400,6 +4404,7 @@ class PlanItemsCompanion extends UpdateCompanion<PlanItem> {
     this.sortOrder = const Value.absent(),
   }) : name = Value(name),
        kind = Value(kind),
+       weekdayMask = Value(weekdayMask),
        startMinute = Value(startMinute),
        endMinute = Value(endMinute),
        createdAt = Value(createdAt);
@@ -7899,7 +7904,7 @@ typedef $$PlanItemsTableCreateCompanionBuilder =
       Value<int> id,
       required String name,
       required String kind,
-      Value<int> weekdayMask,
+      required int weekdayMask,
       required int startMinute,
       required int endMinute,
       Value<String?> location,
@@ -8195,7 +8200,7 @@ class $$PlanItemsTableTableManager
                 Value<int> id = const Value.absent(),
                 required String name,
                 required String kind,
-                Value<int> weekdayMask = const Value.absent(),
+                required int weekdayMask,
                 required int startMinute,
                 required int endMinute,
                 Value<String?> location = const Value.absent(),

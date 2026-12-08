@@ -185,7 +185,9 @@ class PlanItems extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
   TextColumn get kind => text()();
-  IntColumn get weekdayMask => integer().withDefault(const Constant(0))();
+  /// Mon=1 … Sun=64 bitmask. No default and a 1..127 CHECK: an entry with
+  /// no weekdays would never appear anywhere, so the DB refuses it.
+  IntColumn get weekdayMask => integer()();
   IntColumn get startMinute => integer()();
   IntColumn get endMinute => integer()();
   TextColumn get location => text().nullable()();
@@ -199,7 +201,7 @@ class PlanItems extends Table {
   @override
   List<String> get customConstraints => [
     "CHECK (kind IN ('class', 'training', 'exam', 'other'))",
-    'CHECK (weekday_mask >= 0 AND weekday_mask <= 127)',
+    'CHECK (weekday_mask >= 1 AND weekday_mask <= 127)',
     'CHECK (start_minute >= 0 AND start_minute <= 1439)',
     'CHECK (end_minute >= 1 AND end_minute <= 1440)',
     'CHECK (end_minute > start_minute)',

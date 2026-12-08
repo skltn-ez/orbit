@@ -368,7 +368,7 @@ void main() {
               v4.PlanItemsCompanion.insert(
                 name: 'DBMS',
                 kind: 'class',
-                weekdayMask: const Value(65),
+                weekdayMask: 65,
                 startMinute: 600,
                 endMinute: 690,
                 createdAt: 5000,

@@ -1025,7 +1025,7 @@ final class Schema4 extends i0.VersionedSchema {
       isStrict: false,
       tableConstraints: [
         'CHECK(kind IN (\'class\', \'training\', \'exam\', \'other\'))',
-        'CHECK(weekday_mask >= 0 AND weekday_mask <= 127)',
+        'CHECK(weekday_mask >= 1 AND weekday_mask <= 127)',
         'CHECK(start_minute >= 0 AND start_minute <= 1439)',
         'CHECK(end_minute >= 1 AND end_minute <= 1440)',
         'CHECK(end_minute > start_minute)',
@@ -1141,8 +1141,7 @@ i1.GeneratedColumn<int> _column_32(String aliasedName) =>
       aliasedName,
       false,
       type: i1.DriftSqlType.int,
-      $customConstraints: 'NOT NULL DEFAULT 0',
-      defaultValue: const i1.CustomExpression('0'),
+      $customConstraints: 'NOT NULL',
     );
 i1.GeneratedColumn<int> _column_33(String aliasedName) =>
     i1.GeneratedColumn<int>(

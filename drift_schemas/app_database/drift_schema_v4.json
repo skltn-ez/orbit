@@ -876,7 +876,7 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "default_dart": "const CustomExpression('0')",
+            "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
           },
@@ -975,7 +975,7 @@
         "without_rowid": false,
         "constraints": [
           "CHECK (kind IN ('class', 'training', 'exam', 'other'))",
-          "CHECK (weekday_mask >= 0 AND weekday_mask <= 127)",
+          "CHECK (weekday_mask >= 1 AND weekday_mask <= 127)",
           "CHECK (start_minute >= 0 AND start_minute <= 1439)",
           "CHECK (end_minute >= 1 AND end_minute <= 1440)",
           "CHECK (end_minute > start_minute)"
@@ -1331,7 +1331,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"plan_items\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"weekday_mask\" INTEGER NOT NULL DEFAULT 0, \"start_minute\" INTEGER NOT NULL, \"end_minute\" INTEGER NOT NULL, \"location\" TEXT NULL, \"note\" TEXT NULL, \"valid_from\" TEXT NULL, \"valid_until\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"archived_at\" INTEGER NULL, \"sort_order\" INTEGER NOT NULL DEFAULT 0, CHECK (kind IN ('class', 'training', 'exam', 'other')), CHECK (weekday_mask >= 0 AND weekday_mask <= 127), CHECK (start_minute >= 0 AND start_minute <= 1439), CHECK (end_minute >= 1 AND end_minute <= 1440), CHECK (end_minute > start_minute));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"plan_items\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"weekday_mask\" INTEGER NOT NULL, \"start_minute\" INTEGER NOT NULL, \"end_minute\" INTEGER NOT NULL, \"location\" TEXT NULL, \"note\" TEXT NULL, \"valid_from\" TEXT NULL, \"valid_until\" TEXT NULL, \"created_at\" INTEGER NOT NULL, \"archived_at\" INTEGER NULL, \"sort_order\" INTEGER NOT NULL DEFAULT 0, CHECK (kind IN ('class', 'training', 'exam', 'other')), CHECK (weekday_mask >= 1 AND weekday_mask <= 127), CHECK (start_minute >= 0 AND start_minute <= 1439), CHECK (end_minute >= 1 AND end_minute <= 1440), CHECK (end_minute > start_minute));"
         }
       ]
     },
