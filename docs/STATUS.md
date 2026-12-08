@@ -4,6 +4,14 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Phase 6b (Coach chat) — on `phase/6b-coach`, version `0.10.0+15`:
+  `docs/phase6/COACH_SPEC.md`, OpenRouter key in
+  `flutter_secure_storage` 11.2.0 (masked in UI, `allowBackup=false`),
+  `CoachClient` over `dart:io HttpClient` with typed errors, Settings →
+  Coach section (key save/mask/remove/test, model + free-models picker,
+  period default), Insights → Coach chat screen (period chip, quick
+  prompts, privacy notice, in-memory history capped at 10 turns).
+  Schema stays v4. Next phase = Phase 7 polish.
 - Phase 6a (Insights, no AI) — MERGED via `ship/phase-6a-insights`, tag
   `v0.9.0-phase6a`, version `0.9.0+14`:
   `docs/phase6/INSIGHTS_SPEC.md`, pure-Dart `insights_engine.dart`,
@@ -31,7 +39,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.9.0-phase6a`.
+- Last tag `v0.9.0-phase6a` (Phase 6b pending merge → `v0.10.0-phase6b`).
 
 ## Done
 
@@ -51,10 +59,8 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Phase 6a is merged (`v0.9.0-phase6a`); next is Phase 6b (the Coach chat) —
-see
-`docs/ROADMAP.md`; its input format is already fixed in
-`docs/phase6/INSIGHTS_SPEC.md` and shown in-app under "What Coach sees".
+Phase 6b (Coach chat) is on `phase/6b-coach` pending merge; after it,
+next is Phase 7 polish — see `docs/ROADMAP.md`.
 Backup/restore is done (`v0.8.0-backup`). Still open in Plan: Settings →
 Plan manage list (archive/restore) — the repository already exposes
 `getItems(includeArchived: true)` and `unarchiveItem`.

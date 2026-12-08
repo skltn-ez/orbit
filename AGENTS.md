@@ -40,7 +40,9 @@ design source of truth). Repo: github.com/skltn-ez/orbit.
 - One commit per task; `git add` specific paths, **never `git add -A`**;
   never rewrite history or force-push.
 - Secrets never in the repo. Run `git grep -i -n "password\|storepass\|\.jks"`
-  before every push and confirm nothing secret is tracked.
+  and `git grep -n -E "sk-or-[A-Za-z0-9_-]{16,}"` before every push and
+  confirm nothing secret is tracked (the Coach OpenRouter key lives only
+  in flutter_secure_storage — never in the DB, files, logs or backups).
 - `.gitignore` must keep covering: `*.jks`, `*.keystore`, `key.properties`,
   `local.properties`, `/build`, `*.apk`.
 

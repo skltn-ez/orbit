@@ -8,6 +8,7 @@ import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/features/coach/providers/coach_providers.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/insights/providers/insights_providers.dart';
@@ -15,6 +16,8 @@ import 'package:orbit/features/insights/ui/insights_screen.dart';
 import 'package:orbit/features/plan/data/plan_repository.dart';
 import 'package:orbit/features/profile/data/profile_repository.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
+
+import '../coach/coach_fakes.dart';
 
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
 final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
@@ -58,6 +61,9 @@ void main() {
     appDatabaseProvider.overrideWithValue(db),
     clockProvider.overrideWithValue(() => fixedInstant),
     nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+    // The coach screen reads the key store; the real secure-storage channel
+    // never completes inside the fake-async zone (it would spin forever).
+    coachKeyStoreProvider.overrideWithValue(FakeCoachKeyStore()),
   ];
 
   /// Pumps frames until [finder] matches (or the budget runs out). The
@@ -190,17 +196,22 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('Coach is listed but visibly disabled', (tester) async {
+    testWidgets('Coach row opens the coach chat', (tester) async {
       await pumpInsights(tester);
 
       expect(find.text('Coach'), findsOneWidget);
-      expect(find.text('Coming soon'), findsOneWidget);
-      expect(find.byKey(const Key('insights-coach-soon')), findsOneWidget);
+      expect(find.byKey(const Key('insights-coach')), findsOneWidget);
+      expect(find.text('Coming soon'), findsNothing);
 
-      await tester.tap(find.byKey(const Key('insights-coach-soon')));
-      await tester.pump(const Duration(milliseconds: 32));
-      // Still on Insights: nothing is wired up yet.
-      expect(find.byKey(const Key('insights-card-habits')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('insights-coach')));
+      // Phase 6b: the chat screen opens on top. No key store is overridden
+      // here, so secure storage errors into the friendly no-key card.
+      await pumpUntil(
+        tester,
+        find.byKey(const Key('coach-no-key')),
+        frames: 60,
+      );
+      expect(find.byKey(const Key('coach-no-key')), findsOneWidget);
 
       await disposeApp(tester);
     });
