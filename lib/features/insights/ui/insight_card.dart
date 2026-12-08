@@ -17,6 +17,8 @@ class InsightCard extends StatelessWidget {
     required this.number,
     required this.caption,
     required this.onTap,
+    this.numberValue,
+    this.numberFormat,
     this.progress,
     this.compact = false,
     super.key,
@@ -26,7 +28,16 @@ class InsightCard extends StatelessWidget {
   final Color color;
   final String label;
   final IconData icon;
+
+  /// Static text, used as the "nothing yet" (`—`) fallback.
   final String number;
+
+  /// Live value: when set the big number counts to it instead of jumping.
+  final num? numberValue;
+
+  /// Tweened value -> text for [numberValue].
+  final String Function(num value)? numberFormat;
+
   final String caption;
   final double? progress;
 
@@ -52,6 +63,8 @@ class InsightCard extends StatelessWidget {
             label: label,
             icon: icon,
             number: number,
+            numberValue: numberValue,
+            numberFormat: numberFormat,
             caption: caption,
             progress: progress,
           ),

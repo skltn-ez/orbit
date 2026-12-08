@@ -10,6 +10,7 @@ import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/animated_number.dart';
 import '../data/habit_repository.dart';
 import '../providers/habit_providers.dart';
 import 'habit_log_sheet.dart';
@@ -125,6 +126,7 @@ class HabitDetailScreen extends ConsumerWidget {
                           value: stats.strength == null
                               ? '-'
                               : '${stats.strength}',
+                          number: stats.strength,
                           color: colors.habit,
                         ),
                         _Stat(
@@ -232,10 +234,18 @@ class HabitDetailScreen extends ConsumerWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, this.color});
+  const _Stat({
+    required this.label,
+    required this.value,
+    this.number,
+    this.color,
+  });
 
   final String label;
   final String value;
+
+  /// When set, the value counts to this number instead of jumping.
+  final int? number;
 
   /// Overrides the value colour (strength is lilac, `colors.habit`).
   final Color? color;
@@ -244,6 +254,9 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
+    final style = text.blockNumber.copyWith(color: color ?? colors.ink);
+    final count = number;
+
     return Expanded(
       child: Column(
         children: [
@@ -251,10 +264,13 @@ class _Stat extends StatelessWidget {
           // rather than overflow on a narrow phone.
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: text.blockNumber.copyWith(color: color ?? colors.ink),
-            ),
+            child: count == null
+                ? Text(value, style: style)
+                : AnimatedNumber(
+                    value: count,
+                    format: (v) => '${v.round()}',
+                    style: style,
+                  ),
           ),
           Text(
             label,

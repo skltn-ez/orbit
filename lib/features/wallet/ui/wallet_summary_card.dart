@@ -3,6 +3,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/money/paisa.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/animated_number.dart';
 import '../providers/wallet_providers.dart';
 import 'spend_chart.dart';
 
@@ -99,8 +100,9 @@ class WalletSummaryCard extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  formatPaisa(month.totals.expense),
+                child: AnimatedNumber(
+                  value: month.totals.expense,
+                  format: (v) => formatPaisa(v.round()),
                   style: (compact ? text.blockNumber : text.heroNumber)
                       .copyWith(color: colors.onBlock),
                 ),

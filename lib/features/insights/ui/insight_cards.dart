@@ -48,6 +48,8 @@ class HabitsInsightCard extends StatelessWidget {
       label: 'Habits',
       icon: LucideIcons.checkCircle2,
       number: h.completionPct == null ? '—' : '${h.completionPct}%',
+      numberValue: h.completionPct,
+      numberFormat: (v) => '${v.round()}%',
       caption: caption,
       progress: h.completionPct == null ? null : h.completionPct! / 100,
       compact: compact,
@@ -91,6 +93,8 @@ class FuelInsightCard extends StatelessWidget {
       label: 'Fuel',
       icon: LucideIcons.flame,
       number: f.averageKcal == null ? '—' : '${f.averageKcal} kcal',
+      numberValue: f.averageKcal,
+      numberFormat: (v) => '${v.round()} kcal',
       caption: empty
           ? 'Nothing logged yet. Tap to add food.'
           : 'on ${f.loggedDays} logged days'
@@ -145,6 +149,8 @@ class MoneyInsightCard extends StatelessWidget {
       label: 'Money',
       icon: LucideIcons.wallet,
       number: empty ? '—' : formatPaisa(w.spentPaisa),
+      numberValue: empty ? null : w.spentPaisa,
+      numberFormat: (v) => formatPaisa(v.round()),
       caption: empty ? 'No transactions yet.' : lines.join('\n'),
       progress: w.monthUsage.state == BudgetState.none
           ? null
@@ -183,6 +189,8 @@ class PlanInsightCard extends StatelessWidget {
       label: 'Plan',
       icon: LucideIcons.calendarDays,
       number: '${p.classCount} class${p.classCount == 1 ? '' : 'es'}',
+      numberValue: p.classCount,
+      numberFormat: (v) => '${v.round()} class${v.round() == 1 ? '' : 'es'}',
       caption: empty
           ? 'Nothing planned yet. Tap to add a class.'
           : '${p.trainingCount} training · ${p.examCount} exam'

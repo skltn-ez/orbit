@@ -8,6 +8,8 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/add_fab.dart';
+import '../../../core/widgets/animated_number.dart';
+import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../data/fuel_repository.dart';
@@ -212,7 +214,6 @@ class _KcalCard extends StatelessWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
     final target = day.kcalTarget;
 
     return OrbitCard(
@@ -252,8 +253,9 @@ class _KcalCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  _fmt(day.eatenKcal),
+                AnimatedNumber(
+                  value: day.eatenKcal,
+                  format: (v) => _fmt(v.round()),
                   style: text.heroNumber.copyWith(color: colors.food),
                 ),
                 Padding(
@@ -281,28 +283,10 @@ class _KcalCard extends StatelessWidget {
               },
             ),
             SizedBox(height: space.space3),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(radius.radiusRound),
-              child: SizedBox(
-                height: 6,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final frac = (day.eatenKcal / target).clamp(0.0, 1.0);
-                    final over = day.eatenKcal > target;
-                    return Stack(
-                      children: [
-                        Container(color: colors.hairline),
-                        FractionallySizedBox(
-                          widthFactor: frac,
-                          child: Container(
-                            color: over ? colors.alert : colors.food,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+            AnimatedProgressBar(
+              value: day.eatenKcal / target,
+              color: day.eatenKcal > target ? colors.alert : colors.food,
+              trackColor: colors.hairline,
             ),
             if (weekStats != null) ...[
               SizedBox(height: space.space2),

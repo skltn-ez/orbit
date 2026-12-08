@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../providers/wallet_providers.dart';
 
@@ -151,20 +152,10 @@ class _UsageRow extends StatelessWidget {
           ],
         ),
         SizedBox(height: space.space1),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: SizedBox(
-            height: 6,
-            child: Stack(
-              children: [
-                Container(color: colors.ground),
-                FractionallySizedBox(
-                  widthFactor: ratio,
-                  child: Container(color: barColor),
-                ),
-              ],
-            ),
-          ),
+        AnimatedProgressBar(
+          value: ratio,
+          color: barColor,
+          trackColor: colors.ground,
         ),
         SizedBox(height: space.space1),
         Text(
