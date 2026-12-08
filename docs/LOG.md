@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Devin — phase/4-wallet
+
+- Task: Phase 4 — Wallet tab (money in/out, categories, monthly budgets), pure-Dart engine + providers + screens; schema v3 for per-category budgets.
+- Changed: docs/phase4/{SPEC,CODE_TOUR}.md; schema v3 category_budgets table + migration test + generated drift assets; lib/core/money/paisa.dart (parse/format, lakh grouping); lib/features/wallet/{engine,wallet_engine.dart, providers/wallet_providers.dart, data/wallet_repository.dart (category update/delete + budget get/watch), ui/{wallet_screen,transaction_sheet,spend_chart,wallet_manage_screen,wallet_icons,wallet_format}.dart}; router /wallet/manage; version 0.6.0+9; STATUS/DECISIONS #25-26.
+- Commits: c106d1f spec, 7ab7a3b schema v3 + repo, c07c2ea engine+paisa, 78db415 providers, e54ef17 UI, a4410e2 widget tests, 450fc2c docs
+- Checks: analyze ✅ · tests 211 passed · build/install via check.ps1 -Install
+- Notes / assumptions / left undone: schema v2 → v3 justified by per-category budgets (DECISIONS #25); money = integer paisa everywhere, only float is unclamped budget ratio (#26); drift watch .first never emits in widget-test fake-async — copy-last-month uses one-shot get* queries; manage screen category rows keyed cat-name-<id> because budget rows render the same name; amount field formatter strips '-' so negative-input rejection is covered by parsePaisa unit tests, UI test uses 0/1.234/abc/over-max instead.
+
 ## 2026-12-08 — Devin — fix/sheets-navbar
 
 - Task: Fix bottom sheets rendering under the floating NavBar + NavBar riding the keyboard; allow clearing food macros on edit.
