@@ -4,6 +4,11 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Coach polish — MERGED via PR #18, tag `v0.10.2`, version `0.10.2+17`:
+  tiny in-app markdown renderer (bold + bullets, markers stripped),
+  insight-first ~90-word system prompt, clearer coachContext wording
+  (today/tomorrow, pluralised counts, no duplicate weakest), 360dp-safe
+  Coach header.
 - `fix/coach-network` — MERGED via PR #17, tag `v0.10.1`, version
   `0.10.1+16`: INTERNET permission in the main manifest (release builds
   could not reach OpenRouter), honest socket-error categories with a
@@ -45,7 +50,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.10.1`.
+- Last tag `v0.10.2`.
 
 ## Done
 
