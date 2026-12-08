@@ -386,7 +386,7 @@ class _TodoRow extends StatelessWidget {
                               Text(
                                 todoDueLabel(dueDay, today),
                                 style: text.caption.copyWith(
-                                  color: overdue ? colors.alert : colors.muted,
+                                  color: colors.muted,
                                 ),
                               ),
                             ],
