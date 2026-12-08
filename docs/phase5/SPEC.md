@@ -7,9 +7,11 @@ Behaviour references (READ-ONLY, specs only — never code):
 week, start/end date, weekly training calendar). This file is the Orbit
 spec; where they differ, this file wins.
 
-Phase 5 ships **spec + pure-Dart engine only**. No schema, no screens, no
-providers yet — the UI lands in a later step once the owner answers the
-open questions at the end.
+Phase 5 ships the whole tab: schema v4 (`plan_items` + `plan_events`),
+the pure-Dart engine, the Riverpod providers and the Day/Week screens.
+The owner answered the v1 questions on 2026-12-08 — see **Owner
+decisions** below; that section is binding and the schema/UI sections
+match it.
 
 ---
 
@@ -61,22 +63,26 @@ Worked example — a real week (Mon 2026-03-09 → Sun 2026-03-15, NPT):
 One screen, two segments via the shared `SegmentedSelector` +
 `SegmentPager` (same widget as Fuel/Wallet):
 
-- **Day** — the selected date's occurrences in time order. Header:
-  "Plan" + date label + ‹ › steppers + "Today" jump when away. Each row
-  is an OrbitCard-left-bar Block: time ("10:00 – 11:30"), name, and a
-  small location/note line. Blue (`train`) for `class` and `training`,
-  muted for `other`/`exam` so blue keeps meaning "effort".
-- **Week** — Mon→Sun for the week containing the selected date, 7 day
-  columns or 7 stacked day sections (device width decides; the engine
-  returns a flat ordered list either way), today's column marked.
+- **Day (default segment)** — the selected date's occurrences in time
+  order. Header: "Plan" + date label + ‹ › steppers + "Today" jump when
+  away. Each row is an OrbitCard with a blue left bar: time
+  ("10:00 – 11:30"), name, kind chip, and a small location line. Every
+  kind uses the blue `train` colour (see decision 2); `alert` coral is
+  reserved for warnings and destructive actions, never decoration.
+- **Week** — Mon→Sun for the week containing the selected date, 7
+  stacked day sections (device width decides; the engine returns a flat
+  ordered list either way). Today's section is marked and tapping a day
+  section switches to Day view for that date.
 - **Next up** — one OrbitCard above the segments on today only:
   "Next up · Gym 18:15". Out of the day → the card says "Nothing left
   today". Not today → the card is hidden.
-- Adding: FAB (`train` blue) → sheet with a Weekly/One-off toggle; the
-  form is the same fields the engine takes. Weekly rows also appear in
-  Settings → Plan (later); one-offs never repeat.
-- Empty states: "No classes or sessions yet" + "Add a class" for an
-  empty day; "Nothing scheduled this week" for an empty week.
+- **Upcoming exams** — a strip under the day list: every exam-kind
+  occurrence in the next 30 days with "in N days".
+- Adding: FAB (`train` blue) → sheet with a Weekly/One-off toggle and
+  kind chips; the form is the same fields the engine takes. Weekly rows
+  also appear in Settings → Plan (later); one-offs never repeat.
+- Empty states: "No classes or sessions yet" + "Add your first class"
+  for an empty day; "Nothing scheduled this week" for an empty week.
 
 Explicitly **out of v1** (kept out of the schema too): device calendar
 sync, Google sign-in, RRULE export, reminders/notifications, multiple
@@ -84,7 +90,23 @@ calendars per user, attendees, drag-to-reschedule.
 
 ---
 
-## PROPOSED schema v4 (additive only — DO NOT IMPLEMENT IN PHASE 5)
+## Owner decisions (2026-12-08) — binding
+
+1. **Day view is the default segment**; Week is one tap away.
+2. **Kinds are `class`, `training`, `exam`, `other`.** An exam is its own
+   kind, not `other`. *All* kinds render in the blue `train` colour;
+   coral `alert` is only for warnings and destructive actions.
+3. **Weekly items have an optional `validFrom`/`validUntil` semester
+   window.** No pause feature in v1.
+4. **Overlaps are allowed.** A conflicting entry saves, the day view
+   shows a warning marker on the conflicting rows and the sheet shows a
+   warning line while editing. Touching blocks (`10:00–11:00` next to
+   `11:00–12:00`) are not overlaps.
+5. **Timed entries only.** No all-day / untimed entries in v1.
+
+---
+
+## Schema v4 (additive only)
 
 v3 today: `app_meta`, `habits`, `habit_logs`, `profile`, `food_entries`,
 `weight_entries`, `money_categories`, `transactions`, `monthly_budgets`,
@@ -95,13 +117,13 @@ or retyped; every existing row is untouched. Migration:
 `schemaVersion 3 → 4` + `onUpgrade` step creating both tables + drift
 migration assets + SchemaVerifier test proving v3 data survives.
 
-### `plan_items` — weekly recurring entries (class / training / other)
+### `plan_items` — weekly recurring entries (class / training / exam / other)
 
 | Column | Type | Why |
 |---|---|---|
 | `id` | INT PK autoincrement | Stable identity for edit/delete/occurrence mapping. |
 | `name` | TEXT NOT NULL | "DBMS", "Gym" — the only thing the row must have. |
-| `kind` | TEXT NOT NULL, CHECK IN ('class','training','other') | Drives blue vs muted styling and future filters; matches the three v1 kinds. |
+| `kind` | TEXT NOT NULL, CHECK IN ('class','training','exam','other') | The four v1 kinds (decision 2); drives the chip label and future filters. All kinds render blue, so `kind` never picks a colour. |
 | `weekdayMask` | INT NOT NULL DEFAULT 0, CHECK 0..127 | Same Mon=1 … Sun=64 bitmask as `habits.scheduleMask` (DECISIONS #13/#17) — one mental model, one set of helpers (`1 << (weekday-1)`). 0 = no days = never shown (kept, not special-cased). |
 | `startMinute` | INT NOT NULL, CHECK 0..1439 | Minutes since midnight, Asia/Kathmandu. Integers match the app's "no float, local wall clock" rule; a time of day is not an instant and must not be stored as UTC ms (it would drift across devices/zones). |
 | `endMinute` | INT NOT NULL, CHECK 1..1440 AND `end_minute > start_minute` | Same unit. 1440 allows "ends at midnight"; strictly greater than start forbids zero/negative-length blocks (the engine also relies on `start < end`). |
@@ -123,7 +145,7 @@ needed.
 |---|---|---|
 | `id` | INT PK autoincrement | Stable identity. |
 | `name` | TEXT NOT NULL | "Database exam". |
-| `kind` | TEXT NOT NULL, CHECK IN ('class','training','other','exam') | Same three kinds plus `exam`. `exam` exists **only** here because an exam is by definition not weekly. |
+| `kind` | TEXT NOT NULL, CHECK IN ('class','training','exam','other') | The same four kinds as `plan_items` (decision 2) — an exam is its own kind, and a one-off exam is the common case. |
 | `day` | TEXT NOT NULL ('YYYY-MM-DD') | Kathmandu day key (DECISIONS #5) — a one-off happens on a date, so no weekday mask and no validity window. |
 | `startMinute` | INT NOT NULL, CHECK 0..1439 | Same minute unit as `plan_items`. |
 | `endMinute` | INT NOT NULL, CHECK 1..1440 AND `end_minute > start_minute` | Same rule as `plan_items`. |
@@ -141,7 +163,9 @@ date and no mask. One table would need four nullable columns plus CHECKs
 that each row type fills the right half — exactly the kind of
 half-empty row the project avoids (`food_entries` vs `weight_entries`
 are separate for the same reason). Two small tables + one merged
-`PlanOccurrence` value in the engine keeps every column meaningful.
+`PlanOccurrence` value in the engine keeps every column meaningful, and
+splitting them makes "exactly one of (weekdayMask, day)" a fact of the
+schema rather than a CHECK that half the rows have to satisfy.
 
 ### Time model (hard rules)
 
@@ -178,7 +202,8 @@ class PlanItemInfo {            // a plan_items row
     this.archivedAtMs,
     this.sortOrder = 0,
   });
-  // ... fields as above; `kind` stays a String ('class'|'training'|'other')
+  // ... fields as above; `kind` stays a String
+  // ('class'|'training'|'exam'|'other')
 }
 
 class PlanEventInfo {           // a plan_events row
@@ -277,7 +302,8 @@ Semantics, written down so tests can pin them:
 
 ## Test plan (`test/features/plan/plan_engine_test.dart`)
 
-Table-driven, fixed day keys, no clock, no DB:
+Table-driven, fixed day keys, no clock, no DB (engine tests already
+exist; the provider/repository/screen tests are listed after them):
 
 1. **Empty** — no items, no events → empty day, empty week, `nextUp`
    null, no conflicts.
@@ -303,26 +329,37 @@ Table-driven, fixed day keys, no clock, no DB:
 
 The full `flutter test` suite must stay green — the engine is additive.
 
+### Data layer (`test/drift/app_database/migration_test.dart`,
+`test/features/plan/plan_repository_test.dart`)
+
+- v3 → v4 with a real row in **every** v3 table (habits, habit_logs,
+  profile, food_entries, weight_entries, money_categories,
+  transactions, monthly_budgets, category_budgets): every row is
+  unchanged and `plan_items`/`plan_events` start empty.
+- The generated `migrateAndValidate` loop stays green for every
+  version pair (v1→v4, v2→v4, v3→v4).
+- CHECK constraints: `end_minute > start_minute`, minute ranges, the
+  four kinds, `weekday_mask` 0..127.
+- Repository: add/update/archive a weekly item, add/update/delete a
+  one-off, and the watch streams emit the new rows.
+
+### Providers (`test/features/plan/plan_providers_test.dart`)
+
+In-memory DB + overridden `clockProvider`; `_combineLatest` must emit
+for both sources (no `asyncExpand`, DECISIONS #18).
+
+### Screens (`test/features/plan/plan_screens_test.dart`)
+
+Empty state; add a weekly class → shows on its weekdays only; one-off
+exam → shows on its day and in upcoming exams; semester boundaries;
+overlap warning with save still allowed; touching times warn nothing;
+validation errors; edit; delete + undo; day/week switch; date nav.
+In-memory DB, `tester.runAsync(db.close)` teardown (DECISIONS #21), no
+sleeps and no longer timeouts.
+
 ---
 
-## Finish line for phase 5 (this step)
+## Finish line for phase 5
 
-`flutter analyze` clean + `flutter test` green (engine tests included) →
-LOG entry → commit on `phase/5-plan` → push. No schema, no
-`lib/core/db` change, no screen change, no version bump yet.
-
----
-
-## Open questions for the owner (max 5)
-
-1. **Day vs Week first?** Is the Day view the default segment (my
-   proposal), or do you open Plan on the Week grid?
-2. **Exams** — is a one-off `exam` a good fourth kind, or should an exam
-   just be `other` so blue stays strictly "class + training"?
-3. **Recurring validity** — do you want a semester window on classes
-   only, or also a "pause until" on the gym (e.g. a week off)? The
-   proposed schema only has `validFrom`/`validUntil`.
-4. **Overlaps** — should the app *refuse* to save a conflicting entry,
-   or save it and only show a warning marker on the day?
-5. **All-day / untimed entries** (e.g. "submit assignment") — needed in
-   v1, or leave them out (schema is timed-only today)?
+`flutter analyze` clean + `flutter test` green → LOG entry → commit on
+`phase/5-plan` → push. No version bump, no APK, no adb.
