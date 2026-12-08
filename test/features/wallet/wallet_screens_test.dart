@@ -367,6 +367,52 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('deleting a category with only a budget row does not crash', (
+      tester,
+    ) async {
+      // FK restrict on category_budgets blocks the delete even though the
+      // category has no transactions. The UI must degrade gracefully: a
+      // readable message that offers archiving, never a raw exception.
+      final foodId = await categoryId('Food');
+      await repo.setCategoryBudget(
+        month: '2026-03',
+        categoryId: foodId,
+        amountPaisa: 5000,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+
+      await tester.scrollUntilVisible(find.byKey(Key('cat-name-$foodId')), 200);
+      await tester.pumpAndSettle();
+      final row = find.ancestor(
+        of: find.byKey(Key('cat-name-$foodId')),
+        matching: find.byType(Row),
+      );
+      await tester.tap(
+        find.descendant(
+          of: row.first,
+          matching: find.byIcon(LucideIcons.trash2),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // No crash: the screen is still mounted and shows an offer to archive.
+      expect(tester.takeException(), equals(null));
+      expect(find.text('Categories & budgets'), findsOneWidget);
+      expect(find.text('Archive'), findsOneWidget);
+      // Never surface a raw driver/SQL exception to the user.
+      expect(find.textContaining('Exception'), findsNothing);
+      expect(find.textContaining('FOREIGN KEY'), findsNothing);
+      expect(find.textContaining('SqliteException'), findsNothing);
+      // The category and its budget survived the blocked delete.
+      expect(await categoryId('Food'), foodId);
+      final budgets = await db.select(db.categoryBudgets).get();
+      expect(budgets, hasLength(1));
+      expect(budgets.single.categoryId, foodId);
+      await disposeApp(tester);
+    });
+
     testWidgets('set and copy-last-month budgets', (tester) async {
       await repo.setMonthlyBudget(month: '2026-02', amountPaisa: 15000);
       final foodId = await categoryId('Food');
