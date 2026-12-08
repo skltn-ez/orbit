@@ -13,6 +13,31 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Devin — chore/final-icon
+
+- Task: replace the PR #6 placeholder launcher icon with the final Orbit
+  icon; ship as `0.12.1+20`.
+- Changed: `android/app/src/main/res/` — new `drawable/ic_launcher_{foreground,background,monochrome}.xml`
+  vector/shape drawables, `mipmap-anydpi-v26/ic_launcher{,_round}.xml`
+  adaptive icons with monochrome layer, per-density `ic_launcher.png` +
+  `ic_launcher_round.png` (all 5 densities); deleted old
+  `mipmap-*/ic_launcher_foreground.png` placeholders and
+  `values/colors.xml` (`ic_launcher_background` color no longer
+  referenced); manifest gained `android:roundIcon="@mipmap/ic_launcher_round"`.
+  Removed `scripts/make_icon.py`; added `docs/design/icon/` (SVG sources
+  of truth + 512/1024 PNGs + README). Version `0.12.1+20`; STATUS/LOG.
+- Commits: 3cf44fa (res+manifest), 7c4d457 (remove make_icon.py),
+  2cc1fc3 (icon sources), <docs/version commit>
+- Checks: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Install`
+  — all PASS (analyze, tests, release build, adb install -r).
+- Notes / assumptions / left undone: LOG.md's older 2026-12-07
+  chore/app-icon entry still names `scripts/make_icon.py` — left as
+  historical record. Device was unlocked on the launcher; Orbit present
+  in the app drawer and `adb install -r` succeeded, but this environment
+  cannot render screenshots, so the visual check (home icon, round mask,
+  themed monochrome) was not confirmed on-device. No files added to the
+  device; nothing to clean up.
+
 ## 2026-12-08 — Devin — ship/wallet-redesign (feat/wallet-redesign)
 
 - Task: review + ship Wallet redesign (4 commits, 450 tests).

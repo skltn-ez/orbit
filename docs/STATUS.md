@@ -4,6 +4,12 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Final app icon — `chore/final-icon`, version `0.12.1+20`: replaced the
+  PR #6 placeholder icon (scripts/make_icon.py, now removed) with the
+  final Orbit icon — adaptive icon XML drawables (foreground,
+  background, monochrome for Android 13 themed icons), per-density
+  launcher + round PNGs, `android:roundIcon` in the manifest, and icon
+  sources (SVG truth + PNGs + README) under `docs/design/icon/`.
 - Wallet redesign — MERGED via PR #20, tag `v0.12.0`, version
   `0.12.0+19`: hero "Spent" block with comparison pill, "Where it went"
   donut breakdown card, budget pills/rows polish, transaction row icons
