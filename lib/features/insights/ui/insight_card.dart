@@ -18,6 +18,7 @@ class InsightCard extends StatelessWidget {
     required this.caption,
     required this.onTap,
     this.progress,
+    this.compact = false,
     super.key,
   });
 
@@ -28,6 +29,10 @@ class InsightCard extends StatelessWidget {
   final String number;
   final String caption;
   final double? progress;
+
+  /// One spacing step shorter — the Coach chat shows the same card inline.
+  final bool compact;
+
   final VoidCallback onTap;
 
   @override
@@ -41,7 +46,7 @@ class InsightCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          height: space.space6 * 7,
+          height: space.space6 * (compact ? 6 : 7),
           child: Block(
             color: color,
             label: label,
