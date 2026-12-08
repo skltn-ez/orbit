@@ -38,6 +38,18 @@ class CoachCardTile extends ConsumerWidget {
     CoachCardId.nextExam => '/plan',
   };
 
+  /// Tab routes switch branches with `go`; '/fuel/weight' is a pushed
+  /// route — `push` keeps the chat underneath so Back returns to it
+  /// instead of exiting the app.
+  void _open(BuildContext context) {
+    final route = routeOf(card);
+    if (route == '/fuel/weight') {
+      context.push(route);
+    } else {
+      context.go(route);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tile = switch (card) {
@@ -46,7 +58,7 @@ class CoachCardTile extends ConsumerWidget {
           snapshot: snapshot,
           compact: true,
           cardKey: Key('coach-card-${card.tag}'),
-          onTap: () => context.go(routeOf(card)),
+          onTap: () => _open(context),
         );
       }),
       CoachCardId.fuelToday => _insights(ref, (snapshot) {
@@ -54,12 +66,12 @@ class CoachCardTile extends ConsumerWidget {
           snapshot: snapshot,
           compact: true,
           cardKey: Key('coach-card-${card.tag}'),
-          onTap: () => context.go(routeOf(card)),
+          onTap: () => _open(context),
         );
       }),
       CoachCardId.weightTrend => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => context.go(routeOf(card)),
+        onTap: () => _open(context),
         child: WeightTrendCard(cardKey: Key('coach-card-${card.tag}')),
       ),
       CoachCardId.walletMonth => _walletMonth(
@@ -84,7 +96,7 @@ class CoachCardTile extends ConsumerWidget {
       ),
       CoachCardId.planToday => GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => context.go(routeOf(card)),
+        onTap: () => _open(context),
         child: PlanNextUpCard(cardKey: Key('coach-card-${card.tag}')),
       ),
       CoachCardId.nextExam => _nextExam(ref, card, context),
@@ -130,7 +142,7 @@ class CoachCardTile extends ConsumerWidget {
     final cats = ref.watch(allWalletCategoriesProvider).value;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => context.go(routeOf(card)),
+      onTap: () => _open(context),
       child: build(month, {
         for (final category in cats ?? const <MoneyCategory>[])
           category.id: category,
@@ -145,7 +157,7 @@ class CoachCardTile extends ConsumerWidget {
     }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => context.go(routeOf(card)),
+      onTap: () => _open(context),
       child: Align(
         alignment: Alignment.centerLeft,
         child: PlanExamCard(
