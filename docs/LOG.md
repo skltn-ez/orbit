@@ -13,6 +13,31 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-10 — Devin — feat/habit-strength
+
+- Task: habit strength score — a 0..100 "how strong is this habit right
+  now" number that does not collapse on one bad day.
+- Changed: `docs/phase2/STRENGTH.md` (new: rule, worked example, boundaries);
+  `lib/features/habits/engine/habit_engine.dart` (`habitStrength`,
+  `habitStrengthWindowDays`, `habitStrengthHalfLifeDays`, `strength` on
+  `HabitStats`); `lib/features/habits/ui/habit_detail_screen.dart` (Strength
+  stat in lilac, `-` when null, values scale down rather than overflow);
+  `docs/phase2/SPEC.md` + `SCREENS.md`; tests (table-driven engine cases,
+  worked example, widget display + unscored dash).
+- Commits: this entry's commit (plus the STRENGTH.md doc commit)
+- Checks: analyze ✅ · tests 294 passed · build not run (no APK per this
+  task) · installed ❌ (not requested)
+- Notes / assumptions / left undone: strength reuses `_startDay`,
+  `isScheduledDay` and `_countsDone`, so "done" means the same thing here as
+  in streaks/completion; a pending today leaves the window (both sums), and
+  archived habits stay computable. Weights decay as 0.5^(age/12), so days
+  past ~60 days are individually under 4% — one old miss is invisible after
+  rounding, which is intended (the 90-day trim is tested from the exclusion
+  side: an untrimmed window would score 99, not 100). No schema change, no
+  new packages. The detail stats row now carries five figures; widget-test
+  surface is 800x600, so a 360 dp phone relies on the FittedBox scale-down
+  (flagged for the device check when a build is next allowed).
+
 ## 2026-12-08 — Devin — phase/5-plan (final review + ship)
 
 - Task: Final review of the Phase 5 branch (another agent's work), merge

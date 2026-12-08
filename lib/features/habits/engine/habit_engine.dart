@@ -1,9 +1,13 @@
-/// Pure-Dart habits engine — streaks, completion rates and heatmaps.
+/// Pure-Dart habits engine — streaks, completion rates, strength and
+/// heatmaps.
 ///
 /// No Flutter imports, no drift/DB imports. Inputs are plain [HabitInfo] /
 /// [HabitLogInfo] values; callers adapt drift rows. All day math uses
-/// 'YYYY-MM-DD' day keys in Asia/Kathmandu (see docs/phase2/SPEC.md).
+/// 'YYYY-MM-DD' day keys in Asia/Kathmandu (see docs/phase2/SPEC.md and
+/// docs/phase2/STRENGTH.md).
 library;
+
+import 'dart:math' as math;
 
 import '../../../core/time/kathmandu_day.dart';
 
@@ -64,6 +68,7 @@ class HabitStats {
     required this.todayScheduled,
     required this.completion7d,
     required this.completion30d,
+    required this.strength,
   });
 
   final int currentStreak;
@@ -79,6 +84,10 @@ class HabitStats {
   /// counting today. Null when the window holds no scheduled days.
   final double? completion7d;
   final double? completion30d;
+
+  /// Decayed completion score 0..100 over the last
+  /// [habitStrengthWindowDays] scheduled days; null when nothing counts.
+  final int? strength;
 }
 
 // ---------------------------------------------------------------------------
@@ -287,7 +296,78 @@ List<HeatmapCell> habitHeatmap(
   ];
 }
 
-/// Convenience bundle: streaks + today flags + 7d/30d completion.
+/// How far back [habitStrength] looks, today included.
+const int habitStrengthWindowDays = 90;
+
+/// A day's weight halves every this many days: `0.5 ^ (age / 12)`.
+const int habitStrengthHalfLifeDays = 12;
+
+/// Whole calendar days from [fromDay] to [toDay] (negative when earlier).
+int _daysBetween(String fromDay, String toDay) {
+  final a = _dateOf(fromDay);
+  final b = _dateOf(toDay);
+  return DateTime.utc(
+    b.year,
+    b.month,
+    b.day,
+  ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+}
+
+/// The day's value for strength: 1 when done, partial credit for
+/// count/duration, 0 otherwise.
+double _strengthValue(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String day,
+  bool done,
+) {
+  if (done) return 1;
+  final value = logsByDay[day];
+  if (value == null || value <= 0) return 0;
+  if (habit.kind == 'check') return 0;
+  final target = habit.target;
+  if (target == null || target <= 0) return 0;
+  final fraction = value / target;
+  return fraction > 1 ? 1 : fraction;
+}
+
+/// Habit strength: a 0..100 score that rewards consistency without resetting
+/// to zero on one bad day. Recent days matter more ([habitStrengthHalfLifeDays]),
+/// partial count/duration days earn partial credit, and a pending today is
+/// left out of the window entirely. Null when no day counts.
+///
+/// Rule: docs/phase2/STRENGTH.md.
+int? habitStrength(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String todayDay,
+) {
+  final startDay = _startDay(habit, logsByDay);
+  if (startDay == null || startDay.compareTo(todayDay) > 0) return null;
+
+  final windowStart = addDays(todayDay, -(habitStrengthWindowDays - 1));
+  final from = startDay.compareTo(windowStart) > 0 ? startDay : windowStart;
+
+  var weightSum = 0.0;
+  var weightedSum = 0.0;
+  for (var day = from; day.compareTo(todayDay) <= 0; day = addDays(day, 1)) {
+    if (!isScheduledDay(habit, day)) continue;
+    final done = _countsDone(habit, logsByDay, startDay, day, todayDay);
+    // A pending today is out of the window: it neither helps nor hurts.
+    if (day == todayDay && !done) continue;
+    final age = _daysBetween(day, todayDay);
+    final weight = math.pow(
+      0.5,
+      age / habitStrengthHalfLifeDays,
+    ).toDouble();
+    weightSum += weight;
+    weightedSum += weight * _strengthValue(habit, logsByDay, day, done);
+  }
+  if (weightSum == 0) return null;
+  return (100 * weightedSum / weightSum).round();
+}
+
+/// Convenience bundle: streaks + today flags + 7d/30d completion + strength.
 HabitStats computeHabitStats(
   HabitInfo habit,
   Map<String, int> logsByDay,
@@ -317,5 +397,6 @@ HabitStats computeHabitStats(
       todayDay,
       todayDay,
     ),
+    strength: habitStrength(habit, logsByDay, todayDay),
   );
 }
