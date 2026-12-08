@@ -13,6 +13,30 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Devin — fix/coach-polish
+
+- Task: Coach polish — no markdown package, insight-first prompt, honest
+  coach-context wording, and a header that fits a 360dp phone.
+- Changed: `coach/domain/coach_markdown.dart` (tiny parser: `**bold**`
+  runs, `- `/`* ` bullets, every other `*`/`#` stripped) +
+  `ui/coach_markdown_view.dart` renderer; `coachSystemPrompt` rewritten
+  (lead with 1-2 insights, one concrete suggestion, ~90 words, no number
+  dumps, no disclaimers unless asked, thin data = one short line);
+  `coachContext` says today/tomorrow, pluralises counts (1 class /
+  3 classes) and omits `weakest` when it is the same habit as `best`;
+  Coach header: period chip on its own row, eye icon in the app bar
+  (tooltip "What Coach sees") beside the trash, messages start at the
+  top and the quick-prompt chips live in the empty state; tests
+  (`coach_markdown_test.dart`, 360x640 no-overflow / bold / eye-icon
+  widget tests, engine wording tests).
+- Commits: <pending>
+- Checks: analyze ✅ · tests 402 passed · build/install not run (UI+prompt
+  fix, no APK/adb this session)
+- Notes / assumptions / left undone: one habit (or an all-equal field)
+  now reports `weakestHabitName == null`, so the 50/50 tie test expects
+  null instead of `Alpha`. Arrow keys and markdown beyond bold/bullets
+  are still stripped, not rendered.
+
 ## 2026-12-12 — Devin — phase/6b-coach
 
 - Task: Phase 6b — Coach chat (Insights → Coach) per

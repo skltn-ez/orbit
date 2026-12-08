@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -14,6 +15,7 @@ import 'package:orbit/features/backup/providers/backup_providers.dart';
 import 'package:orbit/features/coach/data/coach_client.dart';
 import 'package:orbit/features/coach/data/coach_settings.dart';
 import 'package:orbit/features/coach/providers/coach_providers.dart';
+import 'package:orbit/features/coach/ui/coach_markdown_view.dart';
 import 'package:orbit/features/insights/engine/insights_engine.dart'
     show InsightsPeriod;
 
@@ -27,8 +29,13 @@ const replyText = 'Coach says: solid week.';
 
 CoachHttpResponse replyJson([String text = replyText]) => CoachHttpResponse(
   statusCode: 200,
-  body:
-      '{"choices":[{"message":{"content":"${text.replaceAll('"', '\\"')}"}}]}',
+  body: jsonEncode({
+    'choices': [
+      {
+        'message': {'content': text},
+      },
+    ],
+  }),
 );
 
 /// In-memory [CoachSettingsController]: the real one reads/writes a file,
@@ -83,8 +90,12 @@ void main() {
     ];
   }
 
-  Future<GoRouter> pumpCoach(WidgetTester tester, {String? key}) async {
-    tester.view.physicalSize = const Size(1400, 2000);
+  Future<GoRouter> pumpCoach(
+    WidgetTester tester, {
+    String? key,
+    Size size = const Size(1400, 2000),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -242,4 +253,116 @@ void main() {
       await disposeApp(tester);
     });
   });
+
+  group('layout', () {
+    testWidgets('fits a 360x640 screen with no overflow', (tester) async {
+      transport.postQueue.add(
+        replyJson('**Sleep** is your anchor this week. Keep the gym slot '
+            'on Monday and log dinner as you cook it, not the next morning.'),
+      );
+      await pumpCoach(tester, key: testKey, size: const Size(360, 640));
+      await pumpUntil(tester, find.byKey(const Key('coach-empty-hint')));
+
+      // Header, period chip, empty state and chips all fit at 360dp.
+      expect(find.byKey(const Key('coach-back')), findsOneWidget);
+      expect(find.byKey(const Key('coach-period')), findsOneWidget);
+      expect(find.byKey(const Key('coach-input')), findsOneWidget);
+      expect(find.byKey(const Key('coach-quick-How was my week?')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // And so does a reply, which renders as markdown blocks.
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(tester, find.byType(CoachMarkdownView));
+      expect(tester.takeException(), isNull);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('the period chip has its own row, the eye is an app bar '
+        'icon', (tester) async {
+      await pumpCoach(tester, key: testKey, size: const Size(360, 640));
+      await pumpUntil(tester, find.byKey(const Key('coach-empty-hint')));
+
+      // No "What Coach sees" label left in the header — it is an icon now.
+      expect(find.text('What Coach sees'), findsNothing);
+      expect(find.byKey(const Key('coach-what-sees')), findsOneWidget);
+
+      final chip = tester.getRect(find.byKey(const Key('coach-period')));
+      final eye = tester.getRect(find.byKey(const Key('coach-what-sees')));
+      final back = tester.getRect(find.byKey(const Key('coach-back')));
+      // The chip sits below every app bar control.
+      expect(chip.top, greaterThan(eye.bottom));
+      expect(chip.left, lessThanOrEqualTo(eye.left));
+      // Nothing runs off the right edge of a 360dp phone.
+      expect(eye.right, lessThanOrEqualTo(360));
+      expect(back.left, greaterThanOrEqualTo(0));
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('bold and bullets render without asterisks', (tester) async {
+      transport.postQueue.add(
+        replyJson('Your **sleep** streak is the bright spot.\n'
+            '- Keep the **gym** slot on Monday\n'
+            '- Log dinner as you cook'),
+      );
+      await pumpCoach(tester, key: testKey, size: const Size(360, 640));
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(tester, find.byType(CoachMarkdownView));
+
+      final spans = _renderedSpans(tester);
+      final visible = spans.map((span) => span.text ?? '').join('|');
+      expect(visible, contains('sleep'));
+      expect(visible, contains('gym'));
+      // No raw markers anywhere on screen.
+      expect(visible, isNot(contains('*')));
+      expect(visible, isNot(contains('#')), reason: visible);
+      // The bold runs really are bold.
+      expect(
+        spans.any(
+          (span) =>
+              span.style?.fontWeight == FontWeight.w700 &&
+              span.text == 'sleep',
+        ),
+        isTrue,
+      );
+      // Bullet rows carry the dot, not a dash.
+      expect(find.text('•'), findsNWidgets(2));
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('the eye icon opens What Coach sees', (tester) async {
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-what-sees')));
+
+      await tester.tap(find.byKey(const Key('coach-what-sees')));
+      await pumpUntil(tester, find.byKey(const Key('coach-context-text')));
+
+      expect(find.byKey(const Key('coach-context-text')), findsOneWidget);
+      expect(find.text('What Coach sees'), findsWidgets);
+      final shown = tester
+          .widget<SelectableText>(find.byKey(const Key('coach-context-text')))
+          .data;
+      expect(shown, contains('Orbit Insights'));
+
+      await disposeApp(tester);
+    });
+  });
+}
+
+/// Every [TextSpan] currently on screen, from every `RichText`.
+List<TextSpan> _renderedSpans(WidgetTester tester) {
+  final spans = <TextSpan>[];
+  for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+    final root = rich.text;
+    if (root is! TextSpan) continue;
+    root.visitChildren((span) {
+      if (span is TextSpan) spans.add(span);
+      return true;
+    });
+  }
+  return spans;
 }
