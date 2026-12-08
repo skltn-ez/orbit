@@ -49,6 +49,25 @@ Template:
   PlanScreen opens on Day; tapping a week section header opens that day. No
   version bump, no tag, no merge.
 
+## 2026-12-08 — Freepi (deepseek-v4.1-flash) — fix/drift-cleanup
+
+- Task: make the blocked-category-delete message accurate for both FK
+  blockers (transactions AND per-category budgets).
+- Changed: lib/features/wallet/ui/wallet_manage_screen.dart (the catch no
+  longer claims "has transactions"; it now says "Food is used by
+  transactions or budgets — archive it instead?"); test/features/wallet/
+  wallet_screens_test.dart (both the transaction case and the budget-only
+  case assert the exact new wording, and the budget-only case also asserts
+  the old wording is gone).
+- Commits: <this commit>.
+- Checks: analyze ✅ · tests 213 passed · build/install NOT run (task forbids
+  APK/adb).
+- Notes / assumptions / left undone: the delete path itself was already
+  correct — `category_budgets.categoryId` is `ON DELETE RESTRICT`, so a
+  budget-only category throws the same `SqliteException` and lands in the
+  same catch. Only the copy was wrong. The wording names both blockers
+  because the repository cannot tell which FK fired without an extra query,
+  and either way the right action is Archive.
 ## 2026-12-08 — Freepi (Particle-1) — phase/5-plan
 
 - Task: Phase 5 (Plan/Calendar) spec + pure-Dart engine only — no schema, no UI, no providers.
