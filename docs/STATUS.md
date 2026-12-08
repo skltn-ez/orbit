@@ -4,10 +4,9 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 2 (habits) — **COMPLETE**: engine + providers + all habit screens
-  (Today rows, log sheet, add/edit form, detail + heatmap, manage).
-  Merged via PR on `phase/2b-habit-screens`.
-- Version: `0.4.0+6`, tag `v0.4.0-phase2b`.
+- Phase 3 (Fuel) — **COMPLETE on `phase/3-fuel`**, pending merge:
+  kcal card + food log + weight trend, all screens.
+- Version: `0.5.0+7` (this branch), last tag `v0.4.0-phase2b`.
 
 ## Done
 
@@ -17,14 +16,14 @@ Update this file at the end of every session. Newest state on top.
 - Phase 2a — habits engine: pure-Dart streaks/completion/heatmap + providers, no UI → `v0.3.0-phase2`
 - Phase 2a-fix — completionRate excludes pending today → `v0.3.1-phase2`
 - Phase 2b — habit screens: Today tab habits section, log sheet, add/edit form, detail+heatmap, manage/reorder/archive → `v0.4.0-phase2b`
+- Phase 3 — Fuel: kcal card w/ day nav, food entries + recent chips + undo delete, weight log + 30d chart + history screen, kcal target in Settings → this branch (schema stays v2)
 
 ## Next
 
-Phase 3 — Fuel tab (owner-guided): food logging, calorie hero Block,
-macro targets, daily totals. `weight_entries`/`food_entries`/`profile`
-tables and `FuelRepository` already exist from Phase 1; screens are new.
-Behaviour spec: `C:\dev\streak-plus\docs\plus` + `C:\dev\flightdeck\docs`
-(READ-ONLY). See `docs/ROADMAP.md` Phase 3.
+Phase 4 — Wallet tab (owner-guided): transactions, categories, monthly
+budget hero ("Budget left"), over-budget `alert` states. Tables
+(`transactions`, seeded `money_categories`, `monthly_budgets`) and
+`WalletRepository` exist from Phase 1. See `docs/ROADMAP.md` Phase 4.
 
 ## Known issues / open items
 

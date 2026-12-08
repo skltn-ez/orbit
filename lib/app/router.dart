@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app/shell.dart';
 import '../features/fuel/ui/fuel_screen.dart';
+import '../features/fuel/ui/weight_screen.dart';
 import '../features/habits/ui/habit_detail_screen.dart';
 import '../features/habits/ui/habit_form_screen.dart';
 import '../features/habits/ui/manage_habits_screen.dart';
@@ -89,6 +90,10 @@ GoRouter buildOrbitRouter() => GoRouter(
       builder: (context, state) => HabitDetailScreen(
         habitId: int.parse(state.pathParameters['id']!),
       ),
+    ),
+    GoRoute(
+      path: '/fuel/weight',
+      builder: (context, state) => const WeightScreen(),
     ),
     GoRoute(
       path: '/settings',

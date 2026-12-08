@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Devin — phase/3-fuel
+
+- Task: Phase 3 — Fuel tab (food calories + weight), pure-Dart engine + providers + screens.
+- Changed: docs/phase3/{SPEC,CODE_TOUR}.md; lib/features/fuel/{engine,fuel_engine.dart, providers/fuel_providers.dart, ui/{fuel_screen,food_entry_sheet,weight_sheet,weight_chart,weight_screen,kcal_target_sheet,fuel_format}.dart}; settings kcal-target row; router /fuel/weight; widget-test teardown now closes DB via runAsync; version 0.5.0+7; STATUS/DECISIONS.
+- Commits: c3fda21 spec, a7ae18c teardown, 71eb98f engine, 577b0c6 providers, 8bd37a6 fuel tab, 70508af weight+settings, dcc4d4c tests, <docs commit>
+- Checks: analyze ✅ · tests 167 passed · build/install via check.ps1 (see below)
+- Notes / assumptions / left undone: schema stays v2 (DECISIONS #20); weight near-window ±3d, on-target ±10%, avg skips unlogged days (#22); food macro fields can't be cleared on edit (repo update treats null as absent) — minor; recent-chip dedupe key = meal+name+kcal; weight card on past days shows that day's weigh-in, trend only on today.
+
 ## 2026-12-07 — Devin — chore/app-icon
 
 - Task: Custom launcher icon for Orbit.

@@ -39,3 +39,9 @@ Numbered, short. Each: decision · why · don't change unless.
 18. **Combine-latest, never asyncExpand, for multi-stream providers.** Drift watch streams never complete, so `Stream.asyncExpand` stalls forever waiting for the outer stream. `_combineLatest` in habit_providers.dart subscribes to both streams and emits on either update. Reuse that helper for any future provider needing 2+ live inputs.
 
 19. **Widget tests must NOT close the in-memory drift DB.** `db.close()` awaits drift's stream-cleanup timers, which cannot fire inside a widget test's fake-async zone — the teardown hangs forever. Leak the in-memory DB instead; unmount the app and `pumpAndSettle()` so the cancel timers fire before test end.
+
+20. **Phase 3 stays on schema v2** — `food_entries` (day/meal/name/kcal/macros), `weight_entries` (UNIQUE day, grams), and `profile.kcalTarget` already covered everything; no migration. Don't add columns without a real need.
+
+21. **Widget-test DB teardown: `tester.runAsync(() => db.close)`** after unmount+pumpAndSettle — runAsync escapes the fake-async zone so drift's cleanup futures complete. Supersedes the leak workaround in #19; all widget tests now close their DB.
+
+22. **Weight "near" window = ±3 days** for change-vs-N-days-ago; nearest weigh-in wins, ties go earlier. On-target kcal window = ±10% inclusive. 7-day average counts only days WITH entries (unlogged ≠ zero, per flightdeck data rules).
