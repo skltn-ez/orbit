@@ -16,6 +16,9 @@ abstract final class OrbitMotion {
   /// Structural motion: bars, row entrances, pushed-route transitions.
   static const Duration normal = Duration(milliseconds: 250);
 
+  /// Press feedback on a tappable surface (scale + fill change).
+  static const Duration press = Duration(milliseconds: 120);
+
   /// The only curve Orbit uses. Decelerating, never overshoots.
   static const Curve curve = Curves.easeOut;
 
