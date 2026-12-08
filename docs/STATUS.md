@@ -4,7 +4,7 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Coach cards — MERGED via PR (ship/coach-cards), tag `v0.11.0`,
+- Coach cards — MERGED via PR #19, tag `v0.11.0`,
   version `0.11.0+18`: model may emit `[[card:<id>]]` tags (7 ids, max
   2); app renders the same widgets the tabs use from local providers
   only — Wallet/Plan/Insights cards extracted verbatim, nothing new in
