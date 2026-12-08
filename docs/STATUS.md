@@ -4,17 +4,19 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 8 (to-dos + habit steps) — **in progress**, branch
-  `phase/8-todos-steps` (stacked on `feat/today-create-menu`), no version
-  bump yet. Spec `docs/phase8/SPEC.md` (DECISIONS #32, #33). Done and
-  pushed: **schema v5** (`todos`, `habit_steps`, `habit_step_logs`, one
-  additive migration + v4->v5 data test + v5 backup round-trip and a v4
-  backup that restores then migrates), **`TodoRepository`** and
-  **`StepsRepository`** (step toggle writes `habit_step_logs` and
-  `habit_logs.value` in one transaction), **partial-credit engine**
-  (`habitDayCredit`, `hasSteps`), **To-dos section on Today** (+ Create
-  new -> To-do), **Steps kind in the habit editor** (2..10 rows) and the
-  **2/4 tile with a checklist sheet**. Full suite 542 passed, 1 skipped.
+- Phase 8 (to-dos + habit steps) — **done**, shipped as v0.14.0
+  (`0.14.0+22`) via `ship/phase-8-todos-steps` (which also ships
+  `feat/today-create-menu`): schema v5 (`todos`, `habit_steps`,
+  `habit_step_logs`, one additive migration), To-dos section on Today
+  with quick-add, overdue-first ordering, Done (n) collapse and Undo
+  delete, a sixth Create new item, Steps kind in the habit editor
+  (2..10 rows) with the 2/4 tile and checklist sheet, and partial-credit
+  scoring for steps habits (DECISIONS #32, #33). Review fixes on the way
+  out: steps checklist archived without stomping `habits.target`, tile
+  taps held until the steps set emits, Insights/Coach aggregates score
+  steps habits with partial credit too, just-ticked to-dos keep their
+  pop, closed Create menu can't block content taps. Next: Sira uses
+  Orbit daily for 3-4 days, no new features.
 - Phase 7 (motion + consistency) — **done**, shipped as v0.13.0
   (`0.13.0+21`) via `ship/phase-7-motion`: `OrbitMotion` tokens +
   reduce-motion switch, `AnimatedNumber`/`AnimatedProgressBar`/
@@ -90,8 +92,8 @@ Update this file at the end of every session. Newest state on top.
 
 ## Done
 
-- Phase 8 (in progress on `phase/8-todos-steps`) — schema v5 + to-dos +
-  habit steps, see **Current phase** above.
+- Phase 8 — to-dos + habit steps + Today Create new menu, see **Current
+  phase** above (v0.14.0).
 - Phase 0 — scaffold, theme, widgets, 5-tab shell, empty screens → `v0.1.0-phase0`
 - Phase 0.1 — NavBar absolute-position drag-to-preview fix + OFL.txt → `v0.1.1-phase0`
 - Phase 1 — data foundation: schema v2 (8 tables + seeded categories), KathmanduDay/Clock/Paisa, 4 repositories → `v0.2.0-phase1`
@@ -108,11 +110,9 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Phase 8 needs a device pass (open the checklist sheet, tick steps, watch
-the 2/4 tile and the partial day, to-dos overdue ordering + Undo, the
-320 dp / 1.3x layout) and PR review, then Devin bumps the version and
-tags. A v4 backup must restore into v5 — already covered by
-`test/drift` and `backup_test.dart`, worth one manual try.
+Sira uses Orbit daily for 3-4 days — no new features. A v4 backup must
+restore into v5 — already covered by `test/drift` and `backup_test.dart`,
+worth one manual try.
 The empty-state wording list in `docs/phase7/CONSISTENCY.md` is still
 open for the owner.
 Backup/restore is done (`v0.8.0-backup`). Still open in Plan: Settings →

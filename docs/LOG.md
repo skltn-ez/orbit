@@ -13,6 +13,51 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-10 — Devin — ship/phase-8-todos-steps
+
+- Task: review, fix and ship Freepi's Create new menu + Phase 8 to-dos &
+  Steps habits (schema v5) as v0.14.0 (0.14.0+22). Branch
+  `ship/phase-8-todos-steps` off `origin/phase/8-todos-steps`.
+- Changed (review fixes, all small commits):
+  - `archiveAllSteps` on `StepsRepository`: switching a habit away from
+    Steps used `setSteps([])`, which re-synced `habits.target` to 0 and
+    clobbered the target `updateHabit` had just written for the new
+    kind. `habit_form_screen` now calls `archiveAllSteps` (archives only,
+    target untouched).
+  - `habit_tile`: taps AND long-press route by the watched
+    `habitIdsWithStepsProvider` set — long-press on a steps habit used to
+    open the numeric log sheet, which would write `habit_logs.value`
+    without step logs. Taps are held (`null`) until the steps set emits
+    its first value, so a fast tap can't mistake a steps habit for a
+    plain `count` habit and +1 the log.
+  - `todos_section`: a just-ticked to-do stayed in `watchOpen`'s result
+    only until the stream emitted, unmounting the row before
+    `PopOnChange` could play. The section now keeps just-done rows
+    rendered as done for one `OrbitMotion.normal` beat, then they fold
+    into "Done (n)"; unticking inside the window restores the row.
+  - `insights_providers`: `_habitInfo` never set `hasSteps`, so the
+    Insights tab and the Coach context scored steps habits
+    all-or-nothing instead of `min(value/target, 1)`. The snapshot
+    stream now also watches active steps. New test asserts to-do and
+    step titles never reach `coachContext`.
+  - `todos_section`: the overdue due-date label no longer uses the
+    alert colour — coral stays on the "Overdue" chip only.
+  - `create_menu_test`: new test that content under the closed
+    `Positioned.fill` overlay still receives taps (only the pill is
+    hit-testable); sheet-from-panel already closes first and opens on
+    the root navigator above the nav bar.
+- Commits: `371218d`, `353f710`, `4639d9d`, `3a115d5`, `f7183c8`,
+  `16ea1bb`; version bump + this entry in the ship commit.
+- Checks: `scripts/check.ps1 -Install` — see report.
+- Notes / assumptions / left undone: the same skipped live OpenRouter
+  test remains skipped. Review items verified: schema v5 additive-only
+  with v4->v5 migration test (rows in every table), v5 backup
+  round-trip + v4 backup restores then migrates, step toggle is one
+  transaction, engine partial-credit table tests incl. NPT midnight,
+  `git diff origin/main -- test/` shows no changed expectations in
+  existing habit engine tests (additions only), MIT text for Watermelon
+  UI in THIRD_PARTY_NOTICES.md, pubspec.lock unchanged.
+
 ## 2026-12-09 — Claude — phase/8-todos-steps
 
 - Task: Phase 8 — schema v5 plus two features: to-dos on Today and habits
