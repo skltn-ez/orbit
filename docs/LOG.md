@@ -23,7 +23,7 @@ Template:
   stale uncommitted wallet-test variants on main (superseded by the
   committed fix/drift-cleanup versions); merged main into phase/5-plan
   (clean); pubspec 0.7.0+11; STATUS/DECISIONS #27; this LOG entry.
-- Commits: <merge + docs commits on phase/5-plan>
+- Commits: ea50022 merge main, 7ee9eeb docs/version, <hash-fix> log
 - Checks: analyze ✅ · tests 288 passed · build/install via check.ps1 -Install
 - Notes / assumptions / left undone: schema v4 is additive only
   (plan_items + plan_events + 2 indexes; v1→vN loop excludes them, v3→v4
