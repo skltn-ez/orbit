@@ -15,7 +15,9 @@ import 'package:orbit/features/backup/providers/backup_providers.dart';
 import 'package:orbit/features/coach/data/coach_client.dart';
 import 'package:orbit/features/coach/data/coach_settings.dart';
 import 'package:orbit/features/coach/providers/coach_providers.dart';
+import 'package:orbit/features/coach/ui/coach_cards.dart';
 import 'package:orbit/features/coach/ui/coach_markdown_view.dart';
+import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/insights/engine/insights_engine.dart'
     show InsightsPeriod;
 
@@ -296,6 +298,176 @@ void main() {
     });
   });
 
+  group('cards', () {
+    /// One habit logged on Monday: 1 of 2 scheduled days (today is still
+    /// pending), so the habits card must say 50% — not whatever the model
+    /// wrote in its prose.
+    Future<void> seedHabit() async {
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedInstant),
+          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+        ],
+      );
+      final habits = container.read(habitRepositoryProvider);
+      final id = await habits.createHabit(name: 'Sleep 7h', kind: 'check');
+      await habits.upsertHabitLog(habitId: id, day: '2026-03-09', value: 1);
+      container.dispose();
+    }
+
+    testWidgets('text plus one card renders both', (tester) async {
+      transport.postQueue.add(
+        replyJson(
+          'Your sleep streak is carrying the week.\n'
+          '[[card:habits_week]]\n'
+          'Keep the gym slot on Monday.',
+        ),
+      );
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(tester, find.byKey(const Key('coach-card-habits_week')));
+
+      // The prose around the tag is still there …
+      expect(
+        find.textContaining('Your sleep streak is carrying the week.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Keep the gym slot on Monday.'), findsOneWidget);
+      // … and so is the card.
+      expect(find.byKey(const Key('coach-card-habits_week')), findsOneWidget);
+      // The tag itself never reaches the screen.
+      expect(find.textContaining('[[card'), findsNothing);
+      expect(find.textContaining('habits_week'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('an unknown tag is ignored', (tester) async {
+      transport.postQueue.add(
+        replyJson('Nothing to chart today.\n[[card:mood_week]]\nRest well.'),
+      );
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(tester, find.textContaining('Rest well.'));
+
+      expect(find.byType(CoachCardTile), findsNothing);
+      expect(find.textContaining('[[card'), findsNothing);
+      expect(find.textContaining('mood_week'), findsNothing);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('three tags render two cards', (tester) async {
+      transport.postQueue.add(
+        replyJson(
+          'Two things stand out.\n'
+          '[[card:habits_week]]\n'
+          '[[card:fuel_today]]\n'
+          '[[card:wallet_month]]',
+        ),
+      );
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(tester, find.byKey(const Key('coach-card-fuel_today')));
+
+      expect(find.byType(CoachCardTile), findsNWidgets(2));
+      expect(find.byKey(const Key('coach-card-habits_week')), findsOneWidget);
+      expect(find.byKey(const Key('coach-card-fuel_today')), findsOneWidget);
+      expect(find.byKey(const Key('coach-card-wallet_month')), findsNothing);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('the card shows DB values, not the numbers the model wrote', (
+      tester,
+    ) async {
+      await tester.runAsync(seedHabit);
+      transport.postQueue.add(
+        replyJson(
+          'You crushed 99% of your habits this week.\n[[card:habits_week]]',
+        ),
+      );
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(tester, find.byKey(const Key('coach-card-habits_week')));
+
+      // The model's own sentence still says 99% — the card next to it is
+      // drawn from the database and says 50%.
+      expect(find.textContaining('99%'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('coach-card-habits_week')),
+          matching: find.text('50%'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('coach-card-habits_week')),
+          matching: find.textContaining('1 of 2 scheduled days'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('coach-card-habits_week')),
+          matching: find.textContaining('99%'),
+        ),
+        findsNothing,
+      );
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('tapping a card opens its tab', (tester) async {
+      final router = await pumpCoach(tester, key: testKey);
+      transport.postQueue.add(replyJson('Done.\n[[card:plan_today]]'));
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(tester, find.byKey(const Key('coach-card-plan_today')));
+
+      await tester.tap(find.byKey(const Key('coach-card-plan_today')));
+      await pumpUntil(tester, find.text('Plan'));
+
+      expect(
+        router.routerDelegate.currentConfiguration.uri.path,
+        '/plan',
+      );
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('a card with no data shows an honest note', (tester) async {
+      transport.postQueue.add(
+        replyJson('Nothing to weigh yet.\n[[card:weight_trend]]'),
+      );
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(
+        tester,
+        find.text('No weigh-ins in the last 30 days.'),
+        frames: 60,
+      );
+
+      expect(find.text('No weigh-ins in the last 30 days.'), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+  });
+
   group('layout', () {
     testWidgets('fits a 360x640 screen with no overflow', (tester) async {
       transport.postQueue.add(
@@ -338,6 +510,37 @@ void main() {
       // Nothing runs off the right edge of a 360dp phone.
       expect(eye.right, lessThanOrEqualTo(360));
       expect(back.left, greaterThanOrEqualTo(0));
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('a reply with cards fits a 360x640 phone', (tester) async {
+      transport.postQueue.add(
+        replyJson('Money first:\n[[card:habits_week]]\n[[card:wallet_month]]'),
+      );
+      await pumpCoach(tester, key: testKey, size: const Size(360, 640));
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await pumpUntil(
+        tester,
+        find.byKey(const Key('coach-card-habits_week')),
+        frames: 60,
+      );
+      expect(tester.takeException(), isNull);
+
+      // Scroll so the second card is laid out too, then check again.
+      await tester.drag(
+        find.byKey(const Key('coach-messages')),
+        const Offset(0, -260),
+      );
+      await tester.pump(const Duration(milliseconds: 32));
+      await pumpUntil(
+        tester,
+        find.byKey(const Key('coach-card-wallet_month')),
+        frames: 60,
+      );
+      expect(tester.takeException(), isNull);
 
       await disposeApp(tester);
     });
