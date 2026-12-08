@@ -29,6 +29,10 @@ import '../../wallet/engine/wallet_engine.dart'
         monthLabel,
         monthTotals;
 
+/// The snapshot carries wallet budget usage, so the wallet engine's budget
+/// types travel with it — callers never re-import the wallet engine for them.
+export '../../wallet/engine/wallet_engine.dart' show BudgetState, BudgetUsage;
+
 /// Which window the cards summarise.
 enum InsightsPeriod {
   /// This week: Monday .. today (one day on a Monday).
