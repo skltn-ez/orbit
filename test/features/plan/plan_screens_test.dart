@@ -34,9 +34,19 @@ void main() {
     clockProvider.overrideWithValue(() => fixedInstant),
   ];
 
+  /// 24-hour clock everywhere so the time-picker test does not depend on the
+  /// AM/PM selector or the host locale.
   Widget app(Widget home) => ProviderScope(
     overrides: overrides(),
-    child: MaterialApp(home: Scaffold(body: home)),
+    child: MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+      home: Scaffold(body: home),
+    ),
   );
 
   /// A tall surface so the add/edit sheet fits without scrolling.
@@ -60,6 +70,41 @@ void main() {
     await tester.tap(find.byIcon(LucideIcons.plus));
     await tester.pumpAndSettle();
     expect(find.text('Add to plan'), findsOneWidget);
+  }
+
+  /// Opens the real Material time picker behind [key], switches it to
+  /// keyboard entry (dial taps would depend on pixel geometry) and confirms
+  /// [hour]:[minute].
+  Future<void> pickTime(
+    WidgetTester tester,
+    String key, {
+    required int hour,
+    required int minute,
+  }) async {
+    await tester.tap(find.byKey(Key(key)));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.keyboard_outlined));
+    await tester.pumpAndSettle();
+
+    final fields = find.descendant(
+      of: find.byType(TimePickerDialog),
+      matching: find.byType(TextField),
+    );
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.first, '$hour');
+    await tester.enterText(fields.last, minute.toString().padLeft(2, '0'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.text('OK'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsNothing);
   }
 
   Future<void> tapSave(WidgetTester tester) async {
@@ -131,6 +176,27 @@ void main() {
       await tapNextDay(tester);
       expect(find.text('DBMS'), findsOneWidget);
 
+      await disposeApp(tester);
+    });
+
+    testWidgets('times set through the real picker are saved', (tester) async {
+      await pumpPlan(tester);
+      await openSheet(tester);
+      await tester.enterText(find.byKey(const Key('plan-name')), 'Lab');
+
+      await pickTime(tester, 'plan-start', hour: 8, minute: 30);
+      await pickTime(tester, 'plan-end', hour: 10, minute: 15);
+
+      // The sheet reflects the picked times before saving.
+      expect(find.text('08:30'), findsOneWidget);
+      expect(find.text('10:15'), findsOneWidget);
+
+      await tapSave(tester);
+
+      expect(find.text('08:30 – 10:15'), findsOneWidget);
+      final rows = await plan.getItems();
+      expect(rows.single.startMinute, 8 * 60 + 30);
+      expect(rows.single.endMinute, 10 * 60 + 15);
       await disposeApp(tester);
     });
 
