@@ -44,6 +44,13 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Snackbars can't host an expander, so the safe error category is
+  /// appended inline — still never the key or a response body.
+  void _errorSnack(CoachException error) {
+    final details = error.details;
+    _snack(details == null ? error.message : '${error.message} ($details)');
+  }
+
   Future<void> _saveKey() async {
     final key = _keyController.text.trim();
     if (key.isEmpty) return;
@@ -110,7 +117,7 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
       await ref.read(coachClientProvider).testConnection();
       _snack('Connection works.');
     } on CoachException catch (error) {
-      _snack(error.message);
+      _errorSnack(error);
     } finally {
       if (mounted) setState(() => _keyBusy = false);
     }
@@ -138,7 +145,7 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
       models = await ref.read(coachClientProvider).fetchFreeModels();
     } on CoachException catch (error) {
       if (mounted) setState(() => _modelsLoading = false);
-      _snack(error.message);
+      _errorSnack(error);
       return;
     } catch (_) {
       if (mounted) setState(() => _modelsLoading = false);

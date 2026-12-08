@@ -216,6 +216,71 @@ void main() {
     });
   });
 
+  group('coachSocketError', () {
+    test('EACCES/EPERM maps to CoachBlockedException with errno detail', () {
+      // What Android throws in a release build without INTERNET permission.
+      final denied = coachSocketError(
+        SocketException(
+          'Failed host lookup',
+          osError: OSError('Permission denied', 13),
+        ),
+      );
+      expect(denied, isA<CoachBlockedException>());
+      expect(denied.details, contains('errno=13'));
+      expect(denied.details, isNot(contains('openrouter')));
+
+      final eperm = coachSocketError(
+        SocketException('x', osError: OSError('Operation not permitted', 1)),
+      );
+      expect(eperm, isA<CoachBlockedException>());
+    });
+
+    test('message-only permission denied also maps to blocked', () {
+      final error = coachSocketError(
+        const SocketException('Permission denied'),
+      );
+      expect(error, isA<CoachBlockedException>());
+    });
+
+    test('DNS failure maps to offline with dns detail', () {
+      final error = coachSocketError(
+        const SocketException("Failed host lookup: 'openrouter.ai'"),
+      );
+      expect(error, isA<CoachOfflineException>());
+      expect(error.details, 'dns lookup failed');
+    });
+
+    test('no route maps to offline with errno detail', () {
+      final error = coachSocketError(
+        SocketException(
+          'Network is unreachable',
+          osError: OSError('Network is unreachable', 101),
+        ),
+      );
+      expect(error, isA<CoachOfflineException>());
+      expect(error.details, contains('errno=101'));
+    });
+
+    test('unknown socket error maps to offline', () {
+      final error = coachSocketError(
+        SocketException('Connection reset', osError: OSError('reset', 104)),
+      );
+      expect(error, isA<CoachOfflineException>());
+      expect(error.details, contains('errno=104'));
+    });
+
+    test('details never contain the key', () {
+      final error = coachSocketError(
+        SocketException(
+          'Failed host lookup: $testKey',
+          osError: OSError('Permission denied', 13),
+        ),
+      );
+      expect(error.details, isNot(contains(testKey)));
+      expect(error.message, isNot(contains(testKey)));
+    });
+  });
+
   group('testConnection', () {
     test('200 succeeds', () async {
       final transport = FakeCoachTransport()

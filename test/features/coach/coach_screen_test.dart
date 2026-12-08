@@ -204,6 +204,48 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('error Details expander shows the safe category', (
+      tester,
+    ) async {
+      transport.postQueue.add(
+        const CoachBlockedException(details: 'socket errno=13'),
+      );
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tester.enterText(
+        find.byKey(const Key('coach-input')),
+        'hello?',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('coach-send')));
+      await pumpUntil(tester, find.byKey(const Key('coach-error')));
+
+      // Details are hidden until expanded.
+      expect(find.byKey(const Key('coach-error-details')), findsNothing);
+      await tester.tap(find.byKey(const Key('coach-error-details-toggle')));
+      await tester.pump();
+      expect(
+        find.byKey(const Key('coach-error-details')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('coach-error-details')))
+            .data,
+        'socket errno=13',
+      );
+      // The category never leaks the key.
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('coach-error-details')))
+            .data,
+        isNot(contains(testKey)),
+      );
+
+      await disposeApp(tester);
+    });
+
     testWidgets('period switch changes the context sent', (tester) async {
       transport.postQueue.add(replyJson());
       transport.postQueue.add(replyJson());
