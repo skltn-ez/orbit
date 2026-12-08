@@ -13,6 +13,39 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Devin — ship/coach-cards (feat/coach-cards)
+
+- Task: review + ship Coach cards (8 commits, spec
+  `docs/phase6/COACH_CARDS.md`) as `0.11.0+18`.
+- Changed: (agent) `coach_card_tags.dart` parser (7 ids, own-line tags
+  only, unknown/over-cap/malformed dropped, max 2, cap text never
+  shown), prompt lists the ids, `coach_cards.dart` maps each id to the
+  widget its tab uses, `coach_reply_view.dart` renders prose+cards;
+  Wallet/Plan/Insights private widgets extracted verbatim
+  (`WalletSummaryCard`, `WalletBudgetCard`, `PlanNextUpCard`,
+  `PlanExamCard`, `WeightTrendCard`, `insight_cards.dart` + `compact`
+  on `InsightCard`) — screens pixel-identical, no test touched.
+  (review fix) `/fuel/weight` card now `push`es instead of `go` so Back
+  returns to the chat.
+- Commits: fc89725, c23020a, 2b11a47, 0fdbeaa, 7307d1f, 65c67ad,
+  b5d0cc0, abdb6c3, 99d59d8 (agent); review fix + version/docs + this
+  entry (ship).
+- Checks: secrets scan ✅ · manifest guard ✅ · analyze ✅ · tests 437
+  passed (+1 skipped live) · build ✅ · `adb install -r` ✅ on the
+  mDNS device.
+- Review findings: parser cannot crash on odd output (bounded regexes,
+  tags vanish silently); request body unchanged — client test still
+  proves no notes/food names; all five card routes exist; extracted
+  widgets are verbatim moves with identical default keys/behaviour;
+  `context.go` on `/fuel/weight` was a real bug (Back exited the app) —
+  fixed to `push`.
+- Notes / assumptions / left undone: phone was PIN-locked at ship
+  time, so the interactive on-device pass (Wallet/Plan/Insights
+  unchanged, two Coach questions rendering cards, tap-through, Clear
+  chat) is left for the owner — widget tests cover cards at 280dp and
+  360x640 with tap routes asserted. DECISIONS #31 records the
+  model-requests/app-renders contract.
+
 ## 2026-12-12 — Devin — fix/coach-network
 
 - Task: fix Coach unreachable in release builds + honest errors +
@@ -38,36 +71,6 @@ Template:
   data touched. mDNS serial `adb-RZ8W40GBDSA-9WxFDU
   (2)._adb-tls-connect._tcp` confirmed as the real-world case the old
   regex could not parse.
-
-## 2026-12-12 — Devin — feat/coach-cards
-
-- Task: Coach replies can now ask for Orbit cards — the app draws them
-  from local data instead of the model guessing numbers.
-- Changed: `docs/phase6/COACH_CARDS.md` (spec + tag format);
-  `coach/domain/coach_card_tags.dart` (seven ids, own-line tags, unknown
-  and malformed dropped, max two, tags never shown) + tests;
-  `coachSystemPrompt` lists every id with one line each and caps a reply
-  at two cards, forbidding numbers the card already shows (all earlier
-  rules kept, incl. the not-medical/financial-advice rule);
-  `coach/ui/coach_cards.dart` maps each id to the widget its tab uses —
-  `Insights` area cards (now extracted to `insights/ui/insight_cards.dart`
-  with a `compact` height on `InsightCard`), `WeightTrendCard` over
-  `weightDashboardProvider` + `WeightChart`, `WalletSummaryCard` /
-  `WalletBudgetCard` (extracted from the Wallet tab), `PlanNextUpCard`
-  and `PlanExamCard` (extracted from Plan) — plus `coach/ui/
-  coach_reply_view.dart` to render prose and cards in one bubble; taps
-  `context.go` to `/today`, `/fuel`, `/fuel/weight`, `/wallet` or
-  `/plan`.
-- Commits: fc89725 (spec), c23020a (parser), 2b11a47 (prompt), 0fdbeaa,
-  7307d1f, 65c67ad (widget extraction), b5d0cc0 (renderer), abdb6c3
-  (tests)
-- Checks: analyze ✅ · tests 437 passed (1 live-key test skipped) ·
-  build/install not run (no APK/adb this session)
-- Notes / assumptions / left undone: no schema change and no extra
-  network traffic — cards only read providers. Cards render inside the
-  assistant bubble (78% width), so they are compact; `wallet_month` shows
-  "Nothing spent this month yet." instead of a row of zeros. No merge, no
-  tag.
 
 ## 2026-12-12 — Devin — fix/coach-polish
 

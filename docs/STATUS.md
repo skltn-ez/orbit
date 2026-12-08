@@ -4,6 +4,11 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Coach cards — MERGED via PR (ship/coach-cards), tag `v0.11.0`,
+  version `0.11.0+18`: model may emit `[[card:<id>]]` tags (7 ids, max
+  2); app renders the same widgets the tabs use from local providers
+  only — Wallet/Plan/Insights cards extracted verbatim, nothing new in
+  the OpenRouter request. Spec: `docs/phase6/COACH_CARDS.md`.
 - Coach polish — MERGED via PR #18, tag `v0.10.2`, version `0.10.2+17`:
   tiny in-app markdown renderer (bold + bullets, markers stripped),
   insight-first ~90-word system prompt, clearer coachContext wording
@@ -50,7 +55,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.10.2`.
+- Last tag `v0.11.0`.
 
 ## Done
 
