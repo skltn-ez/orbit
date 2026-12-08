@@ -1,9 +1,14 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/motion/orbit_motion.dart';
+import '../../../core/time/clock.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/pop_on_change.dart';
@@ -33,8 +38,16 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
   String? _dueDay;
   bool _showDone = false;
 
+  /// To-dos ticked in the last few frames. `watchOpen` drops a row the
+  /// instant `doneAt` is set, which would unmount it before [PopOnChange]
+  /// can play — these stay rendered as done for one pop, then fold into
+  /// "Done (n)".
+  final Map<int, Todo> _justDone = {};
+  Timer? _justDoneTimer;
+
   @override
   void dispose() {
+    _justDoneTimer?.cancel();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -84,7 +97,21 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
 
   Future<void> _toggle(Todo todo) async {
     final nowDone = await ref.read(todoRepositoryProvider).toggleTodo(todo.id);
-    if (nowDone) await HapticFeedback.lightImpact();
+    if (!mounted) return;
+    if (nowDone) {
+      await HapticFeedback.lightImpact();
+      setState(() {
+        _justDone[todo.id] = todo.copyWith(
+          doneAt: Value(ref.read(clockProvider)().millisecondsSinceEpoch),
+        );
+      });
+      _justDoneTimer?.cancel();
+      _justDoneTimer = Timer(OrbitMotion.normal, () {
+        if (mounted) setState(() => _justDone.clear());
+      });
+    } else if (_justDone.remove(todo.id) != null) {
+      setState(() {});
+    }
   }
 
   @override
@@ -94,8 +121,14 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     final board = ref.watch(todoBoardProvider).value;
-    final open = board?.open ?? const <Todo>[];
-    final done = board?.done ?? const <Todo>[];
+    final open = [...?board?.open];
+    for (final entry in _justDone.entries) {
+      if (!open.any((t) => t.id == entry.key)) open.add(entry.value);
+    }
+    final done = [
+      for (final t in board?.done ?? const <Todo>[])
+        if (!_justDone.containsKey(t.id)) t,
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
