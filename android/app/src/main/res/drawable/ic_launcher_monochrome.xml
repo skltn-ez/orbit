@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orbit launcher icon foreground (generated). Centre = you, lilac square = your habits orbiting, trail = streak. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
+  <path android:strokeColor="#59FFFFFF" android:strokeWidth="30" android:pathData="M234,384 a150,150 0 1 1 300,0 a150,150 0 1 1 -300,0 z"/>
+  <path android:strokeColor="#FFFFFFFF" android:strokeWidth="30" android:strokeLineCap="round" android:pathData="M236.3 358.0 A150 150 0 0 1 498.9 287.6"/>
+  <path android:strokeColor="#FFFFFFFF" android:strokeWidth="30" android:pathData="M498.9 287.6 A150 150 0 0 1 498.9 480.4"/>
+  <group android:translateX="498.9" android:translateY="480.4" android:rotation="40">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M-22.0,-44.0 h44 a22,22 0 0 1 22,22 v44 a22,22 0 0 1 -22,22 h-44 a22,22 0 0 1 -22,-22 v-44 a22,22 0 0 1 22,-22 z"/>
+  </group>
+  <path android:fillColor="#FFFFFFFF" android:pathData="M353.0,319.0 h62 a34,34 0 0 1 34,34 v62 a34,34 0 0 1 -34,34 h-62 a34,34 0 0 1 -34,-34 v-62 a34,34 0 0 1 34,-34 z"/>
+</vector>
