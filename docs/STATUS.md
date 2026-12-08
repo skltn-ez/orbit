@@ -4,9 +4,13 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 4 (Wallet) — **on branch `phase/4-wallet`**, version `0.6.0+9`.
-- Fix `fix/sheets-navbar` — MERGED via PR #8, tag `v0.5.1-phase3`.
-- Last tag `v0.5.1-phase3`.
+- Phase 5 (Plan/Calendar) — **done on `phase/5-plan`**, version
+  `0.7.0+11`: schema v4 (`plan_items` + `plan_events`), pure-Dart engine,
+  providers, Day/Week screens + add/edit sheet.
+- Phase 4 fix `fix/drift-cleanup` — MERGED via PR #10, tag
+  `v0.6.1-phase4`.
+- Phase 4 (Wallet) — merged, tag `v0.6.0-phase4`.
+- Last tag `v0.6.1-phase4`.
 
 ## Done
 
@@ -18,10 +22,17 @@ Update this file at the end of every session. Newest state on top.
 - Phase 2b — habit screens: Today tab habits section, log sheet, add/edit form, detail+heatmap, manage/reorder/archive → `v0.4.0-phase2b`
 - Phase 3 — Fuel: kcal card w/ day nav, food entries + recent chips + undo delete, weight log + 30d chart + history screen, kcal target in Settings → `v0.5.0-phase3` (schema stays v2)
 - Phase 4 — Wallet: month totals + net, category breakdown, daily-spend chart, overall + per-category budgets (warn ≥80%, over ≥100%), transaction add/edit/delete+undo, categories & budgets manager → schema v3 (`category_budgets`)
+- Phase 5 — Plan: `docs/phase5/SPEC.md` (owner decisions 2026-12-08;
+  day/week/next-up/exam-strip scope, schema v4, engine API, test plan) +
+  pure-Dart `plan_engine.dart` (27 tests) + schema v4 plan tables with a
+  v3→v4 migration + `PlanRepository` + plan providers + Day/Week screens
+  and add/edit sheet + 29 repo/provider/screen tests.
 
 ## Next
 
-Phase 5 — Plan/Calendar (owner-guided): see `docs/ROADMAP.md`.
+Backup/restore, then Phase 6 (Coach) — see `docs/ROADMAP.md`. Still open
+in Plan: Settings → Plan manage list (archive/restore) — the repository
+already exposes `getItems(includeArchived: true)` and `unarchiveItem`.
 
 ## Known issues / open items
 

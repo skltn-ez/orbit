@@ -36,10 +36,10 @@ void main() {
     await db.validateDatabaseSchema();
   });
 
-  test('fresh database opens at schemaVersion 3', () async {
+  test('fresh database opens at schemaVersion 4', () async {
     final db = AppDatabase.test(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 3);
+    expect(db.schemaVersion, 4);
     await db.customSelect('SELECT 1').get();
   });
 
@@ -50,5 +50,13 @@ void main() {
     // Seeded categories exist on a fresh install too.
     final categories = await db.select(db.moneyCategories).get();
     expect(categories, hasLength(9));
+  });
+
+  test('v4 plan tables exist on a fresh database and start empty', () async {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.validateDatabaseSchema();
+    expect(await db.select(db.planItems).get(), isEmpty);
+    expect(await db.select(db.planEvents).get(), isEmpty);
   });
 }

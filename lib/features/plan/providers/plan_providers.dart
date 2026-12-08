@@ -1,0 +1,239 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/db/app_database.dart';
+import '../../../core/time/clock.dart';
+import '../../../core/time/kathmandu_day.dart';
+import '../../../core/utils/local_clock.dart';
+import '../../habits/engine/habit_engine.dart' show addDays;
+import '../data/plan_repository.dart';
+import '../engine/plan_engine.dart';
+
+export '../engine/plan_engine.dart'
+    show
+        PlanConflict,
+        PlanEventInfo,
+        PlanItemInfo,
+        PlanKind,
+        PlanOccurrence,
+        PlanSource,
+        compareOccurrences,
+        formatMinutes,
+        minutesOfDayOf,
+        nextUp,
+        occurrencesForDay,
+        occurrencesForWeek,
+        planConflicts,
+        planItemActiveOn,
+        planKindFromString,
+        weekDayKeys;
+
+// Day-key math is the habits engine's, not re-written here.
+export '../../habits/engine/habit_engine.dart'
+    show addDays, mondayOfWeek, weekdayOf;
+
+/// Adapts a `plan_items` row to the engine's value class.
+PlanItemInfo planItemInfoOf(PlanItem i) => PlanItemInfo(
+  id: i.id,
+  name: i.name,
+  kind: i.kind,
+  weekdayMask: i.weekdayMask,
+  startMinute: i.startMinute,
+  endMinute: i.endMinute,
+  location: i.location,
+  note: i.note,
+  validFrom: i.validFrom,
+  validUntil: i.validUntil,
+  archivedAtMs: i.archivedAt,
+  sortOrder: i.sortOrder,
+);
+
+/// Adapts a `plan_events` row to the engine's value class.
+PlanEventInfo planEventInfoOf(PlanEvent e) => PlanEventInfo(
+  id: e.id,
+  name: e.name,
+  kind: e.kind,
+  day: e.day,
+  startMinute: e.startMinute,
+  endMinute: e.endMinute,
+  location: e.location,
+  note: e.note,
+);
+
+/// Combines two watch streams "latest of each" — same pattern as
+/// `habit_providers` / `fuel_providers` (DECISIONS #18): drift watch streams
+/// never complete, so `Stream.asyncExpand` would stall forever waiting for
+/// the outer stream.
+Stream<R> _combineLatest<A, B, R>(
+  Stream<A> streamA,
+  Stream<B> streamB,
+  R Function(A a, B b) combine,
+) {
+  late StreamController<R> controller;
+  late StreamSubscription<A> subA;
+  late StreamSubscription<B> subB;
+  A? valueA;
+  B? valueB;
+  var hasA = false;
+  var hasB = false;
+
+  void tryEmit() {
+    if (hasA && hasB) {
+      controller.add(combine(valueA as A, valueB as B));
+    }
+  }
+
+  controller = StreamController<R>(
+    onListen: () {
+      subA = streamA.listen((v) {
+        valueA = v;
+        hasA = true;
+        tryEmit();
+      });
+      subB = streamB.listen((v) {
+        valueB = v;
+        hasB = true;
+        tryEmit();
+      });
+    },
+    onCancel: () async {
+      await subA.cancel();
+      await subB.cancel();
+    },
+  );
+  return controller.stream;
+}
+
+/// Archived rows are included so [planItemActiveOn] (the engine) is the one
+/// place that decides what is active — the list itself never churns.
+Stream<(List<PlanItemInfo>, List<PlanEventInfo>)> _allPlanData(
+  PlanRepository repo,
+) {
+  return _combineLatest(
+    repo.watchItems(includeArchived: true),
+    repo.watchEvents(),
+    (items, events) => (
+      [for (final i in items) planItemInfoOf(i)],
+      [for (final e in events) planEventInfoOf(e)],
+    ),
+  );
+}
+
+/// Today's 'YYYY-MM-DD' day key in Kathmandu.
+final planTodayProvider = Provider<String>(
+  (ref) => KathmanduDay.dayKey(ref.watch(clockProvider)()),
+);
+
+/// Minutes since midnight (0..1440) of the injected clock, Kathmandu wall
+/// time. The engine never reads a clock; this is the only place "now" is
+/// turned into a minute of day.
+final planNowMinuteProvider = Provider<int>((ref) {
+  final now = orbitNow(ref.watch(clockProvider)());
+  return minutesOfDayOf(now.hour, now.minute);
+});
+
+/// One day of the Plan tab: its occurrences in canonical order plus the
+/// overlapping pairs (empty = no warning markers).
+class DayPlan {
+  const DayPlan({
+    required this.day,
+    required this.occurrences,
+    required this.conflicts,
+  });
+
+  final String day;
+  final List<PlanOccurrence> occurrences;
+  final List<PlanConflict> conflicts;
+
+  bool get isOverlapping => conflicts.isNotEmpty;
+
+  /// Whether [occurrence] takes part in at least one overlap.
+  bool conflictsOf(PlanOccurrence occurrence) => conflicts.any(
+    (c) =>
+        (c.a.source == occurrence.source &&
+            c.a.sourceId == occurrence.sourceId &&
+            c.a.day == occurrence.day) ||
+        (c.b.source == occurrence.source &&
+            c.b.sourceId == occurrence.sourceId &&
+            c.b.day == occurrence.day),
+  );
+}
+
+/// Occurrences + overlaps for one 'YYYY-MM-DD' day key.
+final dayPlanProvider = StreamProvider.family<DayPlan, String>((ref, day) {
+  final repo = ref.watch(planRepositoryProvider);
+  return _allPlanData(repo).map((data) {
+    final occurrences = occurrencesForDay(data.$1, data.$2, day);
+    return DayPlan(
+      day: day,
+      occurrences: occurrences,
+      conflicts: planConflicts(occurrences),
+    );
+  });
+});
+
+/// Monday..Sunday occurrences for the week containing [mondayDay], flattened
+/// in day order. Any day key of the week works too.
+final weekPlanProvider = StreamProvider.family<List<PlanOccurrence>, String>((
+  ref,
+  mondayDay,
+) {
+  final repo = ref.watch(planRepositoryProvider);
+  return _allPlanData(
+    repo,
+  ).map((data) => occurrencesForWeek(data.$1, data.$2, mondayDay));
+});
+
+/// The next thing today that has not started yet, or null when the day is
+/// over. Never looks at another day (engine rule).
+final nextUpProvider = StreamProvider<PlanOccurrence?>((ref) {
+  final repo = ref.watch(planRepositoryProvider);
+  final today = ref.watch(planTodayProvider);
+  final nowMinute = ref.watch(planNowMinuteProvider);
+  return _allPlanData(
+    repo,
+  ).map((data) => nextUp(data.$1, data.$2, today, nowMinute));
+});
+
+/// An exam-kind occurrence within the next [upcomingExamWindowDays] days.
+class UpcomingExam {
+  const UpcomingExam({required this.occurrence, required this.daysAhead});
+
+  final PlanOccurrence occurrence;
+
+  /// 0 = today, 1 = tomorrow, …
+  final int daysAhead;
+}
+
+/// How far ahead [upcomingExamsProvider] looks, today included.
+const int upcomingExamWindowDays = 30;
+
+/// Exams (weekly or one-off) in the next 30 days, soonest first.
+final upcomingExamsProvider = StreamProvider<List<UpcomingExam>>((ref) {
+  final repo = ref.watch(planRepositoryProvider);
+  final today = ref.watch(planTodayProvider);
+  return _allPlanData(repo).map((data) {
+    final exams = <UpcomingExam>[];
+    for (var offset = 0; offset < upcomingExamWindowDays; offset++) {
+      final day = addDays(today, offset);
+      for (final occurrence in occurrencesForDay(data.$1, data.$2, day)) {
+        if (occurrence.kind == PlanKind.exam) {
+          exams.add(UpcomingExam(occurrence: occurrence, daysAhead: offset));
+        }
+      }
+    }
+    return exams;
+  });
+});
+
+/// All weekly items (archived included) — the edit sheet needs the raw rows,
+/// and the Settings/Plan manage list will reuse this.
+final planItemsProvider = StreamProvider<List<PlanItem>>(
+  (ref) => ref.watch(planRepositoryProvider).watchItems(includeArchived: true),
+);
+
+/// All one-off events — same reason as [planItemsProvider].
+final planEventsProvider = StreamProvider<List<PlanEvent>>(
+  (ref) => ref.watch(planRepositoryProvider).watchEvents(),
+);

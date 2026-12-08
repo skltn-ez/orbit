@@ -16,6 +16,8 @@ part 'tables.dart';
     Transactions,
     MonthlyBudgets,
     CategoryBudgets,
+    PlanItems,
+    PlanEvents,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -26,7 +28,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -40,16 +42,21 @@ class AppDatabase extends _$AppDatabase {
         final entities = allSchemaEntities.toList();
         for (final e in entities.whereType<TableInfo>()) {
           // app_meta exists since v1; category_budgets is created by the
-          // v3 step below so a v1->v3 upgrade doesn't create it twice.
+          // v3 step below and the plan tables by the v4 step, so a
+          // v1->v4 upgrade doesn't create them twice.
           if (e.actualTableName != appMeta.actualTableName &&
-              e.actualTableName != categoryBudgets.actualTableName) {
+              e.actualTableName != categoryBudgets.actualTableName &&
+              e.actualTableName != planItems.actualTableName &&
+              e.actualTableName != planEvents.actualTableName) {
             await m.createTable(e);
           }
         }
         for (final e in entities.where((e) => e is! TableInfo)) {
-          // The category_budgets index is created by the v3 step below —
-          // the table doesn't exist yet at this point.
+          // The category_budgets and plan indexes are created by the later
+          // steps below — those tables don't exist yet at this point.
           if (identical(e, idxCategoryBudgetsMonth)) continue;
+          if (identical(e, idxPlanItemsArchived)) continue;
+          if (identical(e, idxPlanEventsDay)) continue;
           await m.create(e);
         }
         await _seedDefaultMoneyCategories();
@@ -58,6 +65,14 @@ class AppDatabase extends _$AppDatabase {
         // v3 adds per-category monthly budgets (additive only).
         await m.createTable(categoryBudgets);
         await m.create(idxCategoryBudgetsMonth);
+      }
+      if (from < 4 && to >= 4) {
+        // v4 adds the Plan tables (additive only — nothing existing is
+        // altered, so every v3 row survives untouched).
+        await m.createTable(planItems);
+        await m.create(idxPlanItemsArchived);
+        await m.createTable(planEvents);
+        await m.create(idxPlanEventsDay);
       }
     },
     beforeOpen: (details) async {

@@ -172,3 +172,62 @@ class CategoryBudgets extends Table {
     'CHECK (amount_paisa >= 0)',
   ];
 }
+
+/// A weekly recurring plan entry — a class, a training session, an exam
+/// block or anything else that repeats on chosen weekdays. Added in schema
+/// v4. `startMinute`/`endMinute` are integer minutes since midnight in
+/// Asia/Kathmandu (0 … 1440), never timestamps; `weekdayMask` uses the same
+/// Mon=1 … Sun=64 bits as `habits.scheduleMask`. `validFrom`/`validUntil`
+/// are inclusive 'YYYY-MM-DD' day keys (a semester window) and `archivedAt`
+/// is a soft delete.
+@TableIndex(name: 'idx_plan_items_archived', columns: {#archivedAt})
+class PlanItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get kind => text()();
+  /// Mon=1 … Sun=64 bitmask. No default and a 1..127 CHECK: an entry with
+  /// no weekdays would never appear anywhere, so the DB refuses it.
+  IntColumn get weekdayMask => integer()();
+  IntColumn get startMinute => integer()();
+  IntColumn get endMinute => integer()();
+  TextColumn get location => text().nullable()();
+  TextColumn get note => text().nullable()();
+  TextColumn get validFrom => text().nullable()();
+  TextColumn get validUntil => text().nullable()();
+  IntColumn get createdAt => integer()();
+  IntColumn get archivedAt => integer().nullable()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (kind IN ('class', 'training', 'exam', 'other'))",
+    'CHECK (weekday_mask >= 1 AND weekday_mask <= 127)',
+    'CHECK (start_minute >= 0 AND start_minute <= 1439)',
+    'CHECK (end_minute >= 1 AND end_minute <= 1440)',
+    'CHECK (end_minute > start_minute)',
+  ];
+}
+
+/// A one-off plan entry on one day (an exam, an appointment). Added in
+/// schema v4. Same minute and date rules as [PlanItems]; no weekday mask
+/// and no semester window because a one-off happens exactly once.
+@TableIndex(name: 'idx_plan_events_day', columns: {#day})
+class PlanEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text()();
+  TextColumn get kind => text()();
+  TextColumn get day => text()();
+  IntColumn get startMinute => integer()();
+  IntColumn get endMinute => integer()();
+  TextColumn get location => text().nullable()();
+  TextColumn get note => text().nullable()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (kind IN ('class', 'training', 'exam', 'other'))",
+    'CHECK (start_minute >= 0 AND start_minute <= 1439)',
+    'CHECK (end_minute >= 1 AND end_minute <= 1440)',
+    'CHECK (end_minute > start_minute)',
+  ];
+}

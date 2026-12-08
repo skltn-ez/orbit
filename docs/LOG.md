@@ -13,6 +13,99 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Devin — phase/5-plan (final review + ship)
+
+- Task: Final review of the Phase 5 branch (another agent's work), merge
+  fix/drift-cleanup first, merge main into the branch, version 0.7.0+11,
+  full check + device verification, docs, PR/merge/tag.
+- Changed: reviewed all phase/5-plan commits (schema v4 migration +
+  data-integrity test, engine, providers, screens, fix round); discarded
+  stale uncommitted wallet-test variants on main (superseded by the
+  committed fix/drift-cleanup versions); merged main into phase/5-plan
+  (clean); pubspec 0.7.0+11; STATUS/DECISIONS #27; this LOG entry.
+- Commits: ea50022 merge main, 7ee9eeb docs/version, <hash-fix> log
+- Checks: analyze ✅ · tests 288 passed · build/install via check.ps1 -Install
+- Notes / assumptions / left undone: schema v4 is additive only
+  (plan_items + plan_events + 2 indexes; v1→vN loop excludes them, v3→v4
+  step creates them); migration test seeds every v3 table and asserts all
+  fields survive; plan `note` column exists but the sheet has no note
+  field (reserved, occurrences carry it through); overlap detection is
+  warn-only by owner decision; nextUpProvider computes "now" once per
+  provider build (re-emits on data change, not on a timer).
+
+## 2026-12-08 — Freepi (deepseek-v4.1-flash) — phase/5-plan (fix round)
+
+- Task: fix round on top of the Phase 5 work — merge `fix/drift-cleanup`,
+  tighten `plan_items.weekdayMask`, cover the real time picker, quality grep.
+- Changed: merge of fix/drift-cleanup (LOG.md conflict resolved by keeping
+  both entries, newest first); lib/core/db/tables.dart
+  (weekday_mask is now `integer()` with no default and
+  `CHECK (weekday_mask >= 1 AND weekday_mask <= 127)`), regenerated
+  app_database.g.dart/.steps.dart, drift_schemas/.../drift_schema_v4.json and
+  test/drift/**/generated with the documented commands (schema dump →
+  move into drift_schemas/app_database/ → make-migrations → schema
+  generate into test/drift/generated/schema.dart/);
+  lib/features/plan/data/plan_repository.dart (weekdayMask no longer wrapped
+  in a Value); test/features/plan/plan_repository_test.dart (+ mask 0 is
+  rejected); test/features/plan/plan_screens_test.dart (+ a test that opens
+  the add sheet, sets start AND end through the real showTimePicker dialog in
+  keyboard mode, saves, and asserts 08:30/10:15 in the DB);
+  lib/features/plan/ui/*.dart (Lucide chevrons/clock/alert/x instead of
+  Material icons, to match the rest of the app).
+- Commits: 8cc71cc merge, a014810 schema CHECK, 09233c2 picker test,
+  26044e5 icons, <this commit> docs.
+- Checks: analyze ✅ · tests 288 passed (was 286) · build/install NOT run (task
+  forbids APK/adb).
+- Notes / assumptions / left undone: the v3→v4 data-integrity test already
+  seeded a real row in every v3 table (habits, habit_logs, profile,
+  food_entries, weight_entries, money_categories, transactions,
+  monthly_budgets, category_budgets) and asserted each field, so nothing was
+  added there. The weekday_mask DEFAULT had to go with the CHECK: a default
+  of 0 would have produced rows the constraint rejects, and a default of 127
+  would silently mean "every day", so the column is now required and the
+  repository always passes it. Quality grep found nothing to fix:
+  `DateTime.now(` appears only as the injected-clock fallback inside
+  orbitNow, `asyncExpand` only in comments explaining why it is not used,
+  `showModalBottomSheet` only inside the shared showOrbitSheet helper, and
+  every `colors.alert` use is a warning, validation error or destructive
+  action.
+
+## 2026-12-08 — Freepi (deepseek-v4.1-flash) — phase/5-plan
+
+- Task: Phase 5 Plan tab, end to end in five parts: spec/owner decisions,
+  schema v4 + repository, providers, screens, widget tests.
+- Changed: docs/phase5/SPEC.md (owner decisions 1-5 folded in, open
+  questions removed, kinds = class/training/exam/other, exam strip, overlap
+  warning, timed-only); lib/core/db/tables.dart + app_database.dart (schema
+  v4: `plan_items`, `plan_events`, two indexes, v3→v4 upgrade step, v1→v2
+  loop excludes the new tables/indexes); regenerated drift assets
+  (app_database.g.dart/.steps.dart, drift_schemas/.../drift_schema_v4.json,
+  test/drift/**/generated); lib/features/plan/data/plan_repository.dart;
+  lib/features/plan/providers/plan_providers.dart;
+  lib/features/plan/ui/{plan_screen,plan_day_view,plan_week_view,plan_item_sheet,plan_format}.dart;
+  tests: test/drift/app_database/migration_test.dart (+v3→v4 data-integrity),
+  test/drift/app_database_migration_test.dart,
+  test/features/plan/{plan_repository,plan_providers,plan_screens}_test.dart;
+  STATUS.
+- Commits: bca6c89 docs, 50d769a schema v4 + repository, 7f96bab providers,
+  2280fae screens, <this commit> widget tests + docs.
+- Checks: analyze ✅ · tests 286 passed (was 240) · build/install NOT run
+  (task forbids APK/adb).
+- Notes / assumptions / left undone: v4 is additive only — nothing on an
+  existing table changed, and the v3→v4 test seeds a real row in every v3
+  table and asserts each field survives. Weekly rows are archived (soft
+  delete) and Undo unarchives; a one-off is hard-deleted and Undo re-inserts
+  an identical row. "Exactly one of weekdayMask / day" is expressed by the
+  two tables (a row physically has only one of them), not by a nullable
+  column trick. Overlap detection is engine-only: the day view marks
+  conflicting rows and the sheet warns, but Save is always allowed (owner
+  decision 4). The sheet's overlap probe looks 14 days ahead for a weekly
+  entry, so a semester-long clash is reported from its next two weeks. Times
+  come from `showTimePicker`/`showDatePicker` only; the tests drive the form
+  with its defaults (09:00–10:00) plus seeded rows, so no picker is tapped.
+  PlanScreen opens on Day; tapping a week section header opens that day. No
+  version bump, no tag, no merge.
+
 ## 2026-12-08 — Freepi (deepseek-v4.1-flash) — fix/drift-cleanup
 
 - Task: make the blocked-category-delete message accurate for both FK
@@ -32,6 +125,13 @@ Template:
   same catch. Only the copy was wrong. The wording names both blockers
   because the repository cannot tell which FK fired without an extra query,
   and either way the right action is Archive.
+## 2026-12-08 — Freepi (Particle-1) — phase/5-plan
+
+- Task: Phase 5 (Plan/Calendar) spec + pure-Dart engine only — no schema, no UI, no providers.
+- Changed: docs/phase5/SPEC.md (new: beginner summary + worked week, v1 scope = day view / week view / next up / weekly items + one-off events, PROPOSED additive schema v4 `plan_items` + `plan_events` with every field justified, engine API, table test plan, 5 owner questions); lib/features/plan/engine/plan_engine.dart (new: PlanKind/PlanItemInfo/PlanEventInfo/PlanOccurrence/PlanConflict, planItemActiveOn, occurrencesForDay, occurrencesForWeek, nextUp, planConflicts, weekDayKeys, formatMinutes); test/features/plan/plan_engine_test.dart (new: 27 table-driven tests); STATUS next-phase pointer.
+- Commits: 2c5114a spec, <this commit> engine + tests + docs.
+- Checks: analyze ✅ · tests 240 passed (was 213) · build/install NOT run (task forbids APK/adb).
+- Notes / assumptions / left undone: day-key math is IMPORTED from `lib/features/habits/engine/habit_engine.dart` (addDays/weekdayOf/mondayOfWeek) instead of being copied — move to `lib/core/time/` only when a third feature needs it. Times are integer minutes since midnight (NPT) and blocks are half-open, so 10:00-11:00 + 11:00-12:00 is not a conflict. `nextUp` takes minuteOfDay and never looks at another day; a block starting exactly now is not "next up". Unknown stored kind strings map to `other` (future-proof). Schema v4 is a PROPOSAL only — `lib/core/db` untouched, so `schemaVersion` is still 3.
 
 ## 2026-12-08 — Freepi (Particle-1) — fix/drift-cleanup
 

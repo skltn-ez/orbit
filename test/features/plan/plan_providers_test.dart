@@ -1,0 +1,323 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/features/plan/data/plan_repository.dart';
+import 'package:orbit/features/plan/providers/plan_providers.dart';
+
+/// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
+/// "Now" is 00:01 on Wed 2026-03-11, so minute of day is 1.
+void main() {
+  final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
+  const today = '2026-03-11';
+  const monday = '2026-03-09';
+
+  late AppDatabase db;
+  late ProviderContainer container;
+  late PlanRepository plan;
+
+  setUp(() {
+    db = AppDatabase.test(NativeDatabase.memory());
+    container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => fixedInstant),
+      ],
+    );
+    plan = container.read(planRepositoryProvider);
+  });
+
+  tearDown(() async {
+    container.dispose();
+    await db.close();
+  });
+
+  Future<List<PlanOccurrence>> readDay(String day) async {
+    final sub = container.listen(dayPlanProvider(day), (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    return container.read(dayPlanProvider(day)).value!.occurrences;
+  }
+
+  test('today + now-minute come from the injected clock', () {
+    expect(container.read(planTodayProvider), today);
+    expect(container.read(planNowMinuteProvider), 1);
+  });
+
+  test('dayPlanProvider is empty with no data', () async {
+    final sub = container.listen(dayPlanProvider(today), (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    final day = container.read(dayPlanProvider(today)).value!;
+    expect(day.day, today);
+    expect(day.occurrences, isEmpty);
+    expect(day.conflicts, isEmpty);
+    expect(day.isOverlapping, isFalse);
+  });
+
+  test('dayPlanProvider shows a weekly class only on its weekday', () async {
+    await plan.addItem(
+      name: 'DBMS',
+      kind: 'class',
+      weekdayMask: 64, // Sunday only
+      startMinute: 600,
+      endMinute: 690,
+      location: 'Room 204',
+    );
+    final sub = container.listen(dayPlanProvider('2026-03-15'), (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+
+    // Sun 2026-03-15 → shown.
+    final sunday = container.read(dayPlanProvider('2026-03-15')).value!;
+    expect(sunday.occurrences.single.name, 'DBMS');
+    expect(sunday.occurrences.single.kind, PlanKind.classSession);
+
+    // Wed 2026-03-11 → not shown (listen first so the family is alive).
+    final sub2 = container.listen(dayPlanProvider(today), (_, _) {});
+    addTearDown(sub2.close);
+    await pumpEventQueue();
+    expect(container.read(dayPlanProvider(today)).value!.occurrences, isEmpty);
+  });
+
+  test('one-off event + weekly item combine with overlaps flagged', () async {
+    await plan.addItem(
+      name: 'Gym',
+      kind: 'training',
+      weekdayMask: 4, // Wednesday
+      startMinute: 630,
+      endMinute: 690,
+    );
+    await plan.addEvent(
+      name: 'Database exam',
+      kind: 'exam',
+      day: today,
+      startMinute: 540,
+      endMinute: 660,
+    );
+
+    final sub = container.listen(dayPlanProvider(today), (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    final day = container.read(dayPlanProvider(today)).value!;
+
+    expect(day.occurrences.map((o) => o.name), ['Database exam', 'Gym']);
+    expect(day.conflicts, hasLength(1));
+    expect(day.isOverlapping, isTrue);
+    expect(day.conflictsOf(day.occurrences.first), isTrue);
+    expect(day.conflictsOf(day.occurrences.last), isTrue);
+  });
+
+  test('touching blocks produce no conflict', () async {
+    await plan.addEvent(
+      name: 'A',
+      kind: 'class',
+      day: today,
+      startMinute: 600,
+      endMinute: 660,
+    );
+    await plan.addEvent(
+      name: 'B',
+      kind: 'class',
+      day: today,
+      startMinute: 660,
+      endMinute: 720,
+    );
+    final sub = container.listen(dayPlanProvider(today), (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    final day = container.read(dayPlanProvider(today)).value!;
+    expect(day.occurrences, hasLength(2));
+    expect(day.conflicts, isEmpty);
+  });
+
+  test('archived items stop producing occurrences', () async {
+    final id = await plan.addItem(
+      name: 'Gym',
+      kind: 'training',
+      weekdayMask: 4,
+      startMinute: 1095,
+      endMinute: 1155,
+    );
+    expect(await readDay(today), hasLength(1));
+
+    await plan.archiveItem(id);
+    await pumpEventQueue();
+    final sub = container.listen(dayPlanProvider(today), (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    expect(container.read(dayPlanProvider(today)).value!.occurrences, isEmpty);
+  });
+
+  test('semester bounds gate the weekly item', () async {
+    await plan.addItem(
+      name: 'DBMS',
+      kind: 'class',
+      weekdayMask: 4, // Wednesday
+      startMinute: 600,
+      endMinute: 690,
+      validFrom: '2026-03-11',
+      validUntil: '2026-03-11',
+    );
+    expect(await readDay(today), hasLength(1));
+
+    for (final day in ['2026-03-04', '2026-03-18']) {
+      final sub = container.listen(dayPlanProvider(day), (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(container.read(dayPlanProvider(day)).value!.occurrences, isEmpty);
+    }
+  });
+
+  test('weekPlanProvider returns Mon..Sun in day order', () async {
+    await plan.addItem(
+      name: 'Gym',
+      kind: 'training',
+      weekdayMask: 5, // Mon + Wed
+      startMinute: 1095,
+      endMinute: 1155,
+    );
+    await plan.addEvent(
+      name: 'Exam',
+      kind: 'exam',
+      day: '2026-03-13', // Friday
+      startMinute: 540,
+      endMinute: 660,
+    );
+
+    final sub = container.listen(weekPlanProvider(monday), (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    final week = container.read(weekPlanProvider(monday)).value!;
+    expect(week.map((o) => '${o.day} ${o.name}'), [
+      '2026-03-09 Gym',
+      '2026-03-11 Gym',
+      '2026-03-13 Exam',
+    ]);
+  });
+
+  test('nextUpProvider skips blocks that already started', () async {
+    await plan.addItem(
+      name: 'Morning',
+      kind: 'class',
+      weekdayMask: 4,
+      startMinute: 0, // starts at 00:00 — already begun at 00:01
+      endMinute: 60,
+    );
+    await plan.addItem(
+      name: 'Gym',
+      kind: 'training',
+      weekdayMask: 4,
+      startMinute: 1095,
+      endMinute: 1155,
+    );
+    final sub = container.listen(nextUpProvider, (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    expect(container.read(nextUpProvider).value!.name, 'Gym');
+  });
+
+  test('nextUpProvider is null when nothing is left today', () async {
+    await plan.addEvent(
+      name: 'Early',
+      kind: 'class',
+      day: today,
+      startMinute: 0,
+      endMinute: 30,
+    );
+    final sub = container.listen(nextUpProvider, (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    expect(container.read(nextUpProvider).value, isNull);
+  });
+
+  test('upcomingExamsProvider lists exam kinds in the next 30 days', () async {
+    await plan.addEvent(
+      name: 'Database exam',
+      kind: 'exam',
+      day: today,
+      startMinute: 540,
+      endMinute: 660,
+    );
+    await plan.addEvent(
+      name: 'Viva',
+      kind: 'exam',
+      day: '2026-03-21',
+      startMinute: 600,
+      endMinute: 660,
+    );
+    await plan.addItem(
+      name: 'Weekly quiz',
+      kind: 'exam',
+      weekdayMask: 4, // Wednesday
+      startMinute: 480,
+      endMinute: 540,
+    );
+    // Not an exam, and one exam beyond the window.
+    await plan.addEvent(
+      name: 'Lab',
+      kind: 'class',
+      day: '2026-03-12',
+      startMinute: 600,
+      endMinute: 660,
+    );
+    await plan.addEvent(
+      name: 'Far exam',
+      kind: 'exam',
+      day: '2026-04-20',
+      startMinute: 600,
+      endMinute: 660,
+    );
+    // An exam in the past.
+    await plan.addEvent(
+      name: 'Old exam',
+      kind: 'exam',
+      day: '2026-03-01',
+      startMinute: 600,
+      endMinute: 660,
+    );
+
+    final sub = container.listen(upcomingExamsProvider, (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    final exams = container.read(upcomingExamsProvider).value!;
+
+    expect(exams.map((e) => '${e.occurrence.name}@${e.daysAhead}'), [
+      'Weekly quiz@0',
+      'Database exam@0',
+      'Weekly quiz@7',
+      'Viva@10',
+      'Weekly quiz@14',
+      'Weekly quiz@21',
+      'Weekly quiz@28',
+    ]);
+  });
+
+  test('raw item + event providers expose the rows', () async {
+    final itemsSub = container.listen(planItemsProvider, (_, _) {});
+    addTearDown(itemsSub.close);
+    final eventsSub = container.listen(planEventsProvider, (_, _) {});
+    addTearDown(eventsSub.close);
+
+    await plan.addItem(
+      name: 'Gym',
+      kind: 'training',
+      weekdayMask: 21,
+      startMinute: 1095,
+      endMinute: 1155,
+    );
+    await plan.addEvent(
+      name: 'Exam',
+      kind: 'exam',
+      day: today,
+      startMinute: 540,
+      endMinute: 660,
+    );
+    await pumpEventQueue();
+
+    expect(container.read(planItemsProvider).value!.single.name, 'Gym');
+    expect(container.read(planEventsProvider).value!.single.name, 'Exam');
+  });
+}

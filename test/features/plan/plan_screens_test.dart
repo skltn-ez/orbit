@@ -1,0 +1,473 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/features/plan/data/plan_repository.dart';
+import 'package:orbit/features/plan/ui/plan_screen.dart';
+
+/// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
+void main() {
+  final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
+  const today = '2026-03-11'; // Wednesday
+
+  late AppDatabase db;
+  late PlanRepository plan;
+
+  setUp(() {
+    db = AppDatabase.test(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => fixedInstant),
+      ],
+    );
+    plan = container.read(planRepositoryProvider);
+    addTearDown(container.dispose);
+  });
+
+  List<Override> overrides() => [
+    appDatabaseProvider.overrideWithValue(db),
+    clockProvider.overrideWithValue(() => fixedInstant),
+  ];
+
+  /// 24-hour clock everywhere so the time-picker test does not depend on the
+  /// AM/PM selector or the host locale.
+  Widget app(Widget home) => ProviderScope(
+    overrides: overrides(),
+    child: MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+      home: Scaffold(body: home),
+    ),
+  );
+
+  /// A tall surface so the add/edit sheet fits without scrolling.
+  Future<void> pumpPlan(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(app(const PlanScreen()));
+    await tester.pumpAndSettle();
+  }
+
+  /// Unmount + flush drift timers + close the DB for real (DECISIONS #21).
+  Future<void> disposeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => db.close());
+  }
+
+  Future<void> openSheet(WidgetTester tester) async {
+    await tester.tap(find.byIcon(LucideIcons.plus));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to plan'), findsOneWidget);
+  }
+
+  /// Opens the real Material time picker behind [key], switches it to
+  /// keyboard entry (dial taps would depend on pixel geometry) and confirms
+  /// [hour]:[minute].
+  Future<void> pickTime(
+    WidgetTester tester,
+    String key, {
+    required int hour,
+    required int minute,
+  }) async {
+    await tester.tap(find.byKey(Key(key)));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.keyboard_outlined));
+    await tester.pumpAndSettle();
+
+    final fields = find.descendant(
+      of: find.byType(TimePickerDialog),
+      matching: find.byType(TextField),
+    );
+    expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.first, '$hour');
+    await tester.enterText(fields.last, minute.toString().padLeft(2, '0'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.text('OK'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsNothing);
+  }
+
+  Future<void> tapSave(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('plan-save')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapNextDay(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('plan-next')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapPrevDay(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('plan-prev')));
+    await tester.pumpAndSettle();
+  }
+
+  group('empty state', () {
+    testWidgets('friendly empty text, add button and nothing-left card', (
+      tester,
+    ) async {
+      await pumpPlan(tester);
+
+      expect(find.text('No classes or sessions yet.'), findsOneWidget);
+      expect(find.text('Add your first class'), findsOneWidget);
+      expect(find.text('Nothing left today'), findsOneWidget);
+      expect(find.text('Today'), findsWidgets);
+      await disposeApp(tester);
+    });
+
+    testWidgets('week segment shows "Nothing planned" for an empty week', (
+      tester,
+    ) async {
+      await pumpPlan(tester);
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nothing planned'), findsNWidgets(7));
+      await disposeApp(tester);
+    });
+  });
+
+  group('adding', () {
+    testWidgets('weekly class shows on its weekdays only', (tester) async {
+      await pumpPlan(tester);
+      await openSheet(tester);
+
+      await tester.enterText(find.byKey(const Key('plan-name')), 'DBMS');
+      // Default weekday is today's (Wed); add Friday.
+      await tester.tap(find.byKey(const Key('plan-weekday-5')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('plan-location')),
+        'Room 204',
+      );
+      await tapSave(tester);
+
+      // Wednesday (today): shown.
+      expect(find.text('DBMS'), findsOneWidget);
+      expect(find.text('Room 204'), findsOneWidget);
+      expect(find.text('09:00 – 10:00'), findsOneWidget);
+      expect(find.text('Class'), findsOneWidget);
+
+      // Thursday: not shown.
+      await tapNextDay(tester);
+      expect(find.text('DBMS'), findsNothing);
+
+      // Friday: shown again.
+      await tapNextDay(tester);
+      expect(find.text('DBMS'), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('times set through the real picker are saved', (tester) async {
+      await pumpPlan(tester);
+      await openSheet(tester);
+      await tester.enterText(find.byKey(const Key('plan-name')), 'Lab');
+
+      await pickTime(tester, 'plan-start', hour: 8, minute: 30);
+      await pickTime(tester, 'plan-end', hour: 10, minute: 15);
+
+      // The sheet reflects the picked times before saving.
+      expect(find.text('08:30'), findsOneWidget);
+      expect(find.text('10:15'), findsOneWidget);
+
+      await tapSave(tester);
+
+      expect(find.text('08:30 – 10:15'), findsOneWidget);
+      final rows = await plan.getItems();
+      expect(rows.single.startMinute, 8 * 60 + 30);
+      expect(rows.single.endMinute, 10 * 60 + 15);
+      await disposeApp(tester);
+    });
+
+    testWidgets('one-off exam shows on its day and in upcoming exams', (
+      tester,
+    ) async {
+      await pumpPlan(tester);
+      await openSheet(tester);
+
+      await tester.enterText(
+        find.byKey(const Key('plan-name')),
+        'Database exam',
+      );
+      await tester.tap(find.byKey(const Key('plan-kind-exam')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-mode-oneoff')));
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+
+      // The day row and the exam strip card both carry the name.
+      expect(find.text('Database exam'), findsNWidgets(2));
+      expect(find.text('Upcoming exams'), findsOneWidget);
+      // The strip card says "today · 09:00".
+      expect(find.text('today · 09:00'), findsOneWidget);
+
+      // A one-off is not repeated tomorrow: the day list is empty again (the
+      // exam strip still lists it, which is the point of the strip).
+      await tapNextDay(tester);
+      expect(find.text('No classes or sessions yet.'), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('semester window gates a weekly class', (tester) async {
+      await plan.addItem(
+        name: 'Semester class',
+        kind: 'class',
+        weekdayMask: 4, // Wednesday
+        startMinute: 600,
+        endMinute: 690,
+        validFrom: today,
+        validUntil: today,
+      );
+      await pumpPlan(tester);
+      expect(find.text('Semester class'), findsOneWidget);
+
+      await tapNextDay(tester);
+      expect(find.text('Semester class'), findsNothing);
+      await tapPrevDay(tester);
+      expect(find.text('Semester class'), findsOneWidget);
+      await tapPrevDay(tester);
+      expect(find.text('Semester class'), findsNothing);
+
+      await disposeApp(tester);
+    });
+  });
+
+  group('overlaps', () {
+    testWidgets('overlap warns in the sheet and still saves', (tester) async {
+      await plan.addEvent(
+        name: 'Existing',
+        kind: 'other',
+        day: today,
+        startMinute: 570, // 09:30
+        endMinute: 630, // 10:30
+      );
+      await pumpPlan(tester);
+      expect(find.byKey(const Key('plan-conflict-marker')), findsNothing);
+
+      await openSheet(tester);
+      // Default 09:00–10:00 on Wednesday overlaps 09:30–10:30.
+      expect(find.byKey(const Key('plan-overlap-warning')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('plan-name')), 'Overlap');
+      await tapSave(tester);
+
+      expect(find.text('Overlap'), findsOneWidget);
+      // Both rows now carry the warning marker.
+      expect(find.byKey(const Key('plan-conflict-marker')), findsNWidgets(2));
+      await disposeApp(tester);
+    });
+
+    testWidgets('touching times warn nothing', (tester) async {
+      await plan.addEvent(
+        name: 'Next block',
+        kind: 'class',
+        day: today,
+        startMinute: 600, // starts exactly when the new one ends
+        endMinute: 660,
+      );
+      await pumpPlan(tester);
+      await openSheet(tester);
+
+      expect(find.byKey(const Key('plan-overlap-warning')), findsNothing);
+
+      await tester.enterText(find.byKey(const Key('plan-name')), 'Touching');
+      await tapSave(tester);
+      expect(find.text('Touching'), findsOneWidget);
+      expect(find.byKey(const Key('plan-conflict-marker')), findsNothing);
+      await disposeApp(tester);
+    });
+  });
+
+  group('validation', () {
+    testWidgets('empty name is rejected', (tester) async {
+      await pumpPlan(tester);
+      await openSheet(tester);
+      await tapSave(tester);
+
+      expect(
+        find.text('Give it a name (max 40 characters).'),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('a weekly entry needs at least one weekday', (tester) async {
+      await pumpPlan(tester);
+      await openSheet(tester);
+
+      await tester.enterText(find.byKey(const Key('plan-name')), 'DBMS');
+      // Untick today's pre-selected weekday.
+      await tester.tap(find.byKey(const Key('plan-weekday-3')));
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+
+      expect(find.text('Pick at least one weekday.'), findsOneWidget);
+      await disposeApp(tester);
+    });
+  });
+
+  group('editing', () {
+    testWidgets('tapping a row opens the editor and saves the change', (
+      tester,
+    ) async {
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 4,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await pumpPlan(tester);
+
+      await tester.tap(find.text('DBMS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit entry'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('plan-name')), 'DBMS II');
+      await tapSave(tester);
+
+      expect(find.text('DBMS II'), findsOneWidget);
+      expect(find.text('DBMS'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('deleting a weekly entry archives it and Undo restores it', (
+      tester,
+    ) async {
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 4,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await pumpPlan(tester);
+
+      await tester.tap(find.text('DBMS'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-delete')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('DBMS'), findsNothing);
+      expect(find.text('DBMS removed'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('DBMS'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('deleting a one-off event and Undo re-inserts it', (
+      tester,
+    ) async {
+      await plan.addEvent(
+        name: 'Dentist',
+        kind: 'other',
+        day: today,
+        startMinute: 1080,
+        endMinute: 1140,
+      );
+      await pumpPlan(tester);
+
+      await tester.tap(find.text('Dentist'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-delete')));
+      await tester.pumpAndSettle();
+      expect(find.text('Dentist'), findsNothing);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dentist'), findsOneWidget);
+      await disposeApp(tester);
+    });
+  });
+
+  group('navigation', () {
+    testWidgets('day/week switch and tapping a week day opens Day view', (
+      tester,
+    ) async {
+      await plan.addItem(
+        name: 'Gym',
+        kind: 'training',
+        weekdayMask: 21, // Mon + Wed + Fri
+        startMinute: 1095,
+        endMinute: 1155,
+      );
+      await pumpPlan(tester);
+
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-week-day-$today')), findsOneWidget);
+      expect(find.text('Gym'), findsNWidgets(3));
+
+      // Open Friday from the week grid.
+      await tester.tap(find.text('Fri 13'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-week-day-$today')), findsNothing);
+      expect(find.text('Fri 13 Mar'), findsOneWidget);
+      expect(find.text('Gym'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('date steppers walk days and Today jumps back', (
+      tester,
+    ) async {
+      await pumpPlan(tester);
+      expect(find.text('Today'), findsWidgets);
+      // No Today jump button while already on today.
+      expect(find.byKey(const Key('plan-today')), findsNothing);
+
+      await tapNextDay(tester);
+      expect(find.text('Tomorrow'), findsOneWidget);
+      expect(find.byKey(const Key('plan-today')), findsOneWidget);
+
+      await tapNextDay(tester);
+      expect(find.text('Fri 13 Mar'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('plan-today')));
+      await tester.pumpAndSettle();
+      expect(find.text('Tomorrow'), findsNothing);
+      expect(find.byKey(const Key('plan-today')), findsNothing);
+
+      await tapPrevDay(tester);
+      expect(find.text('Yesterday'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('week view steps a whole week per tap', (tester) async {
+      await pumpPlan(tester);
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-week-day-$today')), findsOneWidget);
+
+      await tapNextDay(tester);
+      expect(find.byKey(const Key('plan-week-day-$today')), findsNothing);
+      expect(find.byKey(const Key('plan-week-day-2026-03-16')), findsOneWidget);
+      expect(find.text('16 – 22 Mar'), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+  });
+}
