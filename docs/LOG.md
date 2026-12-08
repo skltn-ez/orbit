@@ -29,8 +29,9 @@ Template:
   screen test; version 0.10.0+15.
 - Commits: 17c1e9b (spec), 20a5a31, b4d9bf2, e6289b3, version/docs
   commit, this entry.
-- Checks: analyze ✅ · tests 382 passed (+1 skipped live OpenRouter
-  test) · build pending check.ps1.
+- Checks: secrets scan ✅ · analyze ✅ · tests 382 passed (+1 skipped
+  live OpenRouter test) · build ✅ · install SKIP (no device attached —
+  owner device-tests). Merged via PR #16, tag `v0.10.0-phase6b`.
 - Notes / assumptions / left undone: real `flutter_secure_storage`
   channel never completes inside widget-test fake-async — widget tests
   substitute `FakeCoachKeyStore` (same for `coachSettingsProvider`,

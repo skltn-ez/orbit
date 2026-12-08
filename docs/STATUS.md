@@ -4,7 +4,8 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 6b (Coach chat) — on `phase/6b-coach`, version `0.10.0+15`:
+- Phase 6b (Coach chat) — MERGED via PR #16, tag `v0.10.0-phase6b`,
+  version `0.10.0+15`:
   `docs/phase6/COACH_SPEC.md`, OpenRouter key in
   `flutter_secure_storage` 11.2.0 (masked in UI, `allowBackup=false`),
   `CoachClient` over `dart:io HttpClient` with typed errors, Settings →
@@ -39,7 +40,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.9.0-phase6a` (Phase 6b pending merge → `v0.10.0-phase6b`).
+- Last tag `v0.10.0-phase6b`.
 
 ## Done
 
@@ -59,8 +60,8 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Phase 6b (Coach chat) is on `phase/6b-coach` pending merge; after it,
-next is Phase 7 polish — see `docs/ROADMAP.md`.
+Phase 6b (Coach chat) is merged (`v0.10.0-phase6b`); next is Phase 7
+polish — see `docs/ROADMAP.md`.
 Backup/restore is done (`v0.8.0-backup`). Still open in Plan: Settings →
 Plan manage list (archive/restore) — the repository already exposes
 `getItems(includeArchived: true)` and `unarchiveItem`.
