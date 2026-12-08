@@ -265,7 +265,7 @@ class _KcalCard extends StatelessWidget {
                   style: text.heroNumber.copyWith(color: colors.food),
                 ),
                 Padding(
-                  padding: EdgeInsets.only(bottom: 6),
+                  padding: EdgeInsets.only(bottom: space.space1),
                   child: Text(
                     ' / ${_fmt(target)} kcal',
                     style: text.body.copyWith(color: colors.muted),

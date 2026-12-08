@@ -151,10 +151,10 @@ class HabitDetailScreen extends ConsumerWidget {
                 ),
                 SizedBox(height: space.space3),
                 heatmapAsync.when(
-                  loading: () => const Center(
+                  loading: () => Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: CircularProgressIndicator(),
+                      padding: EdgeInsets.all(space.space4),
+                      child: const CircularProgressIndicator(),
                     ),
                   ),
                   error: (e, _) => Text('$e'),

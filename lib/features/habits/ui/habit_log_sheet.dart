@@ -128,7 +128,9 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
                 filled: true,
                 fillColor: colors.ground,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(
+                    context.orbitRadius.radiusSm,
+                  ),
                   borderSide: BorderSide.none,
                 ),
               ),

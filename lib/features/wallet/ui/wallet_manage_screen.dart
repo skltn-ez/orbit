@@ -35,7 +35,7 @@ class WalletManageScreen extends ConsumerWidget {
         foregroundColor: colors.ink,
         title: Text(
           'Categories & budgets',
-          style: text.rowTitle.copyWith(color: colors.ink),
+          style: text.screenTitle.copyWith(color: colors.ink),
         ),
       ),
       body: catsAsync.when(
@@ -51,7 +51,10 @@ class WalletManageScreen extends ConsumerWidget {
               if (c.kind == 'income') c,
           ];
           return ListView(
-            padding: EdgeInsets.all(space.space5),
+            padding: EdgeInsets.symmetric(
+              horizontal: space.space5,
+              vertical: space.space4,
+            ),
             children: [
               _SectionHeader('Expense categories'),
               for (final c in expense) _CategoryRow(category: c),
@@ -63,10 +66,10 @@ class WalletManageScreen extends ConsumerWidget {
               SizedBox(height: space.space5),
               _SectionHeader('Budgets — ${monthLabel(month)}'),
               budgetsAsync.when(
-                loading: () => const Center(
+                loading: () => Center(
                   child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: CircularProgressIndicator(),
+                    padding: EdgeInsets.all(space.space4),
+                    child: const CircularProgressIndicator(),
                   ),
                 ),
                 error: (e, _) => Text('$e'),
@@ -221,6 +224,7 @@ Future<void> _editCategoryDialog(
       final colors = dialogContext.orbitColors;
       final text = dialogContext.orbitText;
       final space = dialogContext.orbitSpace;
+      final dialogRadius = dialogContext.orbitRadius.radiusSm;
       return StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: colors.surface,
@@ -244,7 +248,7 @@ Future<void> _editCategoryDialog(
                     filled: true,
                     fillColor: colors.ground,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(dialogRadius),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -257,12 +261,12 @@ Future<void> _editCategoryDialog(
                     for (final i in walletCategoryIcons)
                       InkWell(
                         onTap: () => setDialogState(() => icon = i),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(dialogRadius / 2),
                         child: Container(
                           padding: EdgeInsets.all(space.space2),
                           decoration: BoxDecoration(
                             color: icon == i ? colors.money : colors.ground,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(dialogRadius / 2),
                           ),
                           child: Icon(
                             walletIconFor(i),
@@ -335,6 +339,7 @@ Future<void> _addCategoryDialog(
       final colors = dialogContext.orbitColors;
       final text = dialogContext.orbitText;
       final space = dialogContext.orbitSpace;
+      final dialogRadius = dialogContext.orbitRadius.radiusSm;
       return StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: colors.surface,
@@ -359,7 +364,7 @@ Future<void> _addCategoryDialog(
                     filled: true,
                     fillColor: colors.ground,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(dialogRadius),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -372,12 +377,12 @@ Future<void> _addCategoryDialog(
                     for (final i in walletCategoryIcons)
                       InkWell(
                         onTap: () => setDialogState(() => icon = i),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(dialogRadius / 2),
                         child: Container(
                           padding: EdgeInsets.all(space.space2),
                           decoration: BoxDecoration(
                             color: icon == i ? colors.money : colors.ground,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(dialogRadius / 2),
                           ),
                           child: Icon(
                             walletIconFor(i),
@@ -597,6 +602,7 @@ Future<void> _budgetDialog(
       final colors = dialogContext.orbitColors;
       final text = dialogContext.orbitText;
       final space = dialogContext.orbitSpace;
+      final dialogRadius = dialogContext.orbitRadius.radiusSm;
       return StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: colors.surface,
@@ -622,7 +628,7 @@ Future<void> _budgetDialog(
                   filled: true,
                   fillColor: colors.ground,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(dialogRadius),
                     borderSide: BorderSide.none,
                   ),
                 ),

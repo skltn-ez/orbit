@@ -255,11 +255,17 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
       appBar: AppBar(
         backgroundColor: colors.ground,
         foregroundColor: colors.ink,
-        title: Text('Coach', style: text.screenTitle.copyWith(fontSize: 22)),
+        title: Text(
+          'Coach',
+          style: text.screenTitle.copyWith(color: colors.ink),
+        ),
       ),
       body: SafeArea(
         child: ListView(
-          padding: EdgeInsets.all(space.space5),
+          padding: EdgeInsets.symmetric(
+            horizontal: space.space5,
+            vertical: space.space4,
+          ),
           children: [
             _sectionLabel(text, colors, 'API key'),
             SizedBox(height: space.space2),
