@@ -4,6 +4,13 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Phase 7 polish (motion + consistency) — branch `feat/motion-polish`,
+  not merged: `OrbitMotion` tokens + reduce-motion switch,
+  `AnimatedNumber`/`AnimatedProgressBar`/`AppearOnMount`/`PopOnChange`,
+  count-ups and sliding bars on Today/Fuel/Wallet/Insights, habit-tile
+  tick pop, rows that fade in once, `orbitPage` transitions for pushed
+  routes, and `docs/phase7/CONSISTENCY.md` (17-screen audit + fixes).
+  No packages, no schema change, version still `0.12.1+20`.
 - Final app icon — `chore/final-icon`, version `0.12.1+20`: replaced the
   PR #6 placeholder icon (scripts/make_icon.py, now removed) with the
   final Orbit icon — adaptive icon XML drawables (foreground,
@@ -87,8 +94,10 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Phase 6b (Coach chat) is merged (`v0.10.0-phase6b`); next is Phase 7
-polish — see `docs/ROADMAP.md`.
+Phase 7 polish (motion + consistency) is on `feat/motion-polish`; still
+open for Phase 7: Android home-screen widgets, a haptics pass and the
+release hardening items in `docs/ROADMAP.md`. The empty-state wording
+list in `docs/phase7/CONSISTENCY.md` is the cheapest remaining win.
 Backup/restore is done (`v0.8.0-backup`). Still open in Plan: Settings →
 Plan manage list (archive/restore) — the repository already exposes
 `getItems(includeArchived: true)` and `unarchiveItem`.
