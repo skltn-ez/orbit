@@ -13,6 +13,42 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Freepi (deepseek-v4.1-flash) — phase/5-plan
+
+- Task: Phase 5 Plan tab, end to end in five parts: spec/owner decisions,
+  schema v4 + repository, providers, screens, widget tests.
+- Changed: docs/phase5/SPEC.md (owner decisions 1-5 folded in, open
+  questions removed, kinds = class/training/exam/other, exam strip, overlap
+  warning, timed-only); lib/core/db/tables.dart + app_database.dart (schema
+  v4: `plan_items`, `plan_events`, two indexes, v3→v4 upgrade step, v1→v2
+  loop excludes the new tables/indexes); regenerated drift assets
+  (app_database.g.dart/.steps.dart, drift_schemas/.../drift_schema_v4.json,
+  test/drift/**/generated); lib/features/plan/data/plan_repository.dart;
+  lib/features/plan/providers/plan_providers.dart;
+  lib/features/plan/ui/{plan_screen,plan_day_view,plan_week_view,plan_item_sheet,plan_format}.dart;
+  tests: test/drift/app_database/migration_test.dart (+v3→v4 data-integrity),
+  test/drift/app_database_migration_test.dart,
+  test/features/plan/{plan_repository,plan_providers,plan_screens}_test.dart;
+  STATUS.
+- Commits: bca6c89 docs, 50d769a schema v4 + repository, 7f96bab providers,
+  2280fae screens, <this commit> widget tests + docs.
+- Checks: analyze ✅ · tests 286 passed (was 240) · build/install NOT run
+  (task forbids APK/adb).
+- Notes / assumptions / left undone: v4 is additive only — nothing on an
+  existing table changed, and the v3→v4 test seeds a real row in every v3
+  table and asserts each field survives. Weekly rows are archived (soft
+  delete) and Undo unarchives; a one-off is hard-deleted and Undo re-inserts
+  an identical row. "Exactly one of weekdayMask / day" is expressed by the
+  two tables (a row physically has only one of them), not by a nullable
+  column trick. Overlap detection is engine-only: the day view marks
+  conflicting rows and the sheet warns, but Save is always allowed (owner
+  decision 4). The sheet's overlap probe looks 14 days ahead for a weekly
+  entry, so a semester-long clash is reported from its next two weeks. Times
+  come from `showTimePicker`/`showDatePicker` only; the tests drive the form
+  with its defaults (09:00–10:00) plus seeded rows, so no picker is tapped.
+  PlanScreen opens on Day; tapping a week section header opens that day. No
+  version bump, no tag, no merge.
+
 ## 2026-12-08 — Freepi (Particle-1) — phase/5-plan
 
 - Task: Phase 5 (Plan/Calendar) spec + pure-Dart engine only — no schema, no UI, no providers.

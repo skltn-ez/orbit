@@ -62,22 +62,24 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     );
   }
 
-  void _edit(PlanOccurrence occurrence, String day) {
+  /// Opens the editor for a tapped row. The raw row is read from the DB
+  /// stream (`future` blocks until the first emission) because a row carries
+  /// fields the occurrence doesn't — the semester window, for one.
+  Future<void> _edit(PlanOccurrence occurrence, String day) async {
     if (occurrence.source == PlanSource.weekly) {
-      final items =
-          ref.read(planItemsProvider).value ?? const <PlanItem>[];
+      final items = await ref.read(planItemsProvider.future);
       for (final item in items) {
         if (item.id == occurrence.sourceId) {
-          _openSheet(day, item: item);
+          if (mounted) _openSheet(day, item: item);
           return;
         }
       }
       return;
     }
-    final events = ref.read(planEventsProvider).value ?? const <PlanEvent>[];
+    final events = await ref.read(planEventsProvider.future);
     for (final event in events) {
       if (event.id == occurrence.sourceId) {
-        _openSheet(day, event: event);
+        if (mounted) _openSheet(day, event: event);
         return;
       }
     }

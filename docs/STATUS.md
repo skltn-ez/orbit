@@ -4,8 +4,10 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 5 (Plan/Calendar) — **on branch `phase/5-plan`**: SPEC + pure-Dart
-  engine only (no schema, no UI yet), version `0.6.1+10`.
+- Phase 5 (Plan/Calendar) — **branch `phase/5-plan`**: schema v4
+  (`plan_items` + `plan_events`), pure-Dart engine, providers and the
+  Day/Week screens with the add/edit sheet; version `0.6.1+10`.
+  Not merged, not tagged.
 - Fix `fix/drift-cleanup` — budget-FK delete coverage; pending merge.
 - Phase 4 (Wallet) — merged, tag `v0.6.0-phase4`. Last tag `v0.6.0-phase4`.
 
@@ -19,12 +21,18 @@ Update this file at the end of every session. Newest state on top.
 - Phase 2b — habit screens: Today tab habits section, log sheet, add/edit form, detail+heatmap, manage/reorder/archive → `v0.4.0-phase2b`
 - Phase 3 — Fuel: kcal card w/ day nav, food entries + recent chips + undo delete, weight log + 30d chart + history screen, kcal target in Settings → `v0.5.0-phase3` (schema stays v2)
 - Phase 4 — Wallet: month totals + net, category breakdown, daily-spend chart, overall + per-category budgets (warn ≥80%, over ≥100%), transaction add/edit/delete+undo, categories & budgets manager → schema v3 (`category_budgets`)
-- Phase 5 (in progress) — Plan: `docs/phase5/SPEC.md` (v1 day/week/next-up scope, PROPOSED additive schema v4 `plan_items` + `plan_events`, engine API, test plan, owner questions) + pure-Dart `plan_engine.dart` with 27 table-driven tests. Schema v4 NOT implemented.
+- Phase 5 — Plan: `docs/phase5/SPEC.md` (owner decisions 2026-12-08;
+  day/week/next-up/exam-strip scope, schema v4, engine API, test plan) +
+  pure-Dart `plan_engine.dart` (27 tests) + schema v4 plan tables with a
+  v3→v4 migration + `PlanRepository` + plan providers + Day/Week screens
+  and add/edit sheet + 29 repo/provider/screen tests.
 
 ## Next
 
-Phase 5 UI/schema once the owner answers the SPEC questions (schema v4 is
-additive: two new tables).
+Merge `phase/5-plan` to main via PR once `scripts/check.ps1` is green, then
+release `v0.7.0-phase5`. Phase 6 (Insights) after that. Still open in Plan:
+Settings → Plan manage list (archive/restore) — the repository already
+exposes `getItems(includeArchived: true)` and `unarchiveItem`.
 
 ## Known issues / open items
 
