@@ -77,6 +77,15 @@ void main() {
                       ),
                     ),
                   ),
+                  // Bottom-left: under the fill overlay, clear of the pill.
+                  Positioned(
+                    left: 0,
+                    bottom: 0,
+                    child: TextButton(
+                      onPressed: () => tapped.add('behind-low'),
+                      child: const Text('low'),
+                    ),
+                  ),
                   Positioned.fill(
                     child: CreateMenu(
                       color: const Color(0xFFC4B5FD),
@@ -127,6 +136,20 @@ void main() {
     expect(find.text('Create new'), findsOneWidget);
     expect(find.byIcon(LucideIcons.x), findsOneWidget);
     expect(tapped, isEmpty);
+  });
+
+  testWidgets('closed menu lets taps through to content beneath it', (
+    tester,
+  ) async {
+    await pumpHost(tester);
+
+    // Both buttons sit under the Positioned.fill overlay; only the pill
+    // itself may be hit-testable while the menu is closed.
+    await tester.tap(find.text('behind'));
+    await tester.tap(find.text('low'));
+    await tester.pumpAndSettle();
+
+    expect(tapped, ['behind', 'behind-low']);
   });
 
   testWidgets('the close button closes the panel', (tester) async {
