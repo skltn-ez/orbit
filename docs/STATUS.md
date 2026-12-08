@@ -4,6 +4,12 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Wallet redesign — MERGED via PR #20, tag `v0.12.0`, version
+  `0.12.0+19`: hero "Spent" block with comparison pill, "Where it went"
+  donut breakdown card, budget pills/rows polish, transaction row icons
+  and income pills, compact Coach wallet cards. `compareMonths` now
+  receives unfiltered transactions so month-over-month comparison sees
+  previous-month spend. Spec: `docs/design/DESIGN-SYSTEM.md`.
 - Coach cards — MERGED via PR #19, tag `v0.11.0`,
   version `0.11.0+18`: model may emit `[[card:<id>]]` tags (7 ids, max
   2); app renders the same widgets the tabs use from local providers

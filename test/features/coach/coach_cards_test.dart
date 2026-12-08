@@ -8,6 +8,7 @@ import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/features/coach/domain/coach_card_tags.dart';
 import 'package:orbit/features/coach/ui/coach_cards.dart';
+import 'package:orbit/features/wallet/data/wallet_repository.dart';
 
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
 final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
@@ -92,6 +93,62 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+      await tester.runAsync(() => db.close());
+      db = AppDatabase.test(NativeDatabase.memory());
+    });
+  });
+
+  group('wallet cards with data at 280dp', () {
+    testWidgets('wallet_month and budget_status render without overflow', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => fixedInstant),
+          ],
+        );
+        final repo = container.read(walletRepositoryProvider);
+        final cats = await db.select(db.moneyCategories).get();
+        final foodId = cats
+            .firstWhere((t) => t.kind == 'expense' && t.name == 'Food')
+            .id;
+        await repo.addTransaction(
+          day: '2026-02-10',
+          amountPaisa: 100000,
+          kind: 'expense',
+          categoryId: foodId,
+        );
+        await repo.addTransaction(
+          day: '2026-03-11',
+          amountPaisa: 250050,
+          kind: 'expense',
+          categoryId: foodId,
+        );
+        await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 500000);
+        await repo.setCategoryBudget(
+          month: '2026-03',
+          categoryId: foodId,
+          amountPaisa: 200000,
+        );
+        container.dispose();
+      });
+
+      await pumpCard(tester, CoachCardId.walletMonth);
+      expect(find.text('Spent this month'), findsOneWidget);
+      expect(find.text('Rs 2,500.50'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await pumpCard(tester, CoachCardId.budgetStatus);
+      expect(find.text('Budget'), findsOneWidget);
+      expect(find.text('Rs 2,499.50 left'), findsOneWidget);
+      expect(find.text('Rs 500.50 over'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await tester.pump(Duration.zero);
       await tester.runAsync(() => db.close());
       db = AppDatabase.test(NativeDatabase.memory());
     });

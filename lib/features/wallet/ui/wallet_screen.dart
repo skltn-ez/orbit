@@ -11,6 +11,7 @@ import '../../../core/widgets/add_fab.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/wallet_providers.dart';
 import 'transaction_sheet.dart';
+import 'wallet_breakdown_card.dart';
 import 'wallet_budget_card.dart';
 import 'wallet_format.dart';
 import 'wallet_icons.dart';
@@ -183,8 +184,19 @@ class _WalletBody extends ConsumerWidget {
             SizedBox(height: space.space3),
 
             // ---- summary card ----
-            WalletSummaryCard(month: m),
+            WalletSummaryCard(
+              month: m,
+              monthKey: month,
+              isCurrent: isCurrent,
+              todayDayKey: today,
+            ),
             SizedBox(height: space.space4),
+
+            // ---- where it went ----
+            if (m.totals.expense > 0 && m.expenseBreakdown.isNotEmpty) ...[
+              WalletBreakdownCard(month: m, catById: catById),
+              SizedBox(height: space.space4),
+            ],
 
             // ---- budget card ----
             WalletBudgetCard(month: m, catById: catById),
@@ -267,7 +279,7 @@ class _TransactionRow extends ConsumerWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: colors.ground,
+                  color: colors.money.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(radius.radiusSm),
                 ),
                 child: Icon(icon, size: 18, color: colors.money),
@@ -291,12 +303,26 @@ class _TransactionRow extends ConsumerWidget {
                   ],
                 ),
               ),
-              Text(
-                '${isIncome ? '+' : '−'}${formatPaisa(txn.amountPaisa)}',
-                style: text.rowTitle.copyWith(
-                  color: isIncome ? colors.money : colors.ink,
+              if (isIncome)
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: space.space2,
+                    vertical: space.space1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.money.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(radius.radiusRound),
+                  ),
+                  child: Text(
+                    '+${formatPaisa(txn.amountPaisa)}',
+                    style: text.label.copyWith(color: colors.money),
+                  ),
+                )
+              else
+                Text(
+                  '−${formatPaisa(txn.amountPaisa)}',
+                  style: text.rowTitle.copyWith(color: colors.ink),
                 ),
-              ),
             ],
           ),
         ),

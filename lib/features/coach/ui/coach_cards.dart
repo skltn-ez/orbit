@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/time/clock.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../fuel/ui/weight_trend_card.dart';
 import '../../insights/providers/insights_providers.dart';
@@ -14,6 +15,7 @@ import '../../plan/ui/plan_exam_card.dart';
 import '../../plan/ui/plan_next_up.dart';
 import '../../wallet/providers/wallet_providers.dart';
 import '../../wallet/ui/wallet_budget_card.dart';
+import '../../wallet/ui/wallet_format.dart';
 import '../../wallet/ui/wallet_summary_card.dart';
 import '../domain/coach_card_tags.dart';
 import '../providers/coach_providers.dart';
@@ -81,6 +83,10 @@ class CoachCardTile extends ConsumerWidget {
             ? const _CoachCardNote('Nothing spent this month yet.')
             : WalletSummaryCard(
                 month: month,
+                monthKey: ref.read(currentMonthProvider),
+                isCurrent: true,
+                todayDayKey: walletDayKeyOf(ref.read(clockProvider)()),
+                compact: true,
                 cardKey: Key('coach-card-${card.tag}'),
               ),
       ),

@@ -105,4 +105,29 @@ void main() {
     expect(month.totals.expense, 0);
     expect(month.dailySpend, hasLength(28)); // Feb 2026
   });
+
+  test('comparison reads previous month expenses', () async {
+    final sub = container.listen(walletMonthProvider('2026-03'), (_, _) {});
+    addTearDown(sub.close);
+
+    final foodId = await foodCategory();
+    await repo.addTransaction(
+      day: '2026-02-15',
+      amountPaisa: 20000,
+      kind: 'expense',
+      categoryId: foodId,
+    );
+    await repo.addTransaction(
+      day: '2026-03-05',
+      amountPaisa: 30000,
+      kind: 'expense',
+      categoryId: foodId,
+    );
+    await pumpEventQueue();
+
+    final month = container.read(walletMonthProvider('2026-03')).value!;
+    expect(month.comparison.previousExpense, 20000);
+    expect(month.comparison.currentExpense, 30000);
+    expect(month.comparison.deltaRatio, closeTo(0.5, 1e-9));
+  });
 }

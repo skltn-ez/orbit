@@ -8,10 +8,12 @@ import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/segmented_selector.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
+import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
 
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT — current
 /// month '2026-03', today '2026-03-11'.
@@ -103,10 +105,12 @@ void main() {
       await openAddSheet(tester);
       await fillExpense(tester, amount: '250.50', note: 'Tea');
 
-      expect(find.text('Tea'), findsOneWidget);
-      expect(find.text('−Rs 250.50'), findsOneWidget);
       expect(find.text('Rs 250.50'), findsWidgets); // expense stat
       expect(find.text('-Rs 250.50'), findsOneWidget); // negative net
+      await tester.scrollUntilVisible(find.text('Tea'), 200);
+      await tester.pumpAndSettle();
+      expect(find.text('Tea'), findsOneWidget);
+      expect(find.text('−Rs 250.50'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -130,9 +134,12 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      // Net and the row both show the signed amount; income stat is unsigned.
-      expect(find.text('+Rs 85,000'), findsNWidgets(2));
+      // Income stat is unsigned; Net shows +Rs 85,000 above, row shows it below.
       expect(find.text('Rs 85,000'), findsOneWidget);
+      expect(find.text('+Rs 85,000'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Salary/Tuition'), 200);
+      await tester.pumpAndSettle();
+      expect(find.text('+Rs 85,000'), findsWidgets);
       await disposeApp(tester);
     });
 
@@ -148,7 +155,7 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
 
-      await tester.ensureVisible(find.text('Tea'));
+      await tester.scrollUntilVisible(find.text('Tea'), 200);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tea'));
       await tester.pumpAndSettle();
@@ -179,7 +186,7 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
 
-      await tester.ensureVisible(find.text('Tea'));
+      await tester.scrollUntilVisible(find.text('Tea'), 200);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tea'));
       await tester.pumpAndSettle();
@@ -190,6 +197,7 @@ void main() {
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Tea'), 200);
       expect(find.text('Tea'), findsOneWidget);
       await disposeApp(tester);
     });
@@ -207,17 +215,27 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
       expect(find.text('Tea'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Food'), 200);
       expect(find.text('Food'), findsWidgets);
 
+      await tester.scrollUntilVisible(find.byKey(const Key('month-prev')), -200);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('month-prev')));
       await tester.pumpAndSettle();
       expect(find.text('February 2026'), findsOneWidget);
-      expect(find.text('No transactions in February 2026.'), findsOneWidget);
       expect(find.byKey(const Key('month-today')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('No transactions in February 2026.'),
+        200,
+      );
+      expect(find.text('No transactions in February 2026.'), findsOneWidget);
 
+      await tester.scrollUntilVisible(find.byKey(const Key('month-today')), -200);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('month-today')));
       await tester.pumpAndSettle();
       expect(find.text('March 2026'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Food'), 200);
       expect(find.text('Food'), findsWidgets);
       await disposeApp(tester);
     });
@@ -259,8 +277,33 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
 
+      await tester.scrollUntilVisible(
+        find.text('Rs 250.50 / Rs 200'),
+        200,
+      );
       expect(find.text('Rs 250.50 / Rs 200'), findsOneWidget);
-      expect(find.text('Rs 50.50 over'), findsOneWidget);
+      final overText = tester.widget<Text>(find.text('Rs 50.50 over'));
+      expect(overText.style?.color, OrbitColors.dark.alert);
+      await disposeApp(tester);
+    });
+
+    testWidgets('under-budget pill uses ink text on money-tinted pill', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 50000);
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 20000,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.scrollUntilVisible(find.text('Rs 300 left'), 200);
+      final leftText = tester.widget<Text>(find.text('Rs 300 left'));
+      expect(leftText.style?.color, OrbitColors.dark.ink);
       await disposeApp(tester);
     });
 
@@ -269,6 +312,186 @@ void main() {
       await goToWallet(tester);
       expect(find.text('No budget set for this month.'), findsOneWidget);
       expect(find.byKey(const Key('set-budget')), findsOneWidget);
+      await disposeApp(tester);
+    });
+  });
+
+  group('hero summary', () {
+    testWidgets(
+      'shows hero number, hides comparison chip without previous month, '
+      'colours negative net alert',
+      (tester) async {
+        final foodId = await categoryId('Food');
+        await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 50000);
+        await repo.addTransaction(
+          day: '2026-03-11',
+          amountPaisa: 25050,
+          kind: 'expense',
+          categoryId: foodId,
+        );
+        await pumpApp(tester);
+        await goToWallet(tester);
+
+        expect(find.text('Spent this month'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(WalletSummaryCard),
+            matching: find.text('Rs 250.50'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Rs 249.50 left of Rs 500 budget'),
+          findsOneWidget,
+        );
+        // No previous month expenses -> comparison chip hidden.
+        expect(find.textContaining('vs Feb'), findsNothing);
+        // Net is negative and coloured alert.
+        final netText = tester.widget<Text>(find.text('-Rs 250.50'));
+        expect(netText.style?.color, OrbitColors.dark.alert);
+        await disposeApp(tester);
+      },
+    );
+
+    testWidgets(
+      'shows comparison chip in onBlock when previous month has spend',
+      (tester) async {
+        final foodId = await categoryId('Food');
+        await repo.addTransaction(
+          day: '2026-02-10',
+          amountPaisa: 20000,
+          kind: 'expense',
+          categoryId: foodId,
+        );
+        await repo.addTransaction(
+          day: '2026-03-11',
+          amountPaisa: 30000,
+          kind: 'expense',
+          categoryId: foodId,
+        );
+        await pumpApp(tester);
+        await goToWallet(tester);
+
+        expect(find.text('50% vs Feb'), findsOneWidget);
+        final chipText = tester.widget<Text>(find.text('50% vs Feb'));
+        // Never coloured alert even when spending increased.
+        expect(chipText.style?.color, OrbitColors.dark.onBlock);
+        expect(
+          find.descendant(
+            of: find.byType(WalletSummaryCard),
+            matching: find.byIcon(LucideIcons.arrowUp),
+          ),
+          findsOneWidget,
+        );
+
+        // Navigating to previous month switches caption to "Spent in February 2026".
+        await tester.tap(find.byKey(const Key('month-prev')));
+        await tester.pumpAndSettle();
+        expect(find.text('Spent in February 2026'), findsOneWidget);
+        await disposeApp(tester);
+      },
+    );
+  });
+
+  group('where it went breakdown card', () {
+    testWidgets('hidden when there is no expense this month', (tester) async {
+      final salaryId = await categoryId('Salary/Tuition', kind: 'income');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 500000,
+        kind: 'income',
+        categoryId: salaryId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      expect(find.byKey(const Key('where-it-went-card')), findsNothing);
+      expect(find.text('Where it went'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('sums categories beyond top 4 into Other with 6 categories', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      final transportId = await categoryId('Transport');
+      final billsId = await categoryId('Bills');
+      final shoppingId = await categoryId('Shopping');
+      final healthId = await categoryId('Health');
+      final educationId = await categoryId('Education');
+
+      // Top 4: Food (6000), Transport (4000), Bills (3000), Shopping (2000).
+      // Remaining 2: Health (600) + Education (400) = Other (1000 Rs = 100000 paisa).
+      // Total = 16000 Rs -> Rs 16K.
+      await repo.addTransaction(
+        day: '2026-03-01',
+        amountPaisa: 600000,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-02',
+        amountPaisa: 400000,
+        kind: 'expense',
+        categoryId: transportId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-03',
+        amountPaisa: 300000,
+        kind: 'expense',
+        categoryId: billsId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-04',
+        amountPaisa: 200000,
+        kind: 'expense',
+        categoryId: shoppingId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-05',
+        amountPaisa: 60000,
+        kind: 'expense',
+        categoryId: healthId,
+      );
+      await repo.addTransaction(
+        day: '2026-03-06',
+        amountPaisa: 40000,
+        kind: 'expense',
+        categoryId: educationId,
+      );
+
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('where-it-went-card')),
+        200,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Where it went'), findsOneWidget);
+      expect(find.text('Rs 16K'), findsOneWidget);
+      expect(find.text('Breakdown'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Other'), 200);
+      await tester.pumpAndSettle();
+      final card = find.byKey(const Key('where-it-went-card'));
+      expect(
+        find.descendant(of: card, matching: find.text('Other')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Rs 1,000')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Health')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Education')),
+        findsNothing,
+      );
       await disposeApp(tester);
     });
   });
