@@ -37,6 +37,27 @@ Template:
   new packages. The detail stats row now carries five figures; widget-test
   surface is 800x600, so a 360 dp phone relies on the FittedBox scale-down
   (flagged for the device check when a build is next allowed).
+## 2026-12-09 — Devin — fix/plan-next-up
+
+- Task: Next up went stale while the app stayed open — "now" was read once
+  at build, so at 10:05 the card still named a 09:00 block.
+- Changed: `lib/core/time/clock.dart` (MinuteTicker + `minuteTicks` +
+  `nowTickProvider`: emits now, then at each next minute boundary, cancels its
+  timer in `ref.onDispose`); `lib/features/plan/providers/plan_providers.dart`
+  (`planNowProvider`, tick-derived `planTodayProvider` / `planNowMinuteProvider`,
+  `nextUpProvider` combines data with the tick and so never flickers back to
+  loading); tests: `test/core/time/minute_ticks_test.dart` (new) and new cases
+  in `test/features/plan/plan_providers_test.dart` (midnight rollover) and
+  `test/features/plan/plan_screens_test.dart` (Next up moves on by itself).
+- Commits: this entry's commit
+- Checks: analyze ✅ · tests 293 passed · build not run (docs/logic fix, no
+  APK per this task) · installed ❌ (not requested)
+- Notes / assumptions / left undone: fake async only, no sleeps — tests advance
+  `tester.pump(Duration)` with a mutable clock override and unmount before the
+  drift teardown; no `pumpAndSettle` while the tick is live. UTC minute
+  boundaries equal Kathmandu ones (UTC+5:45 is a whole number of minutes).
+  Other screens still read `clockProvider` once (screenshot/refresh level), a
+  tick for them is deliberately out of scope.
 
 ## 2026-12-08 — Devin — phase/5-plan (final review + ship)
 

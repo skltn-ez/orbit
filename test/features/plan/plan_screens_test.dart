@@ -470,4 +470,56 @@ void main() {
       await disposeApp(tester);
     });
   });
+
+  group('next up while the app stays open', () {
+    testWidgets('moves on by itself once a block has started', (tester) async {
+      // 08:59 NPT, Wed 2026-03-11 — Assembly starts in one minute.
+      var now = DateTime.utc(2026, 3, 11, 2, 59);
+      await plan.addEvent(
+        name: 'Assembly',
+        kind: 'class',
+        day: today,
+        startMinute: 540, // 09:00
+        endMinute: 570,
+      );
+      await plan.addEvent(
+        name: 'Gym',
+        kind: 'training',
+        day: today,
+        startMinute: 1095, // 18:15
+        endMinute: 1155,
+      );
+
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => now),
+          ],
+          child: const MaterialApp(home: Scaffold(body: PlanScreen())),
+        ),
+      );
+      // No pumpAndSettle: the minute tick never settles. Pump a few frames
+      // until the first drift emission reaches the card.
+      final assembly = find.text('Next up · Assembly 09:00');
+      for (var i = 0; i < 20 && assembly.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(assembly, findsOneWidget);
+
+      // 09:05 NPT — Assembly has started; only the minute tick can notice.
+      now = DateTime.utc(2026, 3, 11, 3, 20);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('Next up · Gym 18:15'), findsOneWidget);
+
+      // Unmount first so the provider disposes and cancels the tick timer,
+      // then close the database (DECISIONS #21).
+      await disposeApp(tester);
+    });
+  });
 }
