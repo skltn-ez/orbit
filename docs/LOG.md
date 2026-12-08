@@ -13,6 +13,31 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Devin — ship/phase-7-motion
+
+- Task: review, fix and ship Freepi's Phase 7 motion + consistency work as
+  v0.13.0 (0.13.0+21). Branch `ship/phase-7-motion` off
+  `origin/feat/motion-polish`.
+- Changed:
+  - Review fix: `HabitLogSheet._save` now fires
+    `HapticFeedback.lightImpact` on the not-done -> done edge for today's
+    scheduled habit (same rule as `HabitTile._onTap`); `_clear` never
+    vibrates. Previously only the tile tap paths vibrated.
+  - `test/core/widgets/appear_on_mount_test.dart`: new test — a newly
+    keyed row animates its entrance while existing keyed rows stay
+    settled (covers review item 2).
+  - `pubspec.yaml` -> `0.13.0+21`; STATUS updated: Phase 7 done, next is
+    3-4 days of real use, no new features.
+- Commits: 0847bc4 (review fix); version bump + this entry in the ship
+  commit.
+- Checks: `scripts/check.ps1 -Install` — see report.
+- Notes / assumptions / left undone: the single skipped test is the live
+  OpenRouter smoke test (`ORBIT_TEST_OPENROUTER_KEY` unset) — still
+  intentionally skipped. Heatmap "cells fade in" is implemented as one
+  250 ms fade of the whole grid (`AppearOnMount` with `slidePixels: 0`),
+  not per-cell stagger — inside the <= 400 ms budget. Empty-state wording
+  left for the owner per `docs/phase7/CONSISTENCY.md`.
+
 ## 2026-12-09 — Claude — feat/motion-polish
 
 - Task: Phase 7 polish — motion foundation, applied motion, list/route
