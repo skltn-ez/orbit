@@ -120,16 +120,25 @@ Stream<(List<PlanItemInfo>, List<PlanEventInfo>)> _allPlanData(
   );
 }
 
-/// Today's 'YYYY-MM-DD' day key in Kathmandu.
+/// The instant the Plan tab treats as "now" — from [nowTickProvider], so it
+/// advances on its own while the app stays open (falling back to the clock on
+/// the first frame, before the tick has emitted).
+final planNowProvider = Provider<DateTime>(
+  (ref) =>
+      ref.watch(nowTickProvider).value ?? ref.watch(clockProvider)(),
+);
+
+/// Today's 'YYYY-MM-DD' day key in Kathmandu — follows [planNowProvider], so
+/// the day view rolls over to the new day at midnight without a restart.
 final planTodayProvider = Provider<String>(
-  (ref) => KathmanduDay.dayKey(ref.watch(clockProvider)()),
+  (ref) => KathmanduDay.dayKey(ref.watch(planNowProvider)),
 );
 
 /// Minutes since midnight (0..1440) of the injected clock, Kathmandu wall
 /// time. The engine never reads a clock; this is the only place "now" is
 /// turned into a minute of day.
 final planNowMinuteProvider = Provider<int>((ref) {
-  final now = orbitNow(ref.watch(clockProvider)());
+  final now = orbitNow(ref.watch(planNowProvider));
   return minutesOfDayOf(now.hour, now.minute);
 });
 
@@ -187,13 +196,22 @@ final weekPlanProvider = StreamProvider.family<List<PlanOccurrence>, String>((
 
 /// The next thing today that has not started yet, or null when the day is
 /// over. Never looks at another day (engine rule).
+///
+/// Re-evaluates on every [nowTickProvider] tick (the data stream re-emits the
+/// last rows, so the card never flickers back to a loading state), which is
+/// what stops "Next up" from naming a block that has already started.
 final nextUpProvider = StreamProvider<PlanOccurrence?>((ref) {
   final repo = ref.watch(planRepositoryProvider);
-  final today = ref.watch(planTodayProvider);
-  final nowMinute = ref.watch(planNowMinuteProvider);
-  return _allPlanData(
-    repo,
-  ).map((data) => nextUp(data.$1, data.$2, today, nowMinute));
+  final ticks = minuteTicks(ref.watch(clockProvider));
+  return _combineLatest(_allPlanData(repo), ticks, (data, now) {
+    final wall = orbitNow(now);
+    return nextUp(
+      data.$1,
+      data.$2,
+      KathmanduDay.dayKey(now),
+      minutesOfDayOf(wall.hour, wall.minute),
+    );
+  });
 });
 
 /// An exam-kind occurrence within the next [upcomingExamWindowDays] days.

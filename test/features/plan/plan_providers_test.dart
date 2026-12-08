@@ -320,4 +320,32 @@ void main() {
     expect(container.read(planItemsProvider).value!.single.name, 'Gym');
     expect(container.read(planEventsProvider).value!.single.name, 'Exam');
   });
+
+  testWidgets('the day view rolls to the new day at midnight', (tester) async {
+    // 23:59 NPT on Wed 2026-03-11.
+    var now = DateTime.utc(2026, 3, 11, 18, 14);
+    final tickContainer = ProviderContainer(
+      overrides: [clockProvider.overrideWithValue(() => now)],
+    );
+    final seen = <String>[];
+    final sub = tickContainer.listen(
+      planTodayProvider,
+      (_, next) => seen.add(next),
+      fireImmediately: true,
+    );
+
+    await tester.pump();
+    expect(seen, ['2026-03-11']);
+
+    // 00:01 NPT, Thursday 12th — the minute tick crosses midnight.
+    now = DateTime.utc(2026, 3, 11, 18, 16);
+    await tester.pump(const Duration(minutes: 2));
+    expect(seen.last, '2026-03-12');
+
+    // Cancel the tick before the test ends: a live timer would fail as
+    // "still pending" and must not leak into the next test.
+    sub.close();
+    tickContainer.dispose();
+    await tester.pump();
+  });
 }
