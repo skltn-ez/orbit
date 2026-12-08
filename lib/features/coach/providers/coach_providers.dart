@@ -217,6 +217,18 @@ class CoachChat extends StateNotifier<CoachChatState> {
         error: error,
         noticePending: false,
       );
+    } catch (_) {
+      // Non-coach failure (platform channel, unexpected throw) — never
+      // leave the chat stuck on "sending".
+      _retryText = text;
+      state = state.copyWith(
+        status: CoachChatStatus.idle,
+        error: const CoachExceptionGeneric(
+          'Something went wrong — try again.',
+          'unexpected',
+        ),
+        noticePending: false,
+      );
     }
     // First send attempt done — the privacy notice has been shown once.
     await _markNoticeSeen();
