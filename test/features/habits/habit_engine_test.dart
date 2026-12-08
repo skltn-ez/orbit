@@ -397,6 +397,9 @@ void main() {
       // Pending today is excluded: 6 scheduled days (03-08..03-13), all done.
       expect(stats.completion7d, 1.0);
       expect(stats.completion30d, isNotNull);
+      // Today is pending, so it leaves the window: 6 of the 13 counted days
+      // are done -> 55, not close to 100.
+      expect(stats.strength, 55);
     });
 
     test('todayDone true when today logged', () {
@@ -415,6 +418,174 @@ void main() {
       final stats = computeHabitStats(h, const {}, today);
       expect(stats.todayScheduled, isFalse);
       expect(stats.todayDone, isFalse);
+    });
+  });
+
+  group('habitStrength', () {
+    // "today" is still Sat 2026-03-14; dayAgo(0) == today.
+    String dayAgo(int age) => addDays(today, -age);
+
+    int createdOn(String day) =>
+        DateTime.parse('${day}T00:00:00Z').millisecondsSinceEpoch;
+
+    /// Every age in [ages] logged with [value].
+    Map<String, int> logsFor(Iterable<int> ages, {int value = 1}) =>
+        {for (final age in ages) dayAgo(age): value};
+
+    Iterable<int> agesBelow(int n) => [for (var age = 0; age < n; age++) age];
+
+    test('table: all rule cases', () {
+      final cases =
+          <
+            ({
+              String name,
+              HabitInfo habit,
+              Map<String, int> logs,
+              int? expected,
+            })
+          >[
+            (
+              name: 'every scheduled day done -> 100',
+              habit: habit(createdAtMs: createdOn(dayAgo(13))),
+              logs: logsFor(agesBelow(14)),
+              expected: 100,
+            ),
+            (
+              name: 'no logs -> 0 (window still counts the days)',
+              habit: habit(createdAtMs: createdOn(dayAgo(13))),
+              logs: const {},
+              expected: 0,
+            ),
+            (
+              name: 'brand-new habit (no start day, no logs) -> null',
+              habit: habit(),
+              logs: const {},
+              expected: null,
+            ),
+            (
+              name: 'no scheduled days in the window -> null',
+              habit: habit(mask: 0, createdAtMs: createdOn(dayAgo(13))),
+              logs: const {},
+              expected: null,
+            ),
+            (
+              name: 'pending today is left out -> still 100',
+              habit: habit(createdAtMs: createdOn(dayAgo(13))),
+              logs: logsFor([for (var age = 1; age < 14; age++) age]),
+              expected: 100,
+            ),
+            (
+              name: 'done today counts, pending today does not',
+              habit: habit(createdAtMs: createdOn(dayAgo(11))),
+              logs: logsFor([0, 1, 2, ...agesBelow(12).where((a) => a > 3)]),
+              expected: 91,
+            ),
+            (
+              name: 'pending today: same 12 days minus today -> 89',
+              habit: habit(createdAtMs: createdOn(dayAgo(11))),
+              logs: logsFor([1, 2, ...agesBelow(12).where((a) => a > 3)]),
+              expected: 89,
+            ),
+            (
+              name: 'unscheduled days are skipped (M/W/F habit) -> 100',
+              habit: habit(mask: 1 | 4 | 16, createdAtMs: createdOn(dayAgo(13))),
+              // Scheduled ages + a stray log on an unscheduled Thursday.
+              logs: {...logsFor([1, 3, 5, 8, 10, 12]), dayAgo(2): 5},
+              expected: 100,
+            ),
+            (
+              name: 'count habit: every day 4 of 8 -> 50 (partial credit)',
+              habit: habit(
+                kind: 'count',
+                target: 8,
+                createdAtMs: createdOn(dayAgo(19)),
+              ),
+              logs: logsFor(agesBelow(20), value: 4),
+              expected: 50,
+            ),
+            (
+              name: 'a miss yesterday cannot wipe out 29 good days -> 94',
+              habit: habit(createdAtMs: createdOn(dayAgo(29))),
+              logs: logsFor(agesBelow(30).where((a) => a != 1)),
+              expected: 94,
+            ),
+            (
+              name: 'a miss 60 days ago barely matters -> 100',
+              habit: habit(createdAtMs: createdOn(dayAgo(89))),
+              logs: logsFor(agesBelow(90).where((a) => a != 60)),
+              expected: 100,
+            ),
+            (
+              name: 'window edge: a perfect 90-day run (age 89 in) -> 100',
+              habit: habit(createdAtMs: createdOn(dayAgo(89))),
+              logs: logsFor(agesBelow(90)),
+              expected: 100,
+            ),
+            (
+              name: 'window edge: history older than 90 days is trimmed -> '
+                  '100 (an untrimmed window would give 99)',
+              habit: habit(createdAtMs: createdOn(dayAgo(199))),
+              logs: logsFor(agesBelow(90)),
+              expected: 100,
+            ),
+            (
+              name: 'window edge: a dead window cannot be lifted by old days '
+                  '-> 0',
+              habit: habit(createdAtMs: createdOn(dayAgo(199))),
+              logs: logsFor([for (var age = 90; age < 200; age++) age]),
+              expected: 0,
+            ),
+            (
+              name: 'archived habit is still computable -> 94',
+              habit: habit(
+                createdAtMs: createdOn(dayAgo(29)),
+                archivedAtMs: createdOn(dayAgo(2)),
+              ),
+              logs: logsFor(agesBelow(30).where((a) => a != 1)),
+              expected: 94,
+            ),
+          ];
+
+      for (final c in cases) {
+        expect(
+          habitStrength(c.habit, c.logs, today),
+          c.expected,
+          reason: c.name,
+        );
+      }
+    });
+
+    test('one miss yesterday resets the streak but not strength', () {
+      // 30 counted days, all done except yesterday (today itself is done).
+      final h = habit(createdAtMs: createdOn(dayAgo(29)));
+      final dayLogs = logsFor(agesBelow(30).where((a) => a != 1));
+      final streaks = habitStreaks(h, dayLogs, today);
+      expect(streaks.current, 1); // the streak restarted today
+      expect(streaks.best, 28); // the run before yesterday's miss
+      expect(habitStrength(h, dayLogs, today), 94);
+    });
+
+    test('worked example from docs/phase2/STRENGTH.md -> 87', () {
+      // "Water": count habit, target 8, daily, started 15 days ago.
+      final water = habit(
+        kind: 'count',
+        target: 8,
+        createdAtMs: createdOn(dayAgo(14)),
+      );
+      final waterLogs = <String, int>{
+        ...logsFor(agesBelow(15), value: 8),
+        dayAgo(0): 8,
+        dayAgo(1): 4, // half a target
+        dayAgo(3): 0, // logged 0 = missed
+      };
+      expect(habitStrength(water, waterLogs, today), 87);
+    });
+
+    test('a habit that has not started yet -> null', () {
+      final future = habit(
+        createdAtMs: DateTime.utc(2026, 4, 1).millisecondsSinceEpoch,
+      );
+      expect(habitStrength(future, const {}, '2026-03-14'), isNull);
     });
   });
 

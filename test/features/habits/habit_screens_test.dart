@@ -6,6 +6,7 @@ import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -345,6 +346,52 @@ void main() {
 
     // Sheet closed; stats still show a streak.
     expect(find.text('Mark done'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await disposeApp(tester);
+  });
+
+  testWidgets('detail stats row shows Strength in lilac', (tester) async {
+    // Water-like count habit: 15 days, one half day and one missed day ->
+    // strength 87 (see docs/phase2/STRENGTH.md). Today is 2026-03-11.
+    final id = await seedHabit(name: 'Water', kind: 'count', target: 8);
+    for (var age = 0; age < 15; age++) {
+      final day = DateTime.utc(
+        2026,
+        3,
+        11,
+      ).subtract(Duration(days: age)).toIso8601String().substring(0, 10);
+      final value = switch (age) { 1 => 4, 3 => 0, _ => 8 };
+      await repo.upsertHabitLog(habitId: id, day: day, value: value);
+    }
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Water'));
+    await tester.pumpAndSettle();
+    expect(find.text('Water'), findsOneWidget);
+    expect(find.text('Strength'), findsOneWidget);
+    expect(find.text('87'), findsOneWidget);
+
+    final strengthText = tester.widget<Text>(find.text('87'));
+    final colors = Theme.of(
+      tester.element(find.text('Strength')),
+    ).extension<OrbitColors>();
+    expect(strengthText.style?.color, colors!.habit);
+
+    expect(tester.takeException(), isNull);
+    await disposeApp(tester);
+  });
+
+  testWidgets('detail stats row shows "-" for an unscored habit', (
+    tester,
+  ) async {
+    await seedHabit(name: 'Fresh');
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Fresh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Strength'), findsOneWidget);
+    // Strength + 7 days + 30 days are all unscored -> three dashes.
+    expect(find.text('-'), findsNWidgets(3));
     expect(tester.takeException(), isNull);
     await disposeApp(tester);
   });

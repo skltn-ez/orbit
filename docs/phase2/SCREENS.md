@@ -67,8 +67,9 @@ Route `/habit/new` and `/habit/:id/edit`. Fields:
 Route `/habit/:id`. Consumer of `habitStatsProvider` +
 `habitHeatmapProvider((habitId, weeks: 12))`:
 
-- Stats row: current streak, best streak, completion 7d/30d as whole
-  percents (`null` → "-").
+- Stats row: current streak, best streak, strength (`0..100`, lilac,
+  `null` → "-"), completion 7d/30d as whole percents (`null` → "-").
+  Strength rule: `docs/phase2/STRENGTH.md`.
 - Heatmap: Mon–Sun rows × week columns, lilac intensity 0–3 per SPEC;
   null cells dimmed (`hairline`). Cells tappable when the day is not in
   the future and not before the habit's start — opens the same log

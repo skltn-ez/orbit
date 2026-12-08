@@ -121,6 +121,13 @@ class HabitDetailScreen extends ConsumerWidget {
                           value: '${stats.bestStreak}',
                         ),
                         _Stat(
+                          label: 'Strength',
+                          value: stats.strength == null
+                              ? '-'
+                              : '${stats.strength}',
+                          color: colors.habit,
+                        ),
+                        _Stat(
                           label: '7 days',
                           value: _percent(stats.completion7d),
                         ),
@@ -225,10 +232,13 @@ class HabitDetailScreen extends ConsumerWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+  const _Stat({required this.label, required this.value, this.color});
 
   final String label;
   final String value;
+
+  /// Overrides the value colour (strength is lilac, `colors.habit`).
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -237,9 +247,14 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Text(
-            value,
-            style: text.blockNumber.copyWith(color: colors.ink),
+          // Five stats share the row: scale a wide value ("100%") down
+          // rather than overflow on a narrow phone.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: text.blockNumber.copyWith(color: color ?? colors.ink),
+            ),
           ),
           Text(
             label,

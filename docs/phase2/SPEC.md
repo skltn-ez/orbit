@@ -133,8 +133,17 @@ class HabitStats {
   final bool todayScheduled;
   final double? completion7d;   // fraction, null if no scheduled days
   final double? completion30d;
+  final int? strength;          // 0..100, null if no day counts
 }
 HabitStats computeHabitStats(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String todayDay,
+);
+
+/// Decayed 0..100 consistency score, last 90 scheduled days.
+/// Rule + worked example: docs/phase2/STRENGTH.md.
+int? habitStrength(
   HabitInfo habit,
   Map<String, int> logsByDay,
   String todayDay,
@@ -158,8 +167,9 @@ Each cell carries its `day` key so the UI can compute the weekday column.
 Built on `HabitRepository` watch streams + `clockProvider`:
 
 - `habitStatsProvider(habitId)` → `StreamProvider.family<HabitStats?, int>`
-  — current/best streak, todayDone, completion 7d/30d. Works for archived
-  habits too (their own stats stay computable).
+  — current/best streak, todayDone, completion 7d/30d, strength (shown as
+  "Strength 87" on the detail stats row, `-` when unscored). Works for
+  archived habits too (their own stats stay computable).
 - `habitHeatmapProvider((habitId, weeks))` → family stream of cells.
 - `todayHabitsSummaryProvider` → `{scheduled, done}` counts over active
   (non-archived) habits scheduled today.
