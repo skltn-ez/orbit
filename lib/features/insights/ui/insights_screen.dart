@@ -82,7 +82,7 @@ class InsightsScreen extends ConsumerWidget {
               label: const Text('What Coach sees'),
             ),
             SizedBox(height: space.space3),
-            const _CoachSoonRow(),
+            const _CoachRow(),
           ],
         ),
       ),
@@ -240,9 +240,9 @@ class _PlanCard extends StatelessWidget {
   }
 }
 
-/// Visibly disabled Coach entry — the chat itself is Phase 6b.
-class _CoachSoonRow extends StatelessWidget {
-  const _CoachSoonRow();
+/// Coach entry — opens the Phase 6b chat.
+class _CoachRow extends StatelessWidget {
+  const _CoachRow();
 
   @override
   Widget build(BuildContext context) {
@@ -251,25 +251,30 @@ class _CoachSoonRow extends StatelessWidget {
     final space = context.orbitSpace;
 
     return Semantics(
-      enabled: false,
       button: true,
-      child: OrbitCard(
-        key: const Key('insights-coach-soon'),
-        child: Row(
-          children: [
-            Icon(LucideIcons.sparkles, size: 20, color: colors.muted),
-            SizedBox(width: space.space3),
-            Expanded(
-              child: Text(
-                'Coach',
-                style: text.rowTitle.copyWith(color: colors.muted),
+      label: 'Coach',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => context.push('/insights/coach'),
+        child: OrbitCard(
+          key: const Key('insights-coach'),
+          child: Row(
+            children: [
+              Icon(LucideIcons.sparkles, size: 20, color: colors.habit),
+              SizedBox(width: space.space3),
+              Expanded(
+                child: Text(
+                  'Coach',
+                  style: text.rowTitle.copyWith(color: colors.ink),
+                ),
               ),
-            ),
-            Text(
-              'Coming soon',
-              style: text.caption.copyWith(color: colors.muted),
-            ),
-          ],
+              Icon(
+                LucideIcons.chevronRight,
+                color: colors.muted,
+                size: 18,
+              ),
+            ],
+          ),
         ),
       ),
     );

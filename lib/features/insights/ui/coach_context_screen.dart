@@ -12,14 +12,21 @@ import '../providers/insights_providers.dart';
 /// names and plan item names only — never a transaction note, a food name or
 /// a habit note.
 class CoachContextScreen extends ConsumerWidget {
-  const CoachContextScreen({super.key});
+  const CoachContextScreen({super.key, this.period});
+
+  /// When set (the Coach chat passes its own period), the preview shows
+  /// that period's context instead of the Insights tab's selected one.
+  final InsightsPeriod? period;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final contextText = ref.watch(coachContextProvider);
+    final period = this.period;
+    final contextText = period == null
+        ? ref.watch(coachContextProvider)
+        : ref.watch(coachContextForPeriodProvider(period));
 
     return Scaffold(
       backgroundColor: colors.ground,

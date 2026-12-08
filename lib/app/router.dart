@@ -6,6 +6,10 @@ import '../features/fuel/ui/weight_screen.dart';
 import '../features/habits/ui/habit_detail_screen.dart';
 import '../features/habits/ui/habit_form_screen.dart';
 import '../features/habits/ui/manage_habits_screen.dart';
+import '../features/coach/ui/coach_screen.dart';
+import '../features/coach/ui/coach_settings_screen.dart';
+import '../features/insights/engine/insights_engine.dart'
+    show InsightsPeriod;
 import '../features/insights/ui/coach_context_screen.dart';
 import '../features/insights/ui/insights_screen.dart';
 import '../features/plan/ui/plan_screen.dart';
@@ -101,11 +105,23 @@ GoRouter buildOrbitRouter() => GoRouter(
     ),
     GoRoute(
       path: '/insights/coach-context',
-      builder: (context, state) => const CoachContextScreen(),
+      builder: (context, state) => CoachContextScreen(
+        period: state.extra is InsightsPeriod
+            ? state.extra! as InsightsPeriod
+            : null,
+      ),
+    ),
+    GoRoute(
+      path: '/insights/coach',
+      builder: (context, state) => const CoachScreen(),
     ),
     GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      path: '/settings/coach',
+      builder: (context, state) => const CoachSettingsScreen(),
     ),
     GoRoute(path: '/about', builder: (context, state) => const AboutScreen()),
   ],
