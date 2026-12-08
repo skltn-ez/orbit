@@ -55,9 +55,20 @@ Template:
   top and the quick-prompt chips live in the empty state; tests
   (`coach_markdown_test.dart`, 360x640 no-overflow / bold / eye-icon
   widget tests, engine wording tests).
-- Commits: 8542040, ship/coach-polish review+version commit, this entry.
-- Checks: analyze ✅ · tests 402 passed · build/install pending ship
-  pipeline.
+- Commits: 8542040, 3370ddc (merge main), 89159a0 (review fix: restored
+  the not-medical/not-financial-advice rule the rewrite had dropped —
+  COACH_SPEC still requires it), version/docs commit, this entry.
+- Checks: secrets scan ✅ · manifest guard ✅ · analyze ✅ · tests 402
+  passed (+1 skipped live) · build ✅ · `adb install -r` ✅ · on-device:
+  Coach header shows eye icon + period chip on its own row, a real
+  reply rendered with zero asterisks (bold path covered by widget
+  tests — the model answered plain text per the new prompt), Clear
+  chat verified.
+- Review findings: markdown parser safe on nested/unclosed `**`
+  (unmatched markers stripped, no crash, no leftovers); coachContext
+  wording keeps names+numbers only — no-notes/no-food-names tests
+  intact; 360dp layout covered by a no-overflow widget test. One real
+  fix: system prompt had dropped the medical/financial-advice ban.
 - Notes / assumptions / left undone: one habit (or an all-equal field)
   now reports `weakestHabitName == null`, so the 50/50 tie test expects
   null instead of `Alpha`. Arrow keys and markdown beyond bold/bullets
