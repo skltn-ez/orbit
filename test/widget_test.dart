@@ -7,8 +7,12 @@ import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
+import 'helpers/orbit_test_harness.dart';
 
 void main() {
+  // Animations off by default: final values on the first frame, nothing
+  // left ticking (test/helpers/orbit_test_harness.dart).
+  setUp(useOrbitReducedMotion);
   testWidgets('OrbitApp shows the Today tab and the five nav items', (
     tester,
   ) async {

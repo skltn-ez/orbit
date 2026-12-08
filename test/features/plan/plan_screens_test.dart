@@ -8,9 +8,13 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/plan/data/plan_repository.dart';
 import 'package:orbit/features/plan/ui/plan_screen.dart';
+import '../../helpers/orbit_test_harness.dart';
 
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
 void main() {
+  // Animations off by default: final values on the first frame, nothing
+  // left ticking (test/helpers/orbit_test_harness.dart).
+  setUp(useOrbitReducedMotion);
   final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
   const today = '2026-03-11'; // Wednesday
 

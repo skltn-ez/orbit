@@ -10,11 +10,15 @@ import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import '../../helpers/orbit_test_harness.dart';
 
 /// Widget tests for the Phase-2b habit screens.
 /// Real drift DB in memory + fixed clock:
 /// 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
 void main() {
+  // Animations off by default: final values on the first frame, nothing
+  // left ticking (test/helpers/orbit_test_harness.dart).
+  setUp(useOrbitReducedMotion);
   final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
 
   late AppDatabase db;

@@ -7,6 +7,7 @@ import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
+import '../helpers/orbit_test_harness.dart';
 
 const _todayEmpty =
     'No habits yet — add your first one to start your day.';
@@ -45,6 +46,9 @@ Offset _slotCenter(Offset barTopLeft, int i, double barWidth) {
 }
 
 void main() {
+  // Animations off by default: final values on the first frame, nothing
+  // left ticking (test/helpers/orbit_test_harness.dart).
+  setUp(useOrbitReducedMotion);
   testWidgets('drag previews the tab under the finger, commits on release', (
     tester,
   ) async {
