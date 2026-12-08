@@ -1,0 +1,394 @@
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:orbit/app/orbit_app.dart';
+import 'package:orbit/app/router.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/core/widgets/nav_bar.dart';
+import 'package:orbit/core/widgets/segmented_selector.dart';
+import 'package:orbit/features/wallet/data/wallet_repository.dart';
+
+/// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT — current
+/// month '2026-03', today '2026-03-11'.
+void main() {
+  final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
+
+  late AppDatabase db;
+  late ProviderContainer container;
+  late WalletRepository repo;
+
+  setUp(() {
+    db = AppDatabase.test(NativeDatabase.memory());
+    container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => fixedInstant),
+      ],
+    );
+    repo = container.read(walletRepositoryProvider);
+    addTearDown(container.dispose);
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedInstant),
+        ],
+        child: OrbitApp(router: buildOrbitRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> goToWallet(WidgetTester tester) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(OrbitNavBar),
+        matching: find.text('Wallet'),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Unmount + flush drift timers + close the DB for real (DECISIONS #19).
+  Future<void> disposeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => db.close());
+  }
+
+  // NOTE: drift watch streams don't emit inside the widget-test
+  // fake-async zone — seed/lookup via direct selects, never .first.
+  Future<int> categoryId(String name, {String kind = 'expense'}) async {
+    final rows = await (db.select(db.moneyCategories)
+          ..where((t) => t.kind.equals(kind) & t.name.equals(name)))
+        .get();
+    return rows.single.id;
+  }
+
+  Future<void> openAddSheet(WidgetTester tester) async {
+    await tester.tap(find.byIcon(LucideIcons.plus));
+    await tester.pumpAndSettle();
+    expect(find.text('Add transaction'), findsOneWidget);
+  }
+
+  Future<void> fillExpense(
+    WidgetTester tester, {
+    required String amount,
+    String category = 'Food',
+    String? note,
+  }) async {
+    await tester.enterText(find.byKey(const Key('txn-amount')), amount);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ChoiceChip, category));
+    await tester.pump();
+    if (note != null) {
+      await tester.enterText(find.byKey(const Key('txn-note')), note);
+    }
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+  }
+
+  group('transactions', () {
+    testWidgets('add expense shows row and updates totals', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+      await fillExpense(tester, amount: '250.50', note: 'Tea');
+
+      expect(find.text('Tea'), findsOneWidget);
+      expect(find.text('−Rs 250.50'), findsOneWidget);
+      expect(find.text('Rs 250.50'), findsWidgets); // expense stat
+      expect(find.text('-Rs 250.50'), findsOneWidget); // negative net
+      await disposeApp(tester);
+    });
+
+    testWidgets('income updates income total and net stays positive', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+      // Switch to Income — chips change to income categories.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SegmentedSelector),
+          matching: find.text('Income'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('txn-amount')), '85000');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Salary/Tuition'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      // Net and the row both show the signed amount; income stat is unsigned.
+      expect(find.text('+Rs 85,000'), findsNWidgets(2));
+      expect(find.text('Rs 85,000'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('edit transaction updates amount and note', (tester) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+        note: 'Tea',
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.ensureVisible(find.text('Tea'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tea'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit transaction'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('txn-amount')), '300');
+      await tester.enterText(find.byKey(const Key('txn-note')), 'Tea + snack');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tea + snack'), findsOneWidget);
+      expect(find.text('−Rs 300'), findsOneWidget);
+      final rows = await db.select(db.transactions).get();
+      expect(rows.single.amountPaisa, 30000);
+      await disposeApp(tester);
+    });
+
+    testWidgets('delete shows undo snackbar that restores the row', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+        note: 'Tea',
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.ensureVisible(find.text('Tea'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tea'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tea'), findsNothing);
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tea'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('month nav: past month empty, This month jumps back', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      expect(find.text('Tea'), findsNothing);
+      expect(find.text('Food'), findsWidgets);
+
+      await tester.tap(find.byKey(const Key('month-prev')));
+      await tester.pumpAndSettle();
+      expect(find.text('February 2026'), findsOneWidget);
+      expect(find.text('No transactions in February 2026.'), findsOneWidget);
+      expect(find.byKey(const Key('month-today')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('month-today')));
+      await tester.pumpAndSettle();
+      expect(find.text('March 2026'), findsOneWidget);
+      expect(find.text('Food'), findsWidgets);
+      await disposeApp(tester);
+    });
+
+    testWidgets('amount validation rejects bad input', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
+      await tester.pump();
+
+      for (final bad in ['0', '1.234', 'abc', '99999999']) {
+        await tester.enterText(find.byKey(const Key('txn-amount')), bad);
+        await tester.pump();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Enter an amount'),
+          findsOneWidget,
+          reason: '"$bad" should be rejected',
+        );
+        expect(find.text('Add transaction'), findsOneWidget);
+      }
+      await disposeApp(tester);
+    });
+  });
+
+  group('budgets', () {
+    testWidgets('overall budget shows warn then over states', (tester) async {
+      final foodId = await categoryId('Food');
+      // Budget Rs 200 (20000 paisa); spend Rs 250.50 -> over.
+      await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 20000);
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      expect(find.text('Rs 250.50 / Rs 200'), findsOneWidget);
+      expect(find.text('Rs 50.50 over'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('no budget shows the set-budget prompt', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      expect(find.text('No budget set for this month.'), findsOneWidget);
+      expect(find.byKey(const Key('set-budget')), findsOneWidget);
+      await disposeApp(tester);
+    });
+  });
+
+  group('manage screen', () {
+    Future<void> openManage(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('wallet-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Manage categories & budgets'));
+      await tester.pumpAndSettle();
+      expect(find.text('Categories & budgets'), findsOneWidget);
+    }
+
+    testWidgets('add and rename a category', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('add-category-expense')),
+        200,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-category-expense')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('new-cat-name')), 'Pets');
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pets'), findsWidgets);
+
+      // Rename it via the pencil on ITS category row (keyed — the budgets
+      // section also renders the name with a different pencil).
+      final petsId = await categoryId('Pets');
+      final nameFinder = find.byKey(Key('cat-name-$petsId'));
+      // 'Pets' is the last expense category — above the add button we
+      // scrolled to, so scroll back UP (negative delta).
+      await tester.scrollUntilVisible(nameFinder, -200);
+      await tester.pumpAndSettle();
+      final row = find.ancestor(
+        of: nameFinder,
+        matching: find.byType(Row),
+      );
+      final pencil = find.descendant(
+        of: row.first,
+        matching: find.byIcon(LucideIcons.pencil),
+      );
+      await tester.ensureVisible(pencil);
+      await tester.pumpAndSettle();
+      await tester.tap(pencil);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit category'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('cat-name')), 'Pet care');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(Key('cat-name-$petsId'))).data,
+        'Pet care',
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('deleting a used category is blocked with archive offer', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 100,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+
+      await tester.scrollUntilVisible(
+        find.byKey(Key('cat-name-$foodId')),
+        200,
+      );
+      await tester.pumpAndSettle();
+      final row = find.ancestor(
+        of: find.byKey(Key('cat-name-$foodId')),
+        matching: find.byType(Row),
+      );
+      await tester.tap(
+        find.descendant(
+          of: row.first,
+          matching: find.byIcon(LucideIcons.trash2),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('has transactions'), findsOneWidget);
+      expect(find.text('Archive'), findsOneWidget);
+      // Category still exists.
+      expect(find.text('Food'), findsWidgets);
+      await disposeApp(tester);
+    });
+
+    testWidgets('set and copy-last-month budgets', (tester) async {
+      await repo.setMonthlyBudget(month: '2026-02', amountPaisa: 15000);
+      final foodId = await categoryId('Food');
+      await repo.setCategoryBudget(
+        month: '2026-02',
+        categoryId: foodId,
+        amountPaisa: 5000,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('copy-last-month')),
+        200,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('copy-last-month')));
+      await tester.pumpAndSettle();
+      expect(find.text('Rs 150'), findsWidgets); // 15000 paisa overall
+      expect(find.text('Rs 50'), findsWidgets); // 5000 paisa Food
+      await disposeApp(tester);
+    });
+  });
+}

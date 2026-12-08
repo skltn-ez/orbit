@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/core/time/kathmandu_day.dart';
 import 'package:orbit/features/wallet/engine/wallet_engine.dart';
 
 TransactionInfo tx(
@@ -41,6 +42,22 @@ void main() {
     test('monthLabel', () {
       expect(monthLabel('2026-03'), 'March 2026');
       expect(monthLabel('2025-12'), 'December 2025');
+    });
+
+    test('Kathmandu month boundary: UTC instant maps to the NPT month', () {
+      // 2026-03-31 18:30 UTC = 2026-04-01 00:15 NPT -> April.
+      expect(
+        KathmanduDay.monthKey(DateTime.utc(2026, 3, 31, 18, 30)),
+        '2026-04',
+      );
+      // 2026-03-31 18:10 UTC = 2026-03-31 23:55 NPT -> still March.
+      expect(
+        KathmanduDay.monthKey(DateTime.utc(2026, 3, 31, 18, 10)),
+        '2026-03',
+      );
+      // And the transaction day key agrees with the month key.
+      final instant = DateTime.utc(2026, 3, 31, 18, 30);
+      expect(KathmanduDay.dayKey(instant), '2026-04-01');
     });
   });
 

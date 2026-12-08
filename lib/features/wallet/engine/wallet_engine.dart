@@ -150,16 +150,25 @@ int daysInMonth(String month) {
 List<String> monthDays(String month) {
   final count = daysInMonth(month);
   return [
-    for (var d = 1; d <= count; d++)
-      '$month-${d.toString().padLeft(2, '0')}',
+    for (var d = 1; d <= count; d++) '$month-${d.toString().padLeft(2, '0')}',
   ];
 }
 
 /// '2026-03' -> 'March 2026'.
 String monthLabel(String month) {
   const names = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
   final d = _monthStart(month);
   return '${names[d.month - 1]} ${d.year}';
@@ -230,8 +239,8 @@ BudgetUsage budgetUsage(int spentPaisa, int? limitPaisa) {
   final state = ratio >= 1.0
       ? BudgetState.over
       : ratio >= 0.8
-          ? BudgetState.warn
-          : BudgetState.ok;
+      ? BudgetState.warn
+      : BudgetState.ok;
   return BudgetUsage(
     spent: spentPaisa,
     limit: limitPaisa,
@@ -243,10 +252,7 @@ BudgetUsage budgetUsage(int spentPaisa, int? limitPaisa) {
 
 /// Expense spend per day of [month], ascending — one value per calendar
 /// day (0 for days without spend). For the summary chart.
-List<DailySpend> dailySpendSeries(
-  List<TransactionInfo> entries,
-  String month,
-) {
+List<DailySpend> dailySpendSeries(List<TransactionInfo> entries, String month) {
   final byDay = <String, int>{};
   for (final e in entries) {
     if (e.kind != 'expense' || !_inMonth(e.day, month)) continue;
@@ -263,10 +269,7 @@ List<DailySpend> dailySpendSeries(
 // ---------------------------------------------------------------------------
 
 /// Expense totals for [month] vs [addMonths(month, -1)].
-MonthComparison compareMonths(
-  List<TransactionInfo> entries,
-  String month,
-) {
+MonthComparison compareMonths(List<TransactionInfo> entries, String month) {
   final previous = addMonths(month, -1);
   var current = 0;
   var prev = 0;

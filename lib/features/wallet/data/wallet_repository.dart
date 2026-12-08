@@ -169,6 +169,15 @@ class WalletRepository {
         .watchSingleOrNull();
   }
 
+  /// One-shot read of the budget for [month] — used by copy-last-month,
+  /// where a watch stream's first emission is not guaranteed.
+  Future<MonthlyBudget?> getMonthlyBudget(String month) {
+    return (_db.select(_db.monthlyBudgets)
+          ..where((t) => t.month.equals(month))
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
   /// Sets (or replaces) the budget for [month] ('YYYY-MM').
   Future<void> setMonthlyBudget({
     required String month,
@@ -192,6 +201,13 @@ class WalletRepository {
   }
 
   // ---- per-category budgets (schema v3) ----
+
+  /// One-shot read of per-category budgets for [month].
+  Future<List<CategoryBudget>> getCategoryBudgets(String month) {
+    return (_db.select(_db.categoryBudgets)
+          ..where((t) => t.month.equals(month)))
+        .get();
+  }
 
   /// All per-category budgets for [month] ('YYYY-MM').
   Stream<List<CategoryBudget>> watchCategoryBudgets(String month) {

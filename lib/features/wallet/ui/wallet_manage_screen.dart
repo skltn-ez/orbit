@@ -161,6 +161,7 @@ class _CategoryRow extends ConsumerWidget {
               Expanded(
                 child: Text(
                   category.name,
+                  key: Key('cat-name-${category.id}'),
                   style: text.body.copyWith(
                     color: archived ? colors.muted : colors.ink,
                   ),
@@ -548,8 +549,8 @@ class _BudgetsSection extends ConsumerWidget {
   Future<void> _copyLastMonth(BuildContext context, WidgetRef ref) async {
     final repo = ref.read(walletRepositoryProvider);
     final previous = addMonths(month, -1);
-    final prevOverall = await repo.watchMonthlyBudget(previous).first;
-    final prevCats = await repo.watchCategoryBudgets(previous).first;
+    final prevOverall = await repo.getMonthlyBudget(previous);
+    final prevCats = await repo.getCategoryBudgets(previous);
     if (prevOverall != null) {
       await repo.setMonthlyBudget(
         month: month,

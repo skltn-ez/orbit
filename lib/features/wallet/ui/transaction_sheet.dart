@@ -78,19 +78,17 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     super.dispose();
   }
 
-  List<MoneyCategory> _categoriesFor(String kind) {
-    final cats = ref.read(walletCategoriesProvider).value ?? const [];
-    return [
-      for (final c in cats)
-        if (c.kind == kind) c,
-    ];
-  }
+  List<MoneyCategory> _categoriesFor(
+    String kind,
+    List<MoneyCategory> all,
+  ) => [for (final c in all) if (c.kind == kind) c];
 
   void _setKind(String kind) {
     setState(() {
       _kind = kind;
       // The old category may belong to the other kind — reset if so.
-      final valid = _categoriesFor(kind).any((c) => c.id == _categoryId);
+      final all = ref.read(walletCategoriesProvider).value ?? const [];
+      final valid = _categoriesFor(kind, all).any((c) => c.id == _categoryId);
       if (!valid) _categoryId = null;
       _error = null;
     });
@@ -136,8 +134,26 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   Future<void> _delete() async {
     final existing = widget.existing;
     if (existing == null) return;
-    await ref.read(walletRepositoryProvider).deleteTransaction(existing.id);
+    // Grab the messenger before popping — the sheet's context dies with it.
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = ref.read(walletRepositoryProvider);
+    await repo.deleteTransaction(existing.id);
     if (mounted) Navigator.of(context).pop();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Transaction deleted'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => repo.addTransaction(
+            day: existing.day,
+            amountPaisa: existing.amountPaisa,
+            kind: existing.kind,
+            categoryId: existing.categoryId,
+            note: existing.note,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -147,7 +163,9 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     final today = KathmanduDay.dayKey(ref.watch(clockProvider)());
-    final categories = _categoriesFor(_kind);
+    final allCategories =
+        ref.watch(walletCategoriesProvider).value ?? const <MoneyCategory>[];
+    final categories = _categoriesFor(_kind, allCategories);
 
     return Padding(
       padding: EdgeInsets.only(
