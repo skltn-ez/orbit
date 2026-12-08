@@ -52,14 +52,12 @@ class WalletRepository {
   }
 
   Future<void> archiveCategory(int id) {
-    return (_db.update(_db.moneyCategories)
-          ..where((t) => t.id.equals(id)))
+    return (_db.update(_db.moneyCategories)..where((t) => t.id.equals(id)))
         .write(MoneyCategoriesCompanion(archivedAt: Value(_nowMs)));
   }
 
   Future<void> unarchiveCategory(int id) {
-    return (_db.update(_db.moneyCategories)
-          ..where((t) => t.id.equals(id)))
+    return (_db.update(_db.moneyCategories)..where((t) => t.id.equals(id)))
         .write(const MoneyCategoriesCompanion(archivedAt: Value(null)));
   }
 
@@ -70,33 +68,28 @@ class WalletRepository {
     String? icon,
     int? sortOrder,
   }) {
-    return (_db.update(_db.moneyCategories)
-          ..where((t) => t.id.equals(id)))
-        .write(
-          MoneyCategoriesCompanion(
-            name: name == null ? const Value.absent() : Value(name),
-            icon: icon == null ? const Value.absent() : Value(icon),
-            sortOrder: sortOrder == null
-                ? const Value.absent()
-                : Value(sortOrder),
-          ),
-        );
+    return (_db.update(
+      _db.moneyCategories,
+    )..where((t) => t.id.equals(id))).write(
+      MoneyCategoriesCompanion(
+        name: name == null ? const Value.absent() : Value(name),
+        icon: icon == null ? const Value.absent() : Value(icon),
+        sortOrder: sortOrder == null ? const Value.absent() : Value(sortOrder),
+      ),
+    );
   }
 
   /// Hard delete — fails (restrict) while transactions reference it.
   Future<void> deleteCategory(int id) {
-    return (_db.delete(_db.moneyCategories)
-          ..where((t) => t.id.equals(id)))
-        .go();
+    return (_db.delete(
+      _db.moneyCategories,
+    )..where((t) => t.id.equals(id))).go();
   }
 
   // ---- transactions ----
 
   /// Transactions, newest day first; optionally one day or one kind.
-  Stream<List<Transaction>> watchTransactions({
-    String? day,
-    String? kind,
-  }) {
+  Stream<List<Transaction>> watchTransactions({String? day, String? kind}) {
     final query = _db.select(_db.transactions)
       ..orderBy([
         (t) => OrderingTerm.desc(t.day),
@@ -130,13 +123,16 @@ class WalletRepository {
         );
   }
 
+  /// Updates a transaction. Null scalar params mean "leave unchanged".
+  /// [note] is a drift [Value] so callers can clear it with
+  /// `const Value(null)` — same convention as `updateFoodEntry`.
   Future<void> updateTransaction(
     int id, {
     String? day,
     int? amountPaisa,
     String? kind,
     int? categoryId,
-    String? note,
+    Value<String?>? note,
   }) {
     return (_db.update(_db.transactions)..where((t) => t.id.equals(id))).write(
       TransactionsCompanion(
@@ -148,7 +144,7 @@ class WalletRepository {
         categoryId: categoryId == null
             ? const Value.absent()
             : Value(categoryId),
-        note: note == null ? const Value.absent() : Value(note),
+        note: note ?? const Value.absent(),
       ),
     );
   }
@@ -161,9 +157,9 @@ class WalletRepository {
 
   /// All budgets keyed by 'YYYY-MM'.
   Stream<List<MonthlyBudget>> watchMonthlyBudgets() {
-    return (_db.select(_db.monthlyBudgets)
-          ..orderBy([(t) => OrderingTerm.asc(t.month)]))
-        .watch();
+    return (_db.select(
+      _db.monthlyBudgets,
+    )..orderBy([(t) => OrderingTerm.asc(t.month)])).watch();
   }
 
   Stream<MonthlyBudget?> watchMonthlyBudget(String month) {
@@ -190,18 +186,18 @@ class WalletRepository {
   }
 
   Future<void> deleteMonthlyBudget(String month) {
-    return (_db.delete(_db.monthlyBudgets)
-          ..where((t) => t.month.equals(month)))
-        .go();
+    return (_db.delete(
+      _db.monthlyBudgets,
+    )..where((t) => t.month.equals(month))).go();
   }
 
   // ---- per-category budgets (schema v3) ----
 
   /// All per-category budgets for [month] ('YYYY-MM').
   Stream<List<CategoryBudget>> watchCategoryBudgets(String month) {
-    return (_db.select(_db.categoryBudgets)
-          ..where((t) => t.month.equals(month)))
-        .watch();
+    return (_db.select(
+      _db.categoryBudgets,
+    )..where((t) => t.month.equals(month))).watch();
   }
 
   /// Sets (or replaces) the budget for [categoryId] in [month].
@@ -226,10 +222,9 @@ class WalletRepository {
     required String month,
     required int categoryId,
   }) {
-    return (_db.delete(_db.categoryBudgets)
-          ..where(
-            (t) => t.month.equals(month) & t.categoryId.equals(categoryId),
-          ))
+    return (_db.delete(_db.categoryBudgets)..where(
+          (t) => t.month.equals(month) & t.categoryId.equals(categoryId),
+        ))
         .go();
   }
 }

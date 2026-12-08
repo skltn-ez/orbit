@@ -86,8 +86,9 @@ final walletCategoriesProvider = StreamProvider<List<MoneyCategory>>(
 
 /// All categories including archived (manage screen).
 final allWalletCategoriesProvider = StreamProvider<List<MoneyCategory>>(
-  (ref) =>
-      ref.watch(walletRepositoryProvider).watchCategories(includeArchived: true),
+  (ref) => ref
+      .watch(walletRepositoryProvider)
+      .watchCategories(includeArchived: true),
 );
 
 /// Everything the Wallet tab needs for one viewed month.
@@ -145,11 +146,8 @@ final walletMonthProvider = StreamProvider.family<WalletMonth, String>((
       repo.watchCategories(kind: 'expense'),
       (catBudgets, cats) => (catBudgets: catBudgets, cats: cats),
     ),
-    (budget, inner) => (
-      budget: budget,
-      catBudgets: inner.catBudgets,
-      cats: inner.cats,
-    ),
+    (budget, inner) =>
+        (budget: budget, catBudgets: inner.catBudgets, cats: inner.cats),
   );
   return _combineLatest(
     repo.watchTransactions(),
@@ -195,6 +193,30 @@ final walletMonthProvider = StreamProvider.family<WalletMonth, String>((
     );
   });
 });
+
+/// Budget rows for the manage screen: overall limit + per-category map.
+class WalletManageBudgets {
+  const WalletManageBudgets({
+    required this.overallPaisa,
+    required this.categoryPaisa,
+  });
+
+  final int? overallPaisa;
+  final Map<int, int> categoryPaisa;
+}
+
+final walletBudgetsManageProvider =
+    StreamProvider.family<WalletManageBudgets, String>((ref, month) {
+      final repo = ref.watch(walletRepositoryProvider);
+      return _combineLatest(
+        repo.watchMonthlyBudget(month),
+        repo.watchCategoryBudgets(month),
+        (overall, cats) => WalletManageBudgets(
+          overallPaisa: overall?.amountPaisa,
+          categoryPaisa: {for (final c in cats) c.categoryId: c.amountPaisa},
+        ),
+      );
+    });
 
 /// Current month key in Kathmandu time.
 final currentMonthProvider = Provider<String>(
