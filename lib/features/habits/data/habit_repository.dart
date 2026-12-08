@@ -48,10 +48,11 @@ class HabitRepository {
     // New habits go to the end of the list unless an explicit order is given.
     var order = sortOrder;
     if (order == null) {
-      final maxOrder = await (_db.selectOnly(_db.habits)
-            ..addColumns([_db.habits.sortOrder.max()]))
-          .getSingle()
-          .then((row) => row.read(_db.habits.sortOrder.max()));
+      final maxOrder =
+          await (_db.selectOnly(_db.habits)
+                ..addColumns([_db.habits.sortOrder.max()]))
+              .getSingle()
+              .then((row) => row.read(_db.habits.sortOrder.max()));
       order = (maxOrder ?? -1) + 1;
     }
     return _db
@@ -100,9 +101,7 @@ class HabitRepository {
         scheduleMask: scheduleMask == null
             ? const Value.absent()
             : Value(scheduleMask),
-        sortOrder: sortOrder == null
-            ? const Value.absent()
-            : Value(sortOrder),
+        sortOrder: sortOrder == null ? const Value.absent() : Value(sortOrder),
       ),
     );
   }
@@ -155,7 +154,7 @@ class HabitRepository {
         .watch();
   }
 
-  /// Logs for a habit within an inclusive day range.
+  /// Logs for one habit within an inclusive day range.
   Stream<List<HabitLog>> watchHabitLogsBetween(
     int habitId,
     String fromDay,
@@ -169,6 +168,17 @@ class HabitRepository {
                 t.day.isSmallerOrEqualValue(toDay),
           )
           ..orderBy([(t) => OrderingTerm.asc(t.day)]))
+        .watch();
+  }
+
+  /// Every habit log at once, oldest day first. The Insights tab summarises
+  /// all habits together and habit strength looks 90 days back, so it needs
+  /// the whole table rather than one habit at a time.
+  Stream<List<HabitLog>> watchAllHabitLogs() {
+    return (_db.select(_db.habitLogs)..orderBy([
+          (t) => OrderingTerm.asc(t.day),
+          (t) => OrderingTerm.asc(t.habitId),
+        ]))
         .watch();
   }
 
@@ -200,8 +210,6 @@ class HabitRepository {
 }
 
 final habitRepositoryProvider = Provider<HabitRepository>(
-  (ref) => HabitRepository(
-    ref.watch(appDatabaseProvider),
-    ref.watch(clockProvider),
-  ),
+  (ref) =>
+      HabitRepository(ref.watch(appDatabaseProvider), ref.watch(clockProvider)),
 );
