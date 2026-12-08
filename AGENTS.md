@@ -75,6 +75,9 @@ design source of truth). Repo: github.com/skltn-ez/orbit.
 2. `flutter build apk --release --split-per-abi`.
 3. `adb install -r` on the phone — NEVER `adb uninstall`, `pm clear` or
    anything that wipes app data; if install fails, log it and continue.
+   Device rule: on-device checks must leave no trace — delete anything
+   you add on the phone to verify a flow (test backups, picked files,
+   temp artifacts), and say so in the report.
 4. GitHub release on skltn-ez/orbit with `gh release create --prerelease`.
 5. Push.
 
