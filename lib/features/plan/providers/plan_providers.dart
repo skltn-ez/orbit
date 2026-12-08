@@ -33,7 +33,8 @@ export '../engine/plan_engine.dart'
 export '../../habits/engine/habit_engine.dart'
     show addDays, mondayOfWeek, weekdayOf;
 
-PlanItemInfo _itemInfo(PlanItem i) => PlanItemInfo(
+/// Adapts a `plan_items` row to the engine's value class.
+PlanItemInfo planItemInfoOf(PlanItem i) => PlanItemInfo(
   id: i.id,
   name: i.name,
   kind: i.kind,
@@ -48,7 +49,8 @@ PlanItemInfo _itemInfo(PlanItem i) => PlanItemInfo(
   sortOrder: i.sortOrder,
 );
 
-PlanEventInfo _eventInfo(PlanEvent e) => PlanEventInfo(
+/// Adapts a `plan_events` row to the engine's value class.
+PlanEventInfo planEventInfoOf(PlanEvent e) => PlanEventInfo(
   id: e.id,
   name: e.name,
   kind: e.kind,
@@ -112,8 +114,8 @@ Stream<(List<PlanItemInfo>, List<PlanEventInfo>)> _allPlanData(
     repo.watchItems(includeArchived: true),
     repo.watchEvents(),
     (items, events) => (
-      [for (final i in items) _itemInfo(i)],
-      [for (final e in events) _eventInfo(e)],
+      [for (final i in items) planItemInfoOf(i)],
+      [for (final e in events) planEventInfoOf(e)],
     ),
   );
 }
