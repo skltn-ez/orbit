@@ -98,4 +98,63 @@ void main() {
     expect(opacityOf(tester), 1);
     expect(offsetY(tester), closeTo(0, 0.001));
   });
+
+  testWidgets('a newly keyed row animates while existing rows stay settled', (
+    tester,
+  ) async {
+    useOrbitMotion(true);
+    var extra = false;
+    late StateSetter setHost;
+    await tester.pumpWidget(
+      frame(
+        animationsEnabled: true,
+        child: StatefulBuilder(
+          builder: (context, setState) {
+            setHost = setState;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AppearOnMount(
+                  key: ValueKey('a'),
+                  child: Text('row a'),
+                ),
+                const AppearOnMount(
+                  key: ValueKey('b'),
+                  child: Text('row b'),
+                ),
+                if (extra)
+                  const AppearOnMount(
+                    key: ValueKey('c'),
+                    child: Text('row c'),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 260));
+
+    // Insert a third row: it starts its own entrance, the first two do not
+    // replay theirs.
+    setHost(() => extra = true);
+    await tester.pump();
+
+    double opacityOfKey(String key) => tester
+        .widget<Opacity>(
+          find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .opacity;
+
+    expect(opacityOfKey('a'), 1);
+    expect(opacityOfKey('b'), 1);
+    expect(opacityOfKey('c'), 0);
+
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(opacityOfKey('c'), 1);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
 }
