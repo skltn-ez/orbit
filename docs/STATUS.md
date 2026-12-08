@@ -4,6 +4,11 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Phase 6a (Insights, no AI) — **on `phase/6a-insights`, not merged yet**:
+  `docs/phase6/INSIGHTS_SPEC.md`, pure-Dart `insights_engine.dart` (+27
+  tests), combine-latest providers (+7), the Insights tab with Week /
+  30 days cards, "What Coach sees" and a disabled Coach entry (+10).
+  No schema change, no packages, no version bump.
 - Phase 5 (Plan/Calendar) — **done**, merged via PR #11, tag
   `v0.7.0-phase5`: schema v4 (`plan_items` + `plan_events`), pure-Dart
   engine, providers, Day/Week screens + add/edit sheet.
@@ -36,9 +41,12 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Backup/restore, then Phase 6 (Coach) — see `docs/ROADMAP.md`. Still open
-in Plan: Settings → Plan manage list (archive/restore) — the repository
-already exposes `getItems(includeArchived: true)` and `unarchiveItem`.
+Merge `phase/6a-insights`, then Phase 6b (the Coach chat) — see
+`docs/ROADMAP.md`; its input format is already fixed in
+`docs/phase6/INSIGHTS_SPEC.md` and shown in-app under "What Coach sees".
+Backup/restore is still open. Still open in Plan: Settings → Plan manage
+list (archive/restore) — the repository already exposes
+`getItems(includeArchived: true)` and `unarchiveItem`.
 
 ## Known issues / open items
 
