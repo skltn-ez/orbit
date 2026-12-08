@@ -22,7 +22,7 @@ import 'coach_fakes.dart';
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
 final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
 
-const testKey = 'sk-or-v1-widgetkey0123456789';
+const testKey = 'sk-or-v1-fakekey02';
 const replyText = 'Coach says: solid week.';
 
 CoachHttpResponse replyJson([String text = replyText]) => CoachHttpResponse(

@@ -19,7 +19,7 @@ void main() {
       final store = FakeCoachKeyStore();
       expect(await store.readKey(), isNull);
 
-      const key = 'sk-or-v1-abcdef1234567890';
+      const key = 'sk-or-v1-fake-7890';
       await store.writeKey(key);
       expect(await store.readKey(), key);
       expect(maskCoachKey(key), 'sk-or-…7890');
@@ -83,7 +83,7 @@ void main() {
       final dir = await Directory.systemTemp.createTemp('orbit_coach_bk');
       AppDatabase? db;
       try {
-        final key = 'sk-or-v1-SECRETKEYDO-NOT-BACKUP-0123456789';
+        final key = 'sk-or-v1-backupkey1';
         final store = FakeCoachKeyStore()..value = key;
         // The key lives ONLY in the fake secure store — the drift DB
         // knows nothing about it.

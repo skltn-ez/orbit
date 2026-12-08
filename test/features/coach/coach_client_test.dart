@@ -13,7 +13,7 @@ import 'package:orbit/features/wallet/engine/wallet_engine.dart'
 
 import 'coach_fakes.dart';
 
-const testKey = 'sk-or-v1-testkey0123456789abcdef';
+const testKey = 'sk-or-v1-fakekey01';
 
 OpenRouterCoachClient clientFor(
   FakeCoachTransport transport, {
