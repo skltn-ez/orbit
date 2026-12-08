@@ -7,13 +7,19 @@ import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/animated_number.dart';
 import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
+import '../../../core/widgets/create_menu.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
+import '../../fuel/ui/food_entry_sheet.dart';
+import '../../fuel/ui/weight_sheet.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../../habits/ui/habit_tile.dart';
+import '../../plan/ui/plan_sheet_actions.dart';
+import '../../wallet/ui/transaction_sheet.dart';
 
 /// Today — the habits section. Lilac is the owner colour of Today.
 /// All stats come from the Phase-2 providers; no streak/done math here.
@@ -50,7 +56,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               space.space5,
               space.space4,
               space.space5,
-              EmptyTabScaffold.navBarReserve,
+              // Clears the floating nav bar *and* the Create new pill above it.
+              EmptyTabScaffold.navBarReserve +
+                  AddFab.size +
+                  space.space3,
             ),
             children: [
               // Title row + settings gear
@@ -203,6 +212,50 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     ],
                   );
                 },
+              ),
+            ],
+          ),
+        ),
+        // Full-bleed so the scrim covers the screen; the pill itself is
+        // anchored where AddFab sits on the other tabs.
+        Positioned.fill(
+          child: CreateMenu(
+            color: colors.habit,
+            label: 'Create new',
+            bottom:
+                EmptyTabScaffold.navBarReserve -
+                OrbitNavBarReserve.inset +
+                OrbitNavBarReserve.gap,
+            items: [
+              CreateMenuItem(
+                icon: LucideIcons.utensils,
+                label: 'Food',
+                color: colors.food,
+                onTap: () => FoodEntrySheet.show(context, day: today),
+              ),
+              CreateMenuItem(
+                icon: LucideIcons.scale,
+                label: 'Weight',
+                color: colors.food,
+                onTap: () => WeightSheet.show(context, day: today),
+              ),
+              CreateMenuItem(
+                icon: LucideIcons.wallet,
+                label: 'Expense',
+                color: colors.money,
+                onTap: () => TransactionSheet.show(context, day: today),
+              ),
+              CreateMenuItem(
+                icon: LucideIcons.calendarPlus,
+                label: 'Plan entry',
+                color: colors.train,
+                onTap: () => openPlanSheet(context, day: today),
+              ),
+              CreateMenuItem(
+                icon: LucideIcons.repeat,
+                label: 'New habit',
+                color: colors.habit,
+                onTap: () => context.push('/habit/new'),
               ),
             ],
           ),
