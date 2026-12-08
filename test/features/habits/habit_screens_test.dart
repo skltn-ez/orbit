@@ -20,9 +20,6 @@ void main() {
   late HabitRepository repo;
 
   setUp(() {
-    // NOTE: the in-memory DB is intentionally NOT closed — db.close()
-    // awaits drift's stream-cleanup timers, which can never fire inside a
-    // widget test's fake-async zone and would hang the teardown.
     db = AppDatabase.test(NativeDatabase.memory());
     final container = ProviderContainer(
       overrides: [
@@ -47,15 +44,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Unmounts the app and flushes drift's stream-cancel timer. Must be the
-  /// last call in every testWidgets: the framework auto-unmounts after the
-  /// test body and fails on pending timers, so providers must be disposed
-  /// (and their zero-timer fired) before that happens.
+  /// Unmounts the app, flushes drift's stream-cancel timers, then closes
+  /// the DB for real. Must be the last call in every testWidgets: the
+  /// framework auto-unmounts after the test body and fails on pending
+  /// timers, so providers must be disposed (and their zero-timer fired)
+  /// before that happens. `runAsync` escapes the fake-async zone so
+  /// `db.close()` can await drift's cleanup futures (DECISIONS #19).
   Future<void> disposeApp(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     // pumpAndSettle keeps elapsing fake time until no frames are scheduled,
     // which fires every chained drift stream-cancel timer.
     await tester.pumpAndSettle();
+    await tester.runAsync(() => db.close());
   }
 
   /// The name field on the habit form (only TextField in check mode).

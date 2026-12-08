@@ -12,26 +12,28 @@ const _todayEmpty =
     'No habits yet — add your first one to start your day.';
 const _fuelEmpty = 'No meals logged — nutrition tracking arrives in Phase 3.';
 
+late AppDatabase _db;
+
 Future<void> _pumpApp(WidgetTester tester) async {
-  // In-memory DB is not closed: db.close() hangs in a widget test's
-  // fake-async zone (it awaits drift's stream-cleanup timers).
-  final db = AppDatabase.test(NativeDatabase.memory());
+  _db = AppDatabase.test(NativeDatabase.memory());
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      overrides: [appDatabaseProvider.overrideWithValue(_db)],
       child: OrbitApp(router: buildOrbitRouter()),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-/// Unmounts the app and flushes drift's stream-cancel timer. Must be the
-/// last call in every testWidgets (see habit_screens_test.dart).
+/// Unmounts the app, flushes drift's stream-cancel timers, then closes the
+/// DB for real via `runAsync` (DECISIONS #19). Must be the last call in
+/// every testWidgets (see habit_screens_test.dart).
 Future<void> _disposeApp(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
   // pumpAndSettle keeps elapsing fake time until no frames are scheduled,
   // which fires every chained drift stream-cancel timer.
   await tester.pumpAndSettle();
+  await tester.runAsync(() => _db.close());
 }
 
 Offset _slotCenter(Offset barTopLeft, int i, double barWidth) {

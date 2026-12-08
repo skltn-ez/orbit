@@ -12,8 +12,6 @@ void main() {
   testWidgets('OrbitApp shows the Today tab and the five nav items', (
     tester,
   ) async {
-    // In-memory DB is not closed: db.close() hangs in a widget test's
-    // fake-async zone (it awaits drift's stream-cleanup timers).
     final db = AppDatabase.test(NativeDatabase.memory());
     await tester.pumpWidget(
       ProviderScope(
@@ -30,8 +28,10 @@ void main() {
     }
     expect(tester.takeException(), isNull);
 
-    // Unmount + flush drift's stream-cancel timers before test end.
+    // Unmount + flush drift's stream-cancel timers, then close the DB for
+    // real via runAsync (DECISIONS #19).
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
+    await tester.runAsync(() => db.close());
   });
 }
