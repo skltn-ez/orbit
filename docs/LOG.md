@@ -39,6 +39,36 @@ Template:
   (2)._adb-tls-connect._tcp` confirmed as the real-world case the old
   regex could not parse.
 
+## 2026-12-12 — Devin — feat/coach-cards
+
+- Task: Coach replies can now ask for Orbit cards — the app draws them
+  from local data instead of the model guessing numbers.
+- Changed: `docs/phase6/COACH_CARDS.md` (spec + tag format);
+  `coach/domain/coach_card_tags.dart` (seven ids, own-line tags, unknown
+  and malformed dropped, max two, tags never shown) + tests;
+  `coachSystemPrompt` lists every id with one line each and caps a reply
+  at two cards, forbidding numbers the card already shows (all earlier
+  rules kept, incl. the not-medical/financial-advice rule);
+  `coach/ui/coach_cards.dart` maps each id to the widget its tab uses —
+  `Insights` area cards (now extracted to `insights/ui/insight_cards.dart`
+  with a `compact` height on `InsightCard`), `WeightTrendCard` over
+  `weightDashboardProvider` + `WeightChart`, `WalletSummaryCard` /
+  `WalletBudgetCard` (extracted from the Wallet tab), `PlanNextUpCard`
+  and `PlanExamCard` (extracted from Plan) — plus `coach/ui/
+  coach_reply_view.dart` to render prose and cards in one bubble; taps
+  `context.go` to `/today`, `/fuel`, `/fuel/weight`, `/wallet` or
+  `/plan`.
+- Commits: fc89725 (spec), c23020a (parser), 2b11a47 (prompt), 0fdbeaa,
+  7307d1f, 65c67ad (widget extraction), b5d0cc0 (renderer), abdb6c3
+  (tests)
+- Checks: analyze ✅ · tests 437 passed (1 live-key test skipped) ·
+  build/install not run (no APK/adb this session)
+- Notes / assumptions / left undone: no schema change and no extra
+  network traffic — cards only read providers. Cards render inside the
+  assistant bubble (78% width), so they are compact; `wallet_month` shows
+  "Nothing spent this month yet." instead of a row of zeros. No merge, no
+  tag.
+
 ## 2026-12-12 — Devin — fix/coach-polish
 
 - Task: Coach polish — no markdown package, insight-first prompt, honest
