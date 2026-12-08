@@ -9,11 +9,15 @@ import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/features/coach/domain/coach_card_tags.dart';
 import 'package:orbit/features/coach/ui/coach_cards.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
+import '../../helpers/orbit_test_harness.dart';
 
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
 final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
 
 void main() {
+  // Animations off by default: final values on the first frame, nothing
+  // left ticking (test/helpers/orbit_test_harness.dart).
+  setUp(useOrbitReducedMotion);
   late AppDatabase db;
 
   setUp(() {

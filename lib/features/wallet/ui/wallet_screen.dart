@@ -8,6 +8,7 @@ import '../../../core/money/paisa.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/add_fab.dart';
+import '../../../core/widgets/appear_on_mount.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/wallet_providers.dart';
 import 'transaction_sheet.dart';
@@ -228,7 +229,13 @@ class _WalletBody extends ConsumerWidget {
                   ),
                 ),
                 for (final t in entry.value) ...[
-                  _TransactionRow(txn: t, category: catById[t.categoryId]),
+                  AppearOnMount(
+                    key: ValueKey('txn-${t.id}'),
+                    child: _TransactionRow(
+                      txn: t,
+                      category: catById[t.categoryId],
+                    ),
+                  ),
                   SizedBox(height: space.space2),
                 ],
               ],

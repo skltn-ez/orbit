@@ -7,6 +7,9 @@ import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/animated_number.dart';
+import '../../../core/widgets/appear_on_mount.dart';
+import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../../habits/providers/habit_providers.dart';
@@ -116,26 +119,19 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                                   ],
                                 ),
                                 SizedBox(height: space.space2),
-                                Text(
-                                  '${summary.done} of ${summary.scheduled}',
+                                AnimatedNumber(
+                                  value: summary.done,
+                                  format: (v) =>
+                                      '${v.round()} of ${summary.scheduled}',
                                   style: text.blockNumber.copyWith(
                                     color: colors.ink,
                                   ),
                                 ),
                                 SizedBox(height: space.space3),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    context.orbitRadius.radiusSm,
-                                  ),
-                                  child: LinearProgressIndicator(
-                                    value: summary.done / summary.scheduled,
-                                    minHeight: 6,
-                                    backgroundColor: colors.hairline,
-                                    valueColor:
-                                        AlwaysStoppedAnimation<Color>(
-                                          colors.habit,
-                                        ),
-                                  ),
+                                AnimatedProgressBar(
+                                  value: summary.done / summary.scheduled,
+                                  color: colors.habit,
+                                  trackColor: colors.hairline,
                                 ),
                               ],
                             ),
@@ -152,10 +148,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
                       // Scheduled today
                       for (final habit in board.scheduled)
-                        HabitTile(
-                          habit: habit,
-                          day: today,
-                          log: board.logsByHabit[habit.id],
+                        AppearOnMount(
+                          key: ValueKey('habit-${habit.id}'),
+                          child: HabitTile(
+                            habit: habit,
+                            day: today,
+                            log: board.logsByHabit[habit.id],
+                          ),
                         ),
 
                       // Not scheduled today (collapsed)
@@ -192,10 +191,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         ),
                         if (_showUnscheduled)
                           for (final habit in board.unscheduled)
-                            HabitTile(
-                              habit: habit,
-                              day: today,
-                              log: board.logsByHabit[habit.id],
+                            AppearOnMount(
+                              key: ValueKey('habit-${habit.id}'),
+                              child: HabitTile(
+                                habit: habit,
+                                day: today,
+                                log: board.logsByHabit[habit.id],
+                              ),
                             ),
                       ],
                     ],

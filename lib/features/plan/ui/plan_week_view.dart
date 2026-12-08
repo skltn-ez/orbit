@@ -131,7 +131,7 @@ class _WeekDaySection extends StatelessWidget {
                 SizedBox(height: space.space1),
                 Text(
                   'Nothing planned',
-                  style: text.caption.copyWith(color: colors.muted),
+                  style: text.body.copyWith(color: colors.muted),
                 ),
               ] else
                 for (final occurrence in occurrences)

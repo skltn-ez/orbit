@@ -8,6 +8,9 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/add_fab.dart';
+import '../../../core/widgets/appear_on_mount.dart';
+import '../../../core/widgets/animated_number.dart';
+import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../data/fuel_repository.dart';
@@ -171,7 +174,12 @@ class _FuelBody extends ConsumerWidget {
               )
             else ...[
               for (final e in day.entries) ...[
-                _FoodRow(entry: e, day: selectedDay),
+                // Keyed by id: a row that is new to the list fades in once;
+                // edits and rebuilds keep the same State and stay still.
+                AppearOnMount(
+                  key: ValueKey('food-${e.id}'),
+                  child: _FoodRow(entry: e, day: selectedDay),
+                ),
                 SizedBox(height: space.space2),
               ],
             ],
@@ -212,7 +220,6 @@ class _KcalCard extends StatelessWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
     final target = day.kcalTarget;
 
     return OrbitCard(
@@ -252,12 +259,13 @@ class _KcalCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  _fmt(day.eatenKcal),
+                AnimatedNumber(
+                  value: day.eatenKcal,
+                  format: (v) => _fmt(v.round()),
                   style: text.heroNumber.copyWith(color: colors.food),
                 ),
                 Padding(
-                  padding: EdgeInsets.only(bottom: 6),
+                  padding: EdgeInsets.only(bottom: space.space1),
                   child: Text(
                     ' / ${_fmt(target)} kcal',
                     style: text.body.copyWith(color: colors.muted),
@@ -281,28 +289,10 @@ class _KcalCard extends StatelessWidget {
               },
             ),
             SizedBox(height: space.space3),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(radius.radiusRound),
-              child: SizedBox(
-                height: 6,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final frac = (day.eatenKcal / target).clamp(0.0, 1.0);
-                    final over = day.eatenKcal > target;
-                    return Stack(
-                      children: [
-                        Container(color: colors.hairline),
-                        FractionallySizedBox(
-                          widthFactor: frac,
-                          child: Container(
-                            color: over ? colors.alert : colors.food,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+            AnimatedProgressBar(
+              value: day.eatenKcal / target,
+              color: day.eatenKcal > target ? colors.alert : colors.food,
+              trackColor: colors.hairline,
             ),
             if (weekStats != null) ...[
               SizedBox(height: space.space2),

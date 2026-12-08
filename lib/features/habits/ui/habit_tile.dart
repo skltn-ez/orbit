@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/pop_on_change.dart';
 import '../data/habit_repository.dart';
 import '../providers/habit_providers.dart';
 import 'habit_log_sheet.dart';
@@ -83,9 +84,13 @@ class HabitTile extends ConsumerWidget {
     final streak = stats?.currentStreak ?? 0;
     final done = stats?.todayDone ?? false;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: space.space3),
-      child: Material(
+    return PopOnChange(
+      // The tick pops when the habit becomes done — not on every rebuild and
+      // not for a tile that mounts already done.
+      trigger: done,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: space.space3),
+        child: Material(
         color: colors.surface,
         borderRadius: BorderRadius.circular(radius.radiusMd),
         child: InkWell(
@@ -161,6 +166,7 @@ class HabitTile extends ConsumerWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

@@ -11,6 +11,7 @@ import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
+import '../helpers/orbit_test_harness.dart';
 
 /// Sheets must open ABOVE the floating OrbitNavBar (root navigator), the
 /// nav bar must hide while the keyboard is open, and Save must stay
@@ -18,6 +19,9 @@ import 'package:orbit/features/habits/data/habit_repository.dart';
 ///
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
 void main() {
+  // Animations off by default: final values on the first frame, nothing
+  // left ticking (test/helpers/orbit_test_harness.dart).
+  setUp(useOrbitReducedMotion);
   final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
 
   late AppDatabase db;

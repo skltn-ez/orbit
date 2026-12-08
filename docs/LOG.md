@@ -13,6 +13,66 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Devin — ship/phase-7-motion
+
+- Task: review, fix and ship Freepi's Phase 7 motion + consistency work as
+  v0.13.0 (0.13.0+21). Branch `ship/phase-7-motion` off
+  `origin/feat/motion-polish`.
+- Changed:
+  - Review fix: `HabitLogSheet._save` now fires
+    `HapticFeedback.lightImpact` on the not-done -> done edge for today's
+    scheduled habit (same rule as `HabitTile._onTap`); `_clear` never
+    vibrates. Previously only the tile tap paths vibrated.
+  - `test/core/widgets/appear_on_mount_test.dart`: new test — a newly
+    keyed row animates its entrance while existing keyed rows stay
+    settled (covers review item 2).
+  - `pubspec.yaml` -> `0.13.0+21`; STATUS updated: Phase 7 done, next is
+    3-4 days of real use, no new features.
+- Commits: 0847bc4 (review fix); version bump + this entry in the ship
+  commit.
+- Checks: `scripts/check.ps1 -Install` — see report.
+- Notes / assumptions / left undone: the single skipped test is the live
+  OpenRouter smoke test (`ORBIT_TEST_OPENROUTER_KEY` unset) — still
+  intentionally skipped. Heatmap "cells fade in" is implemented as one
+  250 ms fade of the whole grid (`AppearOnMount` with `slidePixels: 0`),
+  not per-cell stagger — inside the <= 400 ms budget. Empty-state wording
+  left for the owner per `docs/phase7/CONSISTENCY.md`.
+
+## 2026-12-09 — Claude — feat/motion-polish
+
+- Task: Phase 7 polish — motion foundation, applied motion, list/route
+  motion, and a cross-screen consistency audit. No packages, no schema
+  change, no engine/repository change, no APK, no version bump.
+- Changed:
+  - `lib/core/motion/orbit_motion.dart` (durations 200/250 ms,
+    `Curves.easeOut`, `OrbitMotion.of(context)` -> `Duration.zero` under
+    reduce motion), `orbit_page_transition.dart` (`orbitPage` =
+    `CustomTransitionPage`, fade + 8 px lift).
+  - `lib/core/widgets/`: `animated_number.dart`, `animated_progress_bar.dart`,
+    `appear_on_mount.dart`, `pop_on_change.dart`; `block.dart` gained
+    `numberValue`/`numberFormat` and uses the shared bar.
+  - Applied: Today `X of Y` + bar, habit-tile tick pop (with the existing
+    haptic), Fuel kcal hero + bar, Wallet Spent hero + budget bars, habit
+    detail Strength, all four Insights card numbers; food/transaction/habit
+    rows fade + rise once (keyed by id); heatmap fade; every pushed route
+    uses `orbitPage`; tab switches untouched.
+  - `docs/phase7/CONSISTENCY.md` + the fixes it found (title sizes, page
+    padding of the settings family, raw insets/radii in the wallet dialogs,
+    the weight sheet's 32 px number, one caption-sized empty note).
+  - `test/helpers/orbit_test_harness.dart`: tests flip the platform
+    `disableAnimations` flag (same switch as the phone setting) from
+    `setUp`, so all existing tests stay on the first frame; only the new
+    motion tests enable animations and advance with `tester.pump(Duration)`.
+- Commits: 2badcdf, d733201, d6a3a5e, 521649a
+- Checks: `flutter analyze` clean; `flutter test` 468 passed, 1 skipped
+  (was 460/1). Release build and adb not run in this phase (out of scope).
+- Notes / assumptions / left undone: controllers are created in
+  `initState`, never lazily in `dispose` (a reduce-motion build would
+  otherwise create a ticker after deactivation — caught by the wallet
+  tests). `Plan` untouched beyond one empty-note style; empty-state
+  wording for Fuel/Wallet/Weight still states the fact without the next
+  step, listed for the owner in CONSISTENCY.md rather than rewritten.
+
 ## 2026-12-08 — Devin — chore/final-icon
 
 - Task: replace the PR #6 placeholder launcher icon with the final Orbit

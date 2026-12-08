@@ -18,10 +18,14 @@ import '../features/settings/ui/settings_screen.dart';
 import '../features/today/ui/today_screen.dart';
 import '../features/wallet/ui/wallet_manage_screen.dart';
 import '../features/wallet/ui/wallet_screen.dart';
+import '../core/motion/orbit_page_transition.dart';
 import '../core/widgets/nav_bar.dart';
 
 /// App router. The five tabs live in a [StatefulShellRoute] so each keeps
 /// its own navigation state; Settings and About are pushed on top.
+///
+/// Tab branches stay plain builders (instant switching). Every pushed screen
+/// uses [orbitPage] so the whole app shares one fade + 8 px lift.
 GoRouter buildOrbitRouter() => GoRouter(
   initialLocation: '/${OrbitTab.today.name}',
   routes: [
@@ -79,51 +83,100 @@ GoRouter buildOrbitRouter() => GoRouter(
     ),
     GoRoute(
       path: '/habit/new',
-      builder: (context, state) => const HabitFormScreen(),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const HabitFormScreen(),
+      ),
     ),
     GoRoute(
       path: '/habits/manage',
-      builder: (context, state) => const ManageHabitsScreen(),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const ManageHabitsScreen(),
+      ),
     ),
     GoRoute(
       path: '/habit/:id/edit',
-      builder: (context, state) =>
-          HabitFormScreen(habitId: int.parse(state.pathParameters['id']!)),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: HabitFormScreen(
+          habitId: int.parse(state.pathParameters['id']!),
+        ),
+      ),
     ),
     GoRoute(
       path: '/habit/:id',
-      builder: (context, state) =>
-          HabitDetailScreen(habitId: int.parse(state.pathParameters['id']!)),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: HabitDetailScreen(
+          habitId: int.parse(state.pathParameters['id']!),
+        ),
+      ),
     ),
     GoRoute(
       path: '/fuel/weight',
-      builder: (context, state) => const WeightScreen(),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const WeightScreen(),
+      ),
     ),
     GoRoute(
       path: '/wallet/manage',
-      builder: (context, state) => const WalletManageScreen(),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const WalletManageScreen(),
+      ),
     ),
     GoRoute(
       path: '/insights/coach-context',
-      builder: (context, state) => CoachContextScreen(
-        period: state.extra is InsightsPeriod
-            ? state.extra! as InsightsPeriod
-            : null,
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: CoachContextScreen(
+          period: state.extra is InsightsPeriod
+              ? state.extra! as InsightsPeriod
+              : null,
+        ),
       ),
     ),
     GoRoute(
       path: '/insights/coach',
-      builder: (context, state) => const CoachScreen(),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const CoachScreen(),
+      ),
     ),
     GoRoute(
       path: '/settings',
-      builder: (context, state) => const SettingsScreen(),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const SettingsScreen(),
+      ),
     ),
     GoRoute(
       path: '/settings/coach',
-      builder: (context, state) => const CoachSettingsScreen(),
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const CoachSettingsScreen(),
+      ),
     ),
-    GoRoute(path: '/about', builder: (context, state) => const AboutScreen()),
+    GoRoute(
+      path: '/about',
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const AboutScreen(),
+      ),
+    ),
   ],
 );
 

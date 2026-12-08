@@ -104,13 +104,10 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
               FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
             ],
             autofocus: true,
-            style: text.heroNumber.copyWith(color: colors.ink, fontSize: 32),
+            style: text.heroNumber.copyWith(color: colors.ink),
             decoration: InputDecoration(
               hintText: '72.4',
-              hintStyle: text.heroNumber.copyWith(
-                color: colors.muted,
-                fontSize: 32,
-              ),
+              hintStyle: text.heroNumber.copyWith(color: colors.muted),
               suffixText: 'kg',
               suffixStyle: text.body.copyWith(color: colors.muted),
               errorText: _error,

@@ -164,11 +164,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       appBar: AppBar(
         backgroundColor: colors.ground,
         foregroundColor: colors.ink,
-        title: Text('Settings', style: text.screenTitle.copyWith(fontSize: 22)),
+        title: Text(
+          'Settings',
+          style: text.screenTitle.copyWith(color: colors.ink),
+        ),
       ),
       body: SafeArea(
         child: ListView(
-          padding: EdgeInsets.all(space.space5),
+          padding: EdgeInsets.symmetric(
+            horizontal: space.space5,
+            vertical: space.space4,
+          ),
           children: [
             OrbitCard(
               onTap: () => KcalTargetSheet.show(context),

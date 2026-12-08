@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/time/clock.dart';
+import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../data/habit_repository.dart';
+import '../engine/habit_engine.dart';
 
 /// Bottom sheet for logging or fixing one habit on one day.
 ///
@@ -51,6 +54,23 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
   Habit get _habit => widget.habit;
   bool get _isNumeric => _habit.kind == 'count' || _habit.kind == 'duration';
 
+  HabitInfo get _info => HabitInfo(
+    id: _habit.id,
+    kind: _habit.kind,
+    target: _habit.target,
+    scheduleMask: _habit.scheduleMask,
+    createdAtMs: _habit.createdAt,
+    archivedAtMs: _habit.archivedAt,
+  );
+
+  /// Same "done" rule the Today tile's pop and stats use: today, scheduled,
+  /// logged and meeting the target. Past-day edits never count.
+  bool _doneOn(int value) {
+    final day = widget.day;
+    if (day != KathmanduDay.dayKey(ref.read(clockProvider)())) return false;
+    return isScheduledDay(_info, day) && habitDayDone(_info, value);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -67,9 +87,16 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
   }
 
   Future<void> _save(int value) async {
+    final wasDone =
+        widget.existingLog != null && _doneOn(widget.existingLog!.value);
     await ref
         .read(habitRepositoryProvider)
         .upsertHabitLog(habitId: _habit.id, day: widget.day, value: value);
+    // The tick's haptic fires on the not-done -> done edge only, matching
+    // HabitTile._onTap; _clear (undo) never vibrates.
+    if (!wasDone && _doneOn(value)) {
+      await HapticFeedback.lightImpact();
+    }
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -128,7 +155,9 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
                 filled: true,
                 fillColor: colors.ground,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(
+                    context.orbitRadius.radiusSm,
+                  ),
                   borderSide: BorderSide.none,
                 ),
               ),

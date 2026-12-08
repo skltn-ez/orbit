@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/orbit_theme.dart';
+import 'animated_number.dart';
+import 'animated_progress_bar.dart';
 
 /// Orbit "Blocks" colour card: a coloured block (`radius-lg`) with a label
 /// row on top, a big number at the bottom and an optional caption.
@@ -10,13 +12,18 @@ import '../theme/orbit_theme.dart';
 class Block extends StatelessWidget {
   const Block({
     required this.color,
-    required this.number,
+    this.number,
+    this.numberValue,
+    this.numberFormat,
     this.label,
     this.icon,
     this.caption,
     this.progress,
     super.key,
-  });
+  }) : assert(
+         number != null || numberValue != null,
+         'Block needs a number or a numberValue',
+       );
 
   /// The owner/area colour of this block.
   final Color color;
@@ -28,7 +35,14 @@ class Block extends StatelessWidget {
   final IconData? icon;
 
   /// The hero number — digits, already formatted (NPR grouping etc.).
-  final String number;
+  /// Ignored when [numberValue] is set.
+  final String? number;
+
+  /// A live number: counts to its new value instead of jumping.
+  final num? numberValue;
+
+  /// Tweened value -> text for [numberValue] (e.g. `(v) => '${v.round()}%'`).
+  final String Function(num value)? numberFormat;
 
   /// One-line explanation under the number.
   final String? caption;
@@ -42,6 +56,7 @@ class Block extends StatelessWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
+    final value = numberValue;
 
     return Container(
       width: double.infinity,
@@ -72,10 +87,17 @@ class Block extends StatelessWidget {
               ],
             ),
           const Spacer(),
-          Text(
-            number,
-            style: text.blockNumber.copyWith(color: colors.onBlock),
-          ),
+          if (value != null)
+            AnimatedNumber(
+              value: value,
+              format: numberFormat ?? (v) => '${v.round()}',
+              style: text.blockNumber.copyWith(color: colors.onBlock),
+            )
+          else
+            Text(
+              number!,
+              style: text.blockNumber.copyWith(color: colors.onBlock),
+            ),
           if (caption != null) ...[
             SizedBox(height: space.space1),
             Text(
@@ -87,14 +109,11 @@ class Block extends StatelessWidget {
           ],
           if (progress != null) ...[
             SizedBox(height: space.space3),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(radius.radiusSm),
-              child: LinearProgressIndicator(
-                value: progress!.clamp(0.0, 1.0),
-                minHeight: 6,
-                backgroundColor: colors.blockTrack,
-                valueColor: AlwaysStoppedAnimation<Color>(colors.onBlock),
-              ),
+            AnimatedProgressBar(
+              value: progress!,
+              color: colors.onBlock,
+              trackColor: colors.blockTrack,
+              borderRadius: radius.radiusSm,
             ),
           ],
         ],

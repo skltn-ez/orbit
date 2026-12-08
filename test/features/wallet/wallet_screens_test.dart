@@ -14,10 +14,14 @@ import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/segmented_selector.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
 import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
+import '../../helpers/orbit_test_harness.dart';
 
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT — current
 /// month '2026-03', today '2026-03-11'.
 void main() {
+  // Animations off by default: final values on the first frame, nothing
+  // left ticking (test/helpers/orbit_test_harness.dart).
+  setUp(useOrbitReducedMotion);
   final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
 
   late AppDatabase db;
