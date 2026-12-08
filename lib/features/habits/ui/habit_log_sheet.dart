@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_sheet.dart';
 import '../data/habit_repository.dart';
 
 /// Bottom sheet for logging or fixing one habit on one day.
@@ -32,18 +33,10 @@ class HabitLogSheet extends ConsumerStatefulWidget {
     required String day,
     HabitLog? existingLog,
   }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.orbitColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => HabitLogSheet(
-        habit: habit,
-        day: day,
-        existingLog: existingLog,
-      ),
+    return showOrbitSheet<void>(
+      context,
+      builder: (_) =>
+          HabitLogSheet(habit: habit, day: day, existingLog: existingLog),
     );
   }
 
@@ -76,11 +69,7 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
   Future<void> _save(int value) async {
     await ref
         .read(habitRepositoryProvider)
-        .upsertHabitLog(
-          habitId: _habit.id,
-          day: widget.day,
-          value: value,
-        );
+        .upsertHabitLog(habitId: _habit.id, day: widget.day, value: value);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -188,7 +177,10 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
           Center(
             child: TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text('Cancel', style: text.body.copyWith(color: colors.muted)),
+              child: Text(
+                'Cancel',
+                style: text.body.copyWith(color: colors.muted),
+              ),
             ),
           ),
         ],

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_sheet.dart';
 import '../data/fuel_repository.dart';
 import '../providers/fuel_providers.dart';
 
@@ -25,13 +26,8 @@ class WeightSheet extends ConsumerStatefulWidget {
     required String day,
     int? existingGrams,
   }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.orbitColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    return showOrbitSheet<void>(
+      context,
       builder: (_) => WeightSheet(day: day, existingGrams: existingGrams),
     );
   }
