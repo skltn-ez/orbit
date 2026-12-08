@@ -360,7 +360,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('has transactions'), findsOneWidget);
+      // The message names both possible blockers, so it is accurate whether a
+      // transaction or a budget row blocked the delete.
+      expect(
+        find.textContaining('is used by transactions or budgets'),
+        findsOneWidget,
+      );
       expect(find.text('Archive'), findsOneWidget);
       // Category still exists.
       expect(find.text('Food'), findsWidgets);
@@ -400,6 +405,14 @@ void main() {
       // No crash: the screen is still mounted and shows an offer to archive.
       expect(tester.takeException(), equals(null));
       expect(find.text('Categories & budgets'), findsOneWidget);
+      // Same accurate wording as the transaction case — a budget row blocked
+      // this delete, and the user is never told about transactions only.
+      expect(
+        find.text('"Food" is used by transactions or budgets — '
+            'archive it instead?'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('has transactions'), findsNothing);
       expect(find.text('Archive'), findsOneWidget);
       // Never surface a raw driver/SQL exception to the user.
       expect(find.textContaining('Exception'), findsNothing);

@@ -117,11 +117,14 @@ class _CategoryRow extends ConsumerWidget {
     try {
       await repo.deleteCategory(category.id);
     } catch (_) {
-      // FK restrict — the category has transactions.
+      // FK restrict — blocked by transactions OR by per-category budgets
+      // (or both). The message must be accurate for either blocker, so it
+      // names both instead of guessing.
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            '"${category.name}" has transactions — archive it instead?',
+            '"${category.name}" is used by transactions or budgets — '
+            'archive it instead?',
           ),
           action: SnackBarAction(
             label: 'Archive',
