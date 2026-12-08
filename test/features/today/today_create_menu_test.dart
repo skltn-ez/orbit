@@ -84,7 +84,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('the menu lists all five actions in order', (tester) async {
+  testWidgets('the menu lists all six actions in order', (tester) async {
     await pumpApp(tester);
     await openMenu(tester);
 
@@ -93,6 +93,7 @@ void main() {
       'Weight',
       'Expense',
       'Plan entry',
+      'To-do',
       'New habit',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
@@ -171,6 +172,22 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('tapping To-do opens the to-do sheet', (tester) async {
+    await pumpApp(tester);
+    await openMenu(tester);
+
+    await tester.tap(find.text('To-do'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('New to-do'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byKey(const Key('todo-title'))),
+      isNotNull,
+    );
+
+    await disposeApp(tester);
+  });
+
   testWidgets('tapping New habit pushes the new-habit form', (tester) async {
     await repo.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
     await pumpApp(tester);
@@ -197,7 +214,12 @@ void main() {
 
     // CreateMenu spans the whole screen (it owns the scrim); the pill itself
     // is the 58px box around the plus icon.
-    final plus = tester.getRect(find.byIcon(LucideIcons.plus));
+    // The To-dos quick-add has its own (smaller) plus, so pick the pill's.
+    final plus = tester.getRect(
+      find.byWidgetPredicate(
+        (w) => w is Icon && w.icon == LucideIcons.plus && w.size == 24,
+      ),
+    );
     final pillTop = plus.center.dy - AddFab.size / 2;
     final lastRow = tester.getRect(find.byType(HabitTile).last);
     expect(

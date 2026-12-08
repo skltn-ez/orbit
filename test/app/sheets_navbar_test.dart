@@ -11,6 +11,7 @@ import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
+import 'package:orbit/features/habits/ui/habit_log_sheet.dart';
 import '../helpers/orbit_test_harness.dart';
 
 /// Sheets must open ABOVE the floating OrbitNavBar (root navigator), the
@@ -128,7 +129,14 @@ void main() {
     await tester.tap(find.text('0 / 30 min'));
     await tester.pumpAndSettle();
     expect(find.text('Stretch'), findsWidgets);
-    await tester.enterText(find.byType(TextField), '20');
+    // Today now also has the to-do quick-add field, so target the sheet's.
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(HabitLogSheet),
+        matching: find.byType(TextField),
+      ),
+      '20',
+    );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('20 / 30 min'), findsOneWidget);

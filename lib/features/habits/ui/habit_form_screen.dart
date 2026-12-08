@@ -9,6 +9,7 @@ import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../data/habit_repository.dart';
+import '../data/steps_repository.dart';
 import '../providers/habit_providers.dart';
 
 /// Add (`habitId == null && habit == null`) or edit a habit.
@@ -68,6 +69,10 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
   int _mask = _everyDayMask;
   bool _saving = false;
 
+  /// The step checklist while the "Steps" kind is selected (2..10 rows).
+  final List<_StepField> _steps = [];
+  bool _stepsLoaded = false;
+
   Habit? get _habit => widget.habit;
   bool get _isEdit => _habit != null;
 
@@ -83,6 +88,9 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
         _targetController.text = habit.target.toString();
       }
       _unitController.text = habit.unit ?? '';
+      // A steps habit looks like a count habit in the DB; read its rows to
+      // show the checklist editor.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadSteps());
     }
   }
 
@@ -91,8 +99,68 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     _nameController.dispose();
     _targetController.dispose();
     _unitController.dispose();
+    for (final step in _steps) {
+      step.controller.dispose();
+    }
     super.dispose();
   }
+
+  /// Loads the existing checklist once for an edit and switches the selector
+  /// to Steps. A habit with steps is `kind = 'count'` in the database, so the
+  /// rows are what tell us it is a checklist.
+  Future<void> _loadSteps() async {
+    final habit = _habit;
+    if (habit == null || _stepsLoaded) return;
+    _stepsLoaded = true;
+    final rows = await ref.read(stepsRepositoryProvider).getSteps(habit.id);
+    if (!mounted || rows.isEmpty) return;
+    setState(() {
+      _steps
+        ..clear()
+        ..addAll(
+          rows.map(
+            (row) => _StepField(
+              id: row.id,
+              controller: TextEditingController(text: row.title),
+            ),
+          ),
+        );
+      _kind = 'steps';
+    });
+  }
+
+  void _addStep() {
+    if (_steps.length >= 10) return;
+    setState(() {
+      _steps.add(_StepField(controller: TextEditingController()));
+    });
+  }
+
+  void _removeStep(int index) {
+    setState(() {
+      _steps.removeAt(index).controller.dispose();
+    });
+  }
+
+  void _moveStep(int from, int to) {
+    if (to < 0 || to >= _steps.length) return;
+    setState(() {
+      final step = _steps.removeAt(from);
+      _steps.insert(to, step);
+    });
+  }
+
+  /// 2..10 steps, every one named, max 60 characters each.
+  bool get _stepsValid {
+    if (_steps.length < 2 || _steps.length > 10) return false;
+    for (final step in _steps) {
+      final title = step.controller.text.trim();
+      if (title.isEmpty || title.length > 60) return false;
+    }
+    return true;
+  }
+
+  bool get _isStepsKind => _kind == 'steps';
 
   bool get _isNumericKind => _kind == 'count' || _kind == 'duration';
 
@@ -100,6 +168,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     if (_nameController.text.trim().isEmpty) return false;
     if (_nameController.text.trim().length > 40) return false;
     if (_mask == 0) return false;
+    if (_isStepsKind && !_stepsValid) return false;
     if (_isNumericKind) {
       final target = int.tryParse(_targetController.text.trim());
       if (target == null || target <= 0) return false;
@@ -119,32 +188,52 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     if (!_isValid || _saving) return;
     setState(() => _saving = true);
     final repo = ref.read(habitRepositoryProvider);
+    final stepsRepo = ref.read(stepsRepositoryProvider);
     final name = _nameController.text.trim();
     final unit = _unitController.text.trim();
-    final target = _isNumericKind
+    // A steps habit is stored as kind 'count' with target = number of active
+    // steps (docs/phase8/SPEC.md); the CHECK constraint is untouched.
+    final isSteps = _isStepsKind;
+    final target = isSteps
+        ? _steps.length
+        : _isNumericKind
         ? int.tryParse(_targetController.text.trim())
         : null;
+    final kind = isSteps ? 'count' : _kind;
     try {
+      late final int habitId;
       if (_isEdit) {
+        habitId = _habit!.id;
         await repo.updateHabit(
-          _habit!.id,
+          habitId,
           name: name,
-          kind: _kind,
+          kind: kind,
           target: target,
           unit: unit,
           scheduleMask: _mask,
-          clearTarget: !_isNumericKind,
-          clearUnit: !_isNumericKind || unit.isEmpty,
+          clearTarget: !isSteps && !_isNumericKind,
+          clearUnit: isSteps || !_isNumericKind || unit.isEmpty,
         );
       } else {
-        await repo.createHabit(
+        habitId = await repo.createHabit(
           name: name,
-          kind: _kind,
+          kind: kind,
           target: target,
           unit: unit.isEmpty ? null : unit,
           scheduleMask: _mask,
         );
         // createHabit appends to the end automatically.
+      }
+      // Writing the checklist (or archiving the old one) also re-syncs
+      // habits.target, so it must run after the habit row exists.
+      if (isSteps) {
+        await stepsRepo.setSteps(habitId, [
+          for (final step in _steps)
+            (id: step.id, title: step.controller.text.trim()),
+        ]);
+      } else if (_isEdit && _steps.isNotEmpty) {
+        // Switching away from Steps archives the old checklist.
+        await stepsRepo.setSteps(habitId, const []);
       }
       if (mounted) context.pop();
     } finally {
@@ -245,11 +334,21 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                   ('check', 'Check'),
                   ('count', 'Count'),
                   ('duration', 'Duration'),
+                  ('steps', 'Steps'),
                 ])
                   ChoiceChip(
                     label: Text(label),
                     selected: _kind == value,
-                    onSelected: (_) => setState(() => _kind = value),
+                    onSelected: (_) => setState(() {
+                      _kind = value;
+                      // A steps habit needs at least two rows to be valid.
+                      if (value == 'steps' && _steps.isEmpty) {
+                        _steps.addAll([
+                          _StepField(controller: TextEditingController()),
+                          _StepField(controller: TextEditingController()),
+                        ]);
+                      }
+                    }),
                     selectedColor: colors.habit,
                     backgroundColor: colors.surface,
                     labelStyle: text.label.copyWith(
@@ -295,6 +394,97 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                     ),
                   ),
                 ],
+              ),
+              SizedBox(height: space.space4),
+            ],
+
+            // Steps (only for the Steps kind)
+            if (_isStepsKind) ...[
+              _FieldLabel('Steps', text, colors),
+              SizedBox(height: space.space1),
+              Text(
+                '2 to 10 steps. Ticking them on Today fills the day.',
+                style: text.caption.copyWith(color: colors.muted),
+              ),
+              SizedBox(height: space.space2),
+              for (var i = 0; i < _steps.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(bottom: space.space2),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: Key('step-field-$i'),
+                          controller: _steps[i].controller,
+                          maxLength: 60,
+                          style: text.body.copyWith(color: colors.ink),
+                          decoration: _inputDecoration(
+                            'Step ${i + 1}',
+                            colors,
+                            text,
+                            radius,
+                          ).copyWith(counterText: ''),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Move up',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          LucideIcons.arrowUp,
+                          size: 16,
+                          color: i == 0 ? colors.hairline : colors.muted,
+                        ),
+                        onPressed: i == 0 ? null : () => _moveStep(i, i - 1),
+                      ),
+                      IconButton(
+                        tooltip: 'Move down',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          LucideIcons.arrowDown,
+                          size: 16,
+                          color: i == _steps.length - 1
+                              ? colors.hairline
+                              : colors.muted,
+                        ),
+                        onPressed: i == _steps.length - 1
+                            ? null
+                            : () => _moveStep(i, i + 1),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove step',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          LucideIcons.trash2,
+                          size: 16,
+                          color: colors.alert,
+                        ),
+                        onPressed: () => _removeStep(i),
+                      ),
+                    ],
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('add-step'),
+                  onPressed: _steps.length >= 10 ? null : _addStep,
+                  icon: Icon(
+                    LucideIcons.plus,
+                    size: 16,
+                    color: _steps.length >= 10
+                        ? colors.hairline
+                        : colors.habit,
+                  ),
+                  label: Text(
+                    'Add step',
+                    style: text.caption.copyWith(
+                      color: _steps.length >= 10
+                          ? colors.muted
+                          : colors.habit,
+                    ),
+                  ),
+                ),
               ),
               SizedBox(height: space.space4),
             ],
@@ -431,4 +621,12 @@ InputDecoration _inputDecoration(
       borderSide: BorderSide(color: colors.habit, width: 1.5),
     ),
   );
+}
+
+/// One editable step row: an existing step id (null = new) plus its text.
+class _StepField {
+  _StepField({this.id, required this.controller});
+
+  final int? id;
+  final TextEditingController controller;
 }

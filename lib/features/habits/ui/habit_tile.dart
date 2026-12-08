@@ -6,10 +6,13 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/pop_on_change.dart';
 import '../data/habit_repository.dart';
 import '../providers/habit_providers.dart';
+import '../providers/habit_steps_providers.dart';
 import 'habit_log_sheet.dart';
+import 'steps_sheet.dart';
 
 /// One habit row on the Today tab: name, streak, value and done state.
 ///
@@ -40,6 +43,11 @@ class HabitTile extends ConsumerWidget {
   }
 
   Future<void> _onTap(BuildContext context, WidgetRef ref) async {
+    if (ref.read(habitIdsWithStepsProvider).value?.contains(habit.id) ??
+        false) {
+      await StepsSheet.show(context, habit: habit, day: day);
+      return;
+    }
     final repo = ref.read(habitRepositoryProvider);
     if (_isCheck) {
       if (log != null && log!.value >= 1) {
@@ -83,6 +91,13 @@ class HabitTile extends ConsumerWidget {
     final stats = ref.watch(habitStatsProvider(habit.id)).value;
     final streak = stats?.currentStreak ?? 0;
     final done = stats?.todayDone ?? false;
+    // A steps habit is a checklist, not a counter: tap opens the steps sheet
+    // and the caption is "2/4" with a progress bar.
+    final hasSteps =
+        ref.watch(habitIdsWithStepsProvider).value?.contains(habit.id) ??
+        false;
+    final target = habit.target ?? 0;
+    final checkedToday = log?.value ?? 0;
 
     return PopOnChange(
       // The tick pops when the habit becomes done — not on every rebuild and
@@ -117,7 +132,11 @@ class HabitTile extends ConsumerWidget {
                   child: Column(
                     children: [
                       Icon(
-                        _isCheck
+                        hasSteps
+                            ? (done
+                                ? LucideIcons.checkCircle2
+                                : LucideIcons.listChecks)
+                            : _isCheck
                             ? (done
                                 ? LucideIcons.checkCircle2
                                 : LucideIcons.circle)
@@ -153,13 +172,23 @@ class HabitTile extends ConsumerWidget {
                       ),
                       SizedBox(height: space.space1),
                       Text(
-                        _isCheck
+                        hasSteps
+                            ? '$checkedToday/$target steps'
+                            : _isCheck
                             ? (streak > 0
                                 ? '$streak day streak'
                                 : 'Tap to check off')
                             : _valueLabel,
                         style: text.caption.copyWith(color: colors.muted),
                       ),
+                      if (hasSteps) ...[
+                        SizedBox(height: space.space2),
+                        AnimatedProgressBar(
+                          value: target == 0 ? 0 : checkedToday / target,
+                          color: colors.habit,
+                          trackColor: colors.hairline,
+                        ),
+                      ],
                     ],
                   ),
                 ),

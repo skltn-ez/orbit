@@ -19,6 +19,8 @@ import '../../fuel/ui/weight_sheet.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../../habits/ui/habit_tile.dart';
 import '../../plan/ui/plan_sheet_actions.dart';
+import '../../todos/ui/todo_sheet.dart';
+import '../../todos/ui/todos_section.dart';
 import '../../wallet/ui/transaction_sheet.dart';
 
 /// Today — the habits section. Lilac is the owner colour of Today.
@@ -213,6 +215,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   );
                 },
               ),
+              SizedBox(height: space.space6),
+
+              // ---- to-dos (docs/phase8/SPEC.md) ----
+              TodosSection(today: today),
             ],
           ),
         ),
@@ -250,6 +256,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 label: 'Plan entry',
                 color: colors.train,
                 onTap: () => openPlanSheet(context, day: today),
+              ),
+              CreateMenuItem(
+                icon: LucideIcons.listChecks,
+                label: 'To-do',
+                color: colors.train,
+                onTap: () => TodoSheet.show(context, today: today),
               ),
               CreateMenuItem(
                 icon: LucideIcons.repeat,

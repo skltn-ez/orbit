@@ -1,0 +1,266 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/app/orbit_app.dart';
+import 'package:orbit/app/router.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/features/habits/data/habit_repository.dart';
+import 'package:orbit/features/habits/data/steps_repository.dart';
+import 'package:orbit/features/habits/ui/habit_tile.dart';
+import 'package:orbit/features/habits/ui/steps_sheet.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+
+import '../../helpers/orbit_test_harness.dart';
+
+/// Steps habits in the UI: the "2/4" tile, the day checklist sheet and the
+/// transaction that keeps habit_logs.value in sync.
+void main() {
+  setUp(useOrbitReducedMotion);
+
+  // 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
+  final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
+  const today = '2026-03-11';
+
+  late AppDatabase db;
+  late HabitRepository habits;
+  late StepsRepository steps;
+
+  setUp(() {
+    db = AppDatabase.test(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        clockProvider.overrideWithValue(() => fixedInstant),
+      ],
+    );
+    habits = container.read(habitRepositoryProvider);
+    steps = container.read(stepsRepositoryProvider);
+    addTearDown(container.dispose);
+  });
+
+  Future<void> pumpApp(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedInstant),
+          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+        ],
+        child: OrbitApp(router: buildOrbitRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> disposeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pump(Duration.zero);
+    await tester.runAsync(() => db.close());
+  }
+
+  Future<int> seedStepsHabit({int count = 4}) async {
+    final habitId = await habits.createHabit(
+      name: 'Morning routine',
+      kind: 'count',
+      scheduleMask: 127,
+    );
+    await steps.setSteps(habitId, [
+      for (var i = 0; i < count; i++) (id: null, title: 'Step ${i + 1}'),
+    ]);
+    return habitId;
+  }
+
+  testWidgets('the tile shows 0/4 and opens the checklist sheet', (
+    tester,
+  ) async {
+    await seedStepsHabit();
+    await pumpApp(tester);
+
+    expect(find.text('0/4 steps'), findsOneWidget);
+    expect(find.byType(HabitTile), findsOneWidget);
+
+    await tester.tap(find.text('0/4 steps'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StepsSheet), findsOneWidget);
+    expect(find.text('Morning routine'), findsWidgets);
+    expect(find.text('0 of 4 steps'), findsOneWidget);
+    for (final label in ['Step 1', 'Step 2', 'Step 3', 'Step 4']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('checking two steps shows 2/4 on the tile and in habit_logs', (
+    tester,
+  ) async {
+    final habitId = await seedStepsHabit();
+    await pumpApp(tester);
+    await tester.tap(find.text('0/4 steps'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Step 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Step 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 of 4 steps'), findsOneWidget);
+
+    // One habit log for today with value 2 (written in the same transaction).
+    final logs = await (db.select(db.habitLogs)
+          ..where((t) => t.habitId.equals(habitId)))
+        .get();
+    expect(logs.single.day, today);
+    expect(logs.single.value, 2);
+
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('2/4 steps'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('un-checking the last step removes the day log', (tester) async {
+    final habitId = await seedStepsHabit(count: 2);
+    await pumpApp(tester);
+    await tester.tap(find.text('0/2 steps'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Step 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Step 1'));
+    await tester.pumpAndSettle();
+
+    final logs = await (db.select(db.habitLogs)
+          ..where((t) => t.habitId.equals(habitId)))
+        .get();
+    expect(logs, isEmpty);
+    expect(find.text('0 of 2 steps'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('the habit editor offers Steps and saves a checklist', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    // Empty state -> the new-habit form.
+    await tester.tap(find.text('Add your first habit'));
+    await tester.pumpAndSettle();
+    expect(find.text('New habit'), findsOneWidget);
+
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.hintText == 'e.g. Morning run',
+      ),
+      'Morning routine',
+    );
+    await tester.pump();
+
+    // Switch to Steps: two empty rows appear.
+    await tester.tap(find.text('Steps'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('step-field-0')), findsOneWidget);
+    expect(find.byKey(const Key('step-field-1')), findsOneWidget);
+
+    // The Save button lives at the bottom of the form: scroll it into the
+    // tree before reading it (ListView builds lazily).
+    Future<void> scrollToSave() async {
+      await tester.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Add habit'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    FilledButton saveButton() => tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Add habit'),
+    );
+
+    // Save is disabled until both rows are named.
+    await scrollToSave();
+    expect(saveButton().onPressed, isNull);
+
+    await tester.enterText(find.byKey(const Key('step-field-0')), 'Water');
+    await tester.enterText(find.byKey(const Key('step-field-1')), 'Stretch');
+    await tester.pump();
+    expect(saveButton().onPressed, isNotNull);
+
+    // A third step can be added (and must be named to save).
+    await tester.ensureVisible(find.byKey(const Key('add-step')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-step')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('step-field-2')), findsOneWidget);
+    await scrollToSave();
+    expect(saveButton().onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('step-field-2')), 'Meds');
+    await tester.pump();
+    expect(saveButton().onPressed, isNotNull);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Add habit'));
+    await tester.pumpAndSettle();
+
+    // Back on Today: a steps habit with its checklist, target 3.
+    final habit = (await habits.getHabits()).single;
+    expect(habit.name, 'Morning routine');
+    expect(habit.kind, 'count');
+    expect(habit.target, 3);
+    expect(
+      (await steps.getSteps(habit.id)).map((s) => s.title),
+      ['Water', 'Stretch', 'Meds'],
+    );
+    expect(find.text('Morning routine'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('editing a steps habit loads its checklist', (tester) async {
+    final habitId = await seedStepsHabit(count: 3);
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Morning routine'));
+    await tester.pumpAndSettle();
+    // Detail screen -> overflow -> Edit.
+    await tester.tap(find.byIcon(LucideIcons.moreVertical).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit habit'), findsOneWidget);
+    expect(find.byKey(const Key('step-field-0')), findsOneWidget);
+    expect(find.byKey(const Key('step-field-2')), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('step-field-1')))
+          .controller!
+          .text,
+      'Step 2',
+    );
+
+    // Renaming + removing one step and saving keeps target in sync.
+    await tester.enterText(find.byKey(const Key('step-field-1')), 'Renamed');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Remove step').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Save changes'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
+    await tester.pumpAndSettle();
+
+    final rows = await steps.getSteps(habitId);
+    expect(rows.map((s) => s.title), ['Step 1', 'Renamed']);
+    expect((await habits.getHabits()).single.target, 2);
+
+    await disposeApp(tester);
+  });
+}
