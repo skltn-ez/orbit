@@ -6,6 +6,7 @@ import '../features/fuel/ui/weight_screen.dart';
 import '../features/habits/ui/habit_detail_screen.dart';
 import '../features/habits/ui/habit_form_screen.dart';
 import '../features/habits/ui/manage_habits_screen.dart';
+import '../features/insights/ui/coach_context_screen.dart';
 import '../features/insights/ui/insights_screen.dart';
 import '../features/plan/ui/plan_screen.dart';
 import '../features/settings/ui/about_screen.dart';
@@ -97,6 +98,10 @@ GoRouter buildOrbitRouter() => GoRouter(
     GoRoute(
       path: '/wallet/manage',
       builder: (context, state) => const WalletManageScreen(),
+    ),
+    GoRoute(
+      path: '/insights/coach-context',
+      builder: (context, state) => const CoachContextScreen(),
     ),
     GoRoute(
       path: '/settings',

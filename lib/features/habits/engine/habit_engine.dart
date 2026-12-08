@@ -135,7 +135,10 @@ bool isScheduledDay(HabitInfo habit, String dayKey) {
 
 /// First day the habit can count: earliest of its creation day and its
 /// first log day. Null when neither exists (brand-new habit, no logs).
-String? _startDay(HabitInfo habit, Map<String, int> logsByDay) {
+///
+/// The one place this rule lives (DECISIONS #14) — other features (e.g. the
+/// insights engine) clamp their windows with this instead of re-deriving it.
+String? habitStartDay(HabitInfo habit, Map<String, int> logsByDay) {
   String? start;
   final createdMs = habit.createdAtMs;
   if (createdMs != null) {
@@ -144,7 +147,9 @@ String? _startDay(HabitInfo habit, Map<String, int> logsByDay) {
     );
   }
   if (logsByDay.isNotEmpty) {
-    final firstLog = logsByDay.keys.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+    final firstLog = logsByDay.keys.reduce(
+      (a, b) => a.compareTo(b) <= 0 ? a : b,
+    );
     if (start == null || firstLog.compareTo(start) < 0) start = firstLog;
   }
   return start;
@@ -177,7 +182,7 @@ bool _countsDone(
   Map<String, int> logsByDay,
   String todayDay,
 ) {
-  final startDay = _startDay(habit, logsByDay);
+  final startDay = habitStartDay(habit, logsByDay);
   if (startDay == null || startDay.compareTo(todayDay) > 0) {
     return (current: 0, best: 0);
   }
@@ -230,6 +235,34 @@ bool _countsDone(
   return (current: current, best: best);
 }
 
+/// Scheduled and done day counts in [fromDay]..[toDay] inclusive.
+///
+/// Future days are ignored, days before the habit's start day never count,
+/// and today counts only when already done — a pending today is left out of
+/// both numbers (DECISIONS #16). The counters behind [completionRate],
+/// shared with the insights engine so aggregates reuse the same rule.
+({int scheduled, int done}) habitCompletionCounts(
+  HabitInfo habit,
+  Map<String, int> logsByDay,
+  String fromDay,
+  String toDay,
+  String todayDay,
+) {
+  final startDay = habitStartDay(habit, logsByDay);
+  var scheduled = 0;
+  var doneCount = 0;
+  for (var d = fromDay; d.compareTo(toDay) <= 0; d = addDays(d, 1)) {
+    if (d.compareTo(todayDay) > 0) break;
+    if (startDay != null && d.compareTo(startDay) < 0) continue;
+    if (!isScheduledDay(habit, d)) continue;
+    final isDone = _countsDone(habit, logsByDay, startDay, d, todayDay);
+    if (d == todayDay && !isDone) continue; // today pending: out of both
+    scheduled++;
+    if (isDone) doneCount++;
+  }
+  return (scheduled: scheduled, done: doneCount);
+}
+
 /// Fraction (0..1) of scheduled days done in [fromDay]..[toDay] inclusive.
 /// Future days are ignored, and today counts only when already done — a
 /// pending today is left out of both numbers. Null when the range holds
@@ -241,24 +274,15 @@ double? completionRate(
   String toDay,
   String todayDay,
 ) {
-  final startDay = _startDay(habit, logsByDay);
-  var scheduled = 0;
-  var doneCount = 0;
-  for (
-    var d = fromDay;
-    d.compareTo(toDay) <= 0;
-    d = addDays(d, 1)
-  ) {
-    if (d.compareTo(todayDay) > 0) break;
-    if (startDay != null && d.compareTo(startDay) < 0) continue;
-    if (!isScheduledDay(habit, d)) continue;
-    final isDone = _countsDone(habit, logsByDay, startDay, d, todayDay);
-    if (d == todayDay && !isDone) continue; // today pending: out of both
-    scheduled++;
-    if (isDone) doneCount++;
-  }
-  if (scheduled == 0) return null;
-  return doneCount / scheduled;
+  final counts = habitCompletionCounts(
+    habit,
+    logsByDay,
+    fromDay,
+    toDay,
+    todayDay,
+  );
+  if (counts.scheduled == 0) return null;
+  return counts.done / counts.scheduled;
 }
 
 /// Heatmap cells aligned to Mon-Sun weeks, ending today.
@@ -273,7 +297,7 @@ List<HeatmapCell> habitHeatmap(
   String todayDay, {
   int weeks = 12,
 }) {
-  final startDay = _startDay(habit, logsByDay);
+  final startDay = habitStartDay(habit, logsByDay);
   final thisMonday = mondayOfWeek(todayDay);
   final firstDay = addDays(thisMonday, -(weeks - 1) * 7);
 
@@ -342,7 +366,7 @@ int? habitStrength(
   Map<String, int> logsByDay,
   String todayDay,
 ) {
-  final startDay = _startDay(habit, logsByDay);
+  final startDay = habitStartDay(habit, logsByDay);
   if (startDay == null || startDay.compareTo(todayDay) > 0) return null;
 
   final windowStart = addDays(todayDay, -(habitStrengthWindowDays - 1));
@@ -356,10 +380,7 @@ int? habitStrength(
     // A pending today is out of the window: it neither helps nor hurts.
     if (day == todayDay && !done) continue;
     final age = _daysBetween(day, todayDay);
-    final weight = math.pow(
-      0.5,
-      age / habitStrengthHalfLifeDays,
-    ).toDouble();
+    final weight = math.pow(0.5, age / habitStrengthHalfLifeDays).toDouble();
     weightSum += weight;
     weightedSum += weight * _strengthValue(habit, logsByDay, day, done);
   }

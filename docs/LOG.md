@@ -13,6 +13,57 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-11 — Devin — ship/phase-6a-insights
+
+- Task: review + ship Phase 6a (Insights) — merged `main` into the branch,
+  reviewed every commit against `docs/phase6/INSIGHTS_SPEC.md`, ran the
+  full pipeline, bumped to `0.9.0+14`.
+- Changed: `pubspec.yaml` (version), `docs/STATUS.md`, this entry.
+- Commits: 82a5b1f (merge main), version/docs commit, this entry.
+- Checks: analyze ✅ · tests ✅ (all passed) · build ✅ · install skipped (no
+  device attached; owner already device-tested the branch).
+- Notes / assumptions / left undone: review confirmed (a) the
+  `habit_engine` refactor is a clean extraction — `completionRate` is a
+  thin wrapper over `habitCompletionCounts`, same loop conditions, no
+  habit test changed; (b) `coachContext` emits snapshot fields only
+  (habit/category/plan names + numbers, never notes or food names) and is
+  capped at `coachContextMaxChars`; (c) no junk text in
+  `lib/features/insights`; (d) widget tests use the DECISIONS #21 teardown
+  (unmount → pump → `Duration.zero` → `runAsync(db.close)`),
+  `nowTickProvider` overridden with `Stream.value`, no sleeps /
+  `pumpAndSettle` while ticking. No fixes were needed. Device checklist
+  left to the owner.
+
+## 2026-12-11 — Freepi — phase/6a-insights
+
+- Task: Phase 6a — Insights tab without AI: spec, pure-Dart engine,
+  providers, Week / 30 days cards, "What Coach sees" preview and a
+  disabled Coach entry. No packages, no schema change, no version bump.
+- Changed: `docs/phase6/INSIGHTS_SPEC.md` (new); 
+  `lib/features/insights/engine/insights_engine.dart` (new);
+  `lib/features/insights/providers/insights_providers.dart` (new);
+  `lib/features/insights/ui/{insights_screen,insight_card,coach_context_screen}.dart`
+  (placeholder replaced); `lib/features/habits/engine/habit_engine.dart`
+  (`habitStartDay` + `habitCompletionCounts` exported, `completionRate`
+  now rides on the counters — same math); 
+  `lib/features/habits/data/habit_repository.dart`
+  (`watchAllHabitLogs`); `lib/app/router.dart`
+  (`/insights/coach-context`); three new test files (engine 27,
+  providers 7, screens 10); `docs/STATUS.md`.
+- Commits: c1d9f3b (spec), 36b3518 (engine), c431630 (providers),
+  ca05b7c (UI), this entry.
+- Checks: analyze ✅ · tests 343 passed · build/installed: not run (out of
+  scope for this task — no APK step requested).
+- Notes / assumptions / left undone: score (0..100) is the aggregate
+  `done/scheduled` over active habits, pending today out of both counts;
+  the previous wallet period is the whole week/30 days before the start
+  (not the truncated current one); `weightChangeGrams` needs two
+  weigh-ins and can legitimately report 0 while the week is young;
+  the insights providers follow `nowTickProvider` so the day key rolls at
+  midnight, and widget tests override it with `Stream.value(now)` and
+  pump `Duration.zero` after unmount so drift's `markAsClosed` timer fires
+  before `runAsync(db.close)`. Phase 6b (the chat) is untouched.
+
 ## 2026-12-08 — Devin — feat/backup
 
 - Task: manual backup + restore in Settings (job A of a two-job goal).

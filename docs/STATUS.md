@@ -4,10 +4,16 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- `feat/backup` — manual backup + restore in Settings: `VACUUM INTO`
-  export via `file_picker` save dialog, validated restore with safety
-  copies (last 3) and automatic rollback; version `0.8.0+13`,
-  `docs/backup/SPEC.md`. Schema stays v4.
+- Phase 6a (Insights, no AI) — MERGED via `ship/phase-6a-insights`, tag
+  `v0.9.0-phase6a`, version `0.9.0+14`:
+  `docs/phase6/INSIGHTS_SPEC.md`, pure-Dart `insights_engine.dart`,
+  combine-latest providers, the Insights tab with Week / 30 days cards,
+  "What Coach sees" and a disabled Coach entry. No schema change, no
+  packages.
+- Backup/restore — MERGED via PR #14, tag `v0.8.0-backup`, version
+  `0.8.0+13`: `docs/backup/SPEC.md`, `VACUUM INTO` export via
+  `file_picker` 13.4.1 save dialog, validated restore with safety copies
+  (last 3) + automatic rollback. Schema stays v4.
 - Phase 5 (Plan/Calendar) — **done**, merged via PR #11, tag
   `v0.7.0-phase5`: schema v4 (`plan_items` + `plan_events`), pure-Dart
   engine, providers, Day/Week screens + add/edit sheet.
@@ -20,7 +26,12 @@ Update this file at the end of every session. Newest state on top.
 - Phase 4 fix `fix/drift-cleanup` — MERGED via PR #10, tag
   `v0.6.1-phase4`.
 - Phase 4 (Wallet) — merged, tag `v0.6.0-phase4`.
-- Last tag `v0.7.1`.
+- Backup/restore — `docs/backup/SPEC.md`; export `VACUUM INTO` temp →
+  file_picker save (`orbit-backup-YYYY-MM-DD-HHMM.db`, Kathmandu);
+  restore validates then safety-copies (last 3 in `documents/safety/`),
+  swaps `orbit.sqlite`, reopens via provider invalidation (migrations
+  run), rolls back on failure → `v0.8.0-backup`.
+- Last tag `v0.9.0-phase6a`.
 
 ## Done
 
@@ -40,10 +51,13 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Backup/restore shipped on `feat/backup` (pending merge), then Phase 6
-(Coach) — see `docs/ROADMAP.md`. Still open
-in Plan: Settings → Plan manage list (archive/restore) — the repository
-already exposes `getItems(includeArchived: true)` and `unarchiveItem`.
+Phase 6a is merged (`v0.9.0-phase6a`); next is Phase 6b (the Coach chat) —
+see
+`docs/ROADMAP.md`; its input format is already fixed in
+`docs/phase6/INSIGHTS_SPEC.md` and shown in-app under "What Coach sees".
+Backup/restore is done (`v0.8.0-backup`). Still open in Plan: Settings →
+Plan manage list (archive/restore) — the repository already exposes
+`getItems(includeArchived: true)` and `unarchiveItem`.
 
 ## Known issues / open items
 
