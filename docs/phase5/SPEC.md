@@ -242,7 +242,9 @@ List<PlanConflict> planConflicts(List<PlanOccurrence> occurrences);
 
 // --- small helpers used by the UI ---
 String formatMinutes(int m);            // 9:05 -> "09:05"; 1440 -> "24:00"
-int minutesOfDayOf(String dayKey, int hour, int minute); // == hour*60+minute
+int minutesOfDayOf(int hour, int minute); // == hour * 60 + minute
+PlanKind planKindFromString(String stored); // total: unknown -> other
+int compareOccurrences(PlanOccurrence a, PlanOccurrence b); // canonical order
 ```
 
 Semantics, written down so tests can pin them:
@@ -265,6 +267,11 @@ Semantics, written down so tests can pin them:
   blocks (`a.end == b.start`) are not conflicts. Returned in list order.
 - `formatMinutes` handles 1440 → "24:00" and pads to two digits; 0 is
   "00:00".
+- **Day-key math is not re-written**: the engine imports `addDays`,
+  `weekdayOf` and `mondayOfWeek` from
+  `lib/features/habits/engine/habit_engine.dart` (pure Dart, no DB) and
+  adds only `weekDayKeys`. If a third feature ever needs them, move the
+  three helpers into `lib/core/time/` and re-export — not before.
 
 ---
 

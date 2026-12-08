@@ -4,9 +4,10 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 4 (Wallet) — **on branch `phase/4-wallet`**, version `0.6.0+9`.
-- Fix `fix/sheets-navbar` — MERGED via PR #8, tag `v0.5.1-phase3`.
-- Last tag `v0.5.1-phase3`.
+- Phase 5 (Plan/Calendar) — **on branch `phase/5-plan`**: SPEC + pure-Dart
+  engine only (no schema, no UI yet), version `0.6.1+10`.
+- Fix `fix/drift-cleanup` — budget-FK delete coverage; pending merge.
+- Phase 4 (Wallet) — merged, tag `v0.6.0-phase4`. Last tag `v0.6.0-phase4`.
 
 ## Done
 
@@ -18,10 +19,12 @@ Update this file at the end of every session. Newest state on top.
 - Phase 2b — habit screens: Today tab habits section, log sheet, add/edit form, detail+heatmap, manage/reorder/archive → `v0.4.0-phase2b`
 - Phase 3 — Fuel: kcal card w/ day nav, food entries + recent chips + undo delete, weight log + 30d chart + history screen, kcal target in Settings → `v0.5.0-phase3` (schema stays v2)
 - Phase 4 — Wallet: month totals + net, category breakdown, daily-spend chart, overall + per-category budgets (warn ≥80%, over ≥100%), transaction add/edit/delete+undo, categories & budgets manager → schema v3 (`category_budgets`)
+- Phase 5 (in progress) — Plan: `docs/phase5/SPEC.md` (v1 day/week/next-up scope, PROPOSED additive schema v4 `plan_items` + `plan_events`, engine API, test plan, owner questions) + pure-Dart `plan_engine.dart` with 27 table-driven tests. Schema v4 NOT implemented.
 
 ## Next
 
-Phase 5 — Plan/Calendar (owner-guided): see `docs/ROADMAP.md`.
+Phase 5 UI/schema once the owner answers the SPEC questions (schema v4 is
+additive: two new tables).
 
 ## Known issues / open items
 

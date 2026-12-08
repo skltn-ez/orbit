@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Freepi (Particle-1) — phase/5-plan
+
+- Task: Phase 5 (Plan/Calendar) spec + pure-Dart engine only — no schema, no UI, no providers.
+- Changed: docs/phase5/SPEC.md (new: beginner summary + worked week, v1 scope = day view / week view / next up / weekly items + one-off events, PROPOSED additive schema v4 `plan_items` + `plan_events` with every field justified, engine API, table test plan, 5 owner questions); lib/features/plan/engine/plan_engine.dart (new: PlanKind/PlanItemInfo/PlanEventInfo/PlanOccurrence/PlanConflict, planItemActiveOn, occurrencesForDay, occurrencesForWeek, nextUp, planConflicts, weekDayKeys, formatMinutes); test/features/plan/plan_engine_test.dart (new: 27 table-driven tests); STATUS next-phase pointer.
+- Commits: 2c5114a spec, <this commit> engine + tests + docs.
+- Checks: analyze ✅ · tests 240 passed (was 213) · build/install NOT run (task forbids APK/adb).
+- Notes / assumptions / left undone: day-key math is IMPORTED from `lib/features/habits/engine/habit_engine.dart` (addDays/weekdayOf/mondayOfWeek) instead of being copied — move to `lib/core/time/` only when a third feature needs it. Times are integer minutes since midnight (NPT) and blocks are half-open, so 10:00-11:00 + 11:00-12:00 is not a conflict. `nextUp` takes minuteOfDay and never looks at another day; a block starting exactly now is not "next up". Unknown stored kind strings map to `other` (future-proof). Schema v4 is a PROPOSAL only — `lib/core/db` untouched, so `schemaVersion` is still 3.
+
 ## 2026-12-08 — Freepi (Particle-1) — fix/drift-cleanup
 
 - Task: Cleanup pass on the drift migration test assets + lock down the category-delete FK path with tests.
