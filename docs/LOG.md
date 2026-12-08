@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-08 — Devin — fix/sheets-navbar
+
+- Task: Fix bottom sheets rendering under the floating NavBar + NavBar riding the keyboard; allow clearing food macros on edit.
+- Changed: lib/core/widgets/orbit_sheet.dart (new shared helper: useRootNavigator + isScrollControlled); all 4 sheets switched to it (habit_log_sheet, food_entry_sheet, weight_sheet, kcal_target_sheet); OrbitShell hides NavBar while viewInsets.bottom > 0; updateFoodEntry macro params -> Value<double?>?; repo + widget tests; version 0.5.1+8; STATUS/DECISIONS #23-24.
+- Commits: 2400bed sheets/navbar fix, f4640b7 macro clear, 8d99169 tests, a6b87ee docs/version
+- Checks: analyze ✅ · tests (see below) · build/install via check.ps1 -Install
+- Notes / assumptions / left undone: sheets stay on branch navigators' contexts but the modal itself is pushed on the ROOT navigator, so it covers the whole shell incl. NavBar; NavBar unmounts (not just hides) while keyboard is open — drag preview resumes on close; blank macro field on edit now writes NULL (was: kept old value); other updateFoodEntry callers unaffected (only the sheet calls it).
+
 ## 2026-12-08 — Devin — phase/3-fuel
 
 - Task: Phase 3 — Fuel tab (food calories + weight), pure-Dart engine + providers + screens.

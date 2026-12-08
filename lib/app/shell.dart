@@ -38,32 +38,37 @@ class OrbitShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Hide the floating nav bar while the keyboard is open: with
+    // resizeToAvoidBottomInset the body shrinks, and without this guard
+    // the bar would ride up and sit on top of the keyboard.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: context.orbitColors.ground,
       body: Stack(
         children: [
           Positioned.fill(child: navigationShell),
-          Positioned(
-            left: _navInset,
-            right: _navInset,
-            bottom: _navInset,
-            child: OrbitNavBar(
-              // Always the committed index — the nav bar tracks the
-              // drag-preview slot internally and reports it via callbacks.
-              currentIndex: navigationShell.currentIndex,
-              onSelected: (i) => navigationShell.goBranch(
-                i,
-                initialLocation: i == navigationShell.currentIndex,
+          if (!keyboardOpen)
+            Positioned(
+              left: _navInset,
+              right: _navInset,
+              bottom: _navInset,
+              child: OrbitNavBar(
+                // Always the committed index — the nav bar tracks the
+                // drag-preview slot internally and reports it via callbacks.
+                currentIndex: navigationShell.currentIndex,
+                onSelected: (i) => navigationShell.goBranch(
+                  i,
+                  initialLocation: i == navigationShell.currentIndex,
+                ),
+                onPreviewChanged: (i) => orbitTabPreview.value = i,
+                onPreviewEnded: (i) {
+                  orbitTabPreview.value = null;
+                  if (i != null && i != navigationShell.currentIndex) {
+                    navigationShell.goBranch(i);
+                  }
+                },
               ),
-              onPreviewChanged: (i) => orbitTabPreview.value = i,
-              onPreviewEnded: (i) {
-                orbitTabPreview.value = null;
-                if (i != null && i != navigationShell.currentIndex) {
-                  navigationShell.goBranch(i);
-                }
-              },
             ),
-          ),
         ],
       ),
     );

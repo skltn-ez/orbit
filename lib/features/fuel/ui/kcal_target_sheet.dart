@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_sheet.dart';
 import '../../profile/data/profile_repository.dart';
 
 /// Bottom sheet for setting/clearing the daily calorie target.
@@ -14,13 +15,8 @@ class KcalTargetSheet extends ConsumerStatefulWidget {
   const KcalTargetSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.orbitColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    return showOrbitSheet<void>(
+      context,
       builder: (_) => const KcalTargetSheet(),
     );
   }

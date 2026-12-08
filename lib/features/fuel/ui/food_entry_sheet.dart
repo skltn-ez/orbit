@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,24 +8,20 @@ import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_sheet.dart';
 import '../data/fuel_repository.dart';
 import '../providers/fuel_providers.dart';
 
 const _meals = ['breakfast', 'lunch', 'snack', 'dinner'];
 
-String _mealLabel(String meal) =>
-    meal[0].toUpperCase() + meal.substring(1);
+String _mealLabel(String meal) => meal[0].toUpperCase() + meal.substring(1);
 
 /// Bottom sheet for adding or editing one food entry.
 ///
 /// [day] is the 'YYYY-MM-DD' the entry belongs to. [existing] non-null
 /// switches to edit mode (prefills fields, shows Delete).
 class FoodEntrySheet extends ConsumerStatefulWidget {
-  const FoodEntrySheet({
-    required this.day,
-    this.existing,
-    super.key,
-  });
+  const FoodEntrySheet({required this.day, this.existing, super.key});
 
   final String day;
   final FoodEntry? existing;
@@ -34,13 +31,8 @@ class FoodEntrySheet extends ConsumerStatefulWidget {
     required String day,
     FoodEntry? existing,
   }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.orbitColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    return showOrbitSheet<void>(
+      context,
       builder: (_) => FoodEntrySheet(day: day, existing: existing),
     );
   }
@@ -109,9 +101,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
     final protein = _optionalNum(_protein);
     final carbs = _optionalNum(_carbs);
     final fat = _optionalNum(_fat);
-    if (protein?.isNaN == true ||
-        carbs?.isNaN == true ||
-        fat?.isNaN == true) {
+    if (protein?.isNaN == true || carbs?.isNaN == true || fat?.isNaN == true) {
       setState(() => _error = 'Macros must be numbers ≥ 0.');
       return;
     }
@@ -124,9 +114,9 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
         meal: _meal,
         name: name,
         kcal: kcal,
-        proteinG: protein,
-        carbsG: carbs,
-        fatG: fat,
+        proteinG: Value(protein),
+        carbsG: Value(carbs),
+        fatG: Value(fat),
       );
     } else {
       await repo.addFoodEntry(
@@ -211,9 +201,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                           ActionChip(
                             label: Text(
                               '${e.name} · ${e.kcal}',
-                              style: text.caption.copyWith(
-                                color: colors.ink,
-                              ),
+                              style: text.caption.copyWith(color: colors.ink),
                             ),
                             backgroundColor: colors.ground,
                             side: BorderSide(color: colors.hairline),
@@ -312,10 +300,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
             ),
             if (_error != null) ...[
               SizedBox(height: space.space2),
-              Text(
-                _error!,
-                style: text.caption.copyWith(color: colors.alert),
-              ),
+              Text(_error!, style: text.caption.copyWith(color: colors.alert)),
             ],
             SizedBox(height: space.space4),
 

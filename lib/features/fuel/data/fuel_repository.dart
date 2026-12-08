@@ -80,15 +80,19 @@ class FuelRepository {
         );
   }
 
+  /// Updates an entry. Null scalar params mean "leave unchanged".
+  /// Macro params are drift [Value]s so callers can distinguish "leave
+  /// unchanged" (omit) from "clear" (`const Value(null)`): the food
+  /// sheet always sends all three — a blank field clears the macro.
   Future<void> updateFoodEntry(
     int id, {
     String? day,
     String? meal,
     String? name,
     int? kcal,
-    double? proteinG,
-    double? carbsG,
-    double? fatG,
+    Value<double?>? proteinG,
+    Value<double?>? carbsG,
+    Value<double?>? fatG,
   }) {
     return (_db.update(_db.foodEntries)..where((t) => t.id.equals(id))).write(
       FoodEntriesCompanion(
@@ -96,11 +100,9 @@ class FuelRepository {
         meal: meal == null ? const Value.absent() : Value(meal),
         name: name == null ? const Value.absent() : Value(name),
         kcal: kcal == null ? const Value.absent() : Value(kcal),
-        proteinG: proteinG == null
-            ? const Value.absent()
-            : Value(proteinG),
-        carbsG: carbsG == null ? const Value.absent() : Value(carbsG),
-        fatG: fatG == null ? const Value.absent() : Value(fatG),
+        proteinG: proteinG ?? const Value.absent(),
+        carbsG: carbsG ?? const Value.absent(),
+        fatG: fatG ?? const Value.absent(),
       ),
     );
   }
