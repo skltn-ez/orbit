@@ -13,6 +13,56 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Claude — feat/today-create-menu
+
+- Task: a "Create new" menu on Today (Watermelon UI's Create New
+  disclosure behaviour, reimplemented in Dart), plus the third-party
+  notice it needs. Branch `feat/today-create-menu` off `origin/main`
+  (v0.13.0). No version bump (Devin ships that).
+- Changed:
+  - `lib/core/widgets/create_menu.dart` — new `CreateMenu` /
+    `CreateMenuItem`: a 58 px pill in the area colour (plus + label) that
+    morphs up and left into a `surface` panel (radius-lg, hairline
+    border) with a 3-column tile grid. One `TweenAnimationBuilder`
+    (0 -> 1) on `OrbitMotion.normal` / `Curves.easeOut`; pill fades out
+    over the first 40%, panel fades in over the last 60%, fill lerps
+    area colour -> surface. `ground` 60% scrim (tap closes), `PopScope`
+    so system Back closes the panel first, `HapticFeedback.selectionClick`
+    on open, tiles press with `hairline` + 0.96 scale over
+    `OrbitMotion.press` (new 120 ms token), and a tile awaits the close
+    before running its action once. Reduce motion flips it in one frame.
+  - `lib/features/today/ui/today_screen.dart` — the menu replaces the
+    absent FAB, anchored at the same insets (`navBarReserve - inset +
+    gap`) with items Food / Weight / Expense / Plan entry / New habit;
+    all dates come from `clockProvider`; list padding now clears the
+    pill (`navBarReserve + AddFab.size + space-3`).
+  - `lib/features/plan/ui/plan_sheet_actions.dart` — new
+    `openPlanSheet`; `plan_screen.dart` now delegates to it, so the Plan
+    tab and Today share the sheet + saved/Undo snackbar (no duplication).
+  - `THIRD_PARTY_NOTICES.md` + a README credits line (Watermelon UI MIT
+    copyright, link, what was ported).
+  - Tests: `test/core/widgets/create_menu_test.dart` (open/close via
+    button, scrim, Back, tile-closes-then-onTap-once, one-frame under
+    reduce motion, 250 ms morph widths, 320 px @ textScaler 1.3 with no
+    overflow) and `test/features/today/today_create_menu_test.dart`
+    (pill present, five items in order, each action's sheet/form, last
+    row not covered).
+- Commits: 2401b31 (CreateMenu + tests), 30839d9 (notices), d3273d6
+  (Today wiring + openPlanSheet), <this docs commit>
+- Checks: `flutter analyze` clean · `flutter test` 485 passed, 1 skipped
+  (was 477/1). No APK, no adb, no merge.
+- Notes / assumptions / left undone: `CreateMenu` is placed as
+  `Positioned.fill` (it owns the scrim) and anchors the pill itself with
+  the same insets the FAB uses — a bare `Positioned(right:, bottom:)`
+  could not draw a full-screen scrim. Harness note:
+  `orbitTestFrame(animationsEnabled: true)` alone does NOT animate a real
+  `AnimationController`; `AnimationController` reads
+  `SemanticsBinding.disableAnimations` and shortens durations to 5%, so a
+  motion test also needs `useOrbitMotion(true)` (documented in
+  `test/helpers/orbit_test_harness.dart`). All five lucide icons
+  (utensils, scale, wallet, calendarPlus, repeat) exist in
+  `lucide_icons` 0.257.0.
+
 ## 2026-12-09 — Devin — ship/phase-7-motion
 
 - Task: review, fix and ship Freepi's Phase 7 motion + consistency work as
