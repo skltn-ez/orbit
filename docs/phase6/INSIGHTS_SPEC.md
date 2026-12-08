@@ -67,8 +67,9 @@ Clock: Wednesday **2026-03-11**, 00:01 NPT. All days are Asia/Kathmandu
 
 A week always starts on **Monday** and is cut at today: on Monday it is a
 one-day period, on Sunday it is the full seven. The previous equal period
-for the comparison is the same number of days immediately before the
-start (so for a full week it is the previous Mon–Sun).
+used for the comparison is the **whole period of the same shape** right
+before the start — the previous Mon–Sun for Week, the previous 30 days for
+30 days — not the truncated part of the week so far.
 
 ### What is in the app
 
@@ -140,7 +141,7 @@ period; next exam = **Database exam, in 0 days** (today, 09:00).
 Orbit Insights - week 2026-03-09..2026-03-11 (today 2026-03-11)
 Habits: 2 active, completion 67% (2/3 scheduled), avg strength 42, best "Sleep 7h" 52, weakest "Gym" 31
 Fuel: avg 2150 kcal on 2 logged days, on target 1 of 2, weight -0.3 kg
-Money: spent Rs 2,190 vs Rs 2,050 previous (up Rs 140), top category "Food" Rs 1,890, March budget 106% (over)
+Money: spent Rs 2,190 vs Rs 2,050 previous (up Rs 140), top category "Food" Rs 1,890, March 2026 budget 106% (over)
 Plan: 1 class, 2 training, 1 exam, next exam "Database exam" in 0 days
 ```
 
@@ -183,8 +184,9 @@ Common behaviour:
 - Line: **days on target** of **logged days** (`1800–2200` window for a
   2000 target); "No calorie target set." when the profile has none.
 - Line: **weight change** over the period, `-0.3 kg` / `+0.4 kg`, and
-  "No weigh-in yet." when the change cannot be computed (null-safe: one
-  weigh-in or none → null, never 0).
+  "No weigh-in yet." when the change cannot be computed (fewer than two
+  weigh-ins, or no weigh-in inside the fuel engine's ±3 day window around
+  the period start → null, never a made-up 0).
 - Empty: no food and no weigh-ins in the period → "Nothing logged yet."
 
 ### Money card — green `money` (coral `alert` when over budget)
@@ -221,7 +223,7 @@ string). Line order and field order are fixed:
 Orbit Insights - <period-word> <fromDay>..<toDay> (today <todayDay>)
 Habits: <n> active, completion <pct>% (<done>/<scheduled> scheduled), avg strength <n>, best "<name>" <n>, weakest "<name>" <n>
 Fuel: avg <n> kcal on <n> logged days, on target <n> of <n>, weight <+/-x.y> kg
-Money: spent <Rs amount> vs <Rs amount> previous (<up/down/same> <Rs amount>), top category "<name>" <Rs amount>, <Month> budget <pct>% (<state>)
+Money: spent <Rs amount> vs <Rs amount> previous (<up/down/level> <Rs amount>), top category "<name>" <Rs amount>, <Month YYYY> budget <pct>% (<state>)
 Plan: <n> class, <n> training, <n> exam, next exam "<name>" in <n> days
 ```
 
@@ -312,6 +314,15 @@ Deliberate small additions (no behaviour change to the existing engines):
 - `habit_engine.habitStartDay(...)` — the existing private `_startDay`
   rule (DECISIONS #14), exported so the insights engine can clamp its
   window per habit without duplicating the rule.
+- `habit_engine.habitCompletionCounts(...)` — exported; `completionRate`
+  is now a thin wrapper over it, so both callers share one loop.
+
+Weight edge worth knowing: `weightChangeGrams` compares the latest
+weigh-in with the one nearest `today - daysAgo` within ±3 days. When the
+week is only a few days old the latest weigh-in can be that "nearest"
+one, in which case the reported change is a real 0 (this is the same
+behaviour as the Fuel weight card). Fewer than two weigh-ins always
+gives null.
 
 Wallet note: `wallet_engine` is month-keyed, so period sums/top category
 are plain range filters over `TransactionInfo` in the insights engine
