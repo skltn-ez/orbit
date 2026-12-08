@@ -4,11 +4,12 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Phase 6a (Insights, no AI) — **on `phase/6a-insights`, not merged yet**:
-  `docs/phase6/INSIGHTS_SPEC.md`, pure-Dart `insights_engine.dart` (+27
-  tests), combine-latest providers (+7), the Insights tab with Week /
-  30 days cards, "What Coach sees" and a disabled Coach entry (+10).
-  No schema change, no packages, no version bump.
+- Phase 6a (Insights, no AI) — MERGED via `ship/phase-6a-insights`, tag
+  `v0.9.0-phase6a`, version `0.9.0+14`:
+  `docs/phase6/INSIGHTS_SPEC.md`, pure-Dart `insights_engine.dart`,
+  combine-latest providers, the Insights tab with Week / 30 days cards,
+  "What Coach sees" and a disabled Coach entry. No schema change, no
+  packages.
 - Backup/restore — MERGED via PR #14, tag `v0.8.0-backup`, version
   `0.8.0+13`: `docs/backup/SPEC.md`, `VACUUM INTO` export via
   `file_picker` 13.4.1 save dialog, validated restore with safety copies
@@ -30,7 +31,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.8.0-backup`.
+- Last tag `v0.9.0-phase6a`.
 
 ## Done
 
@@ -50,7 +51,8 @@ Update this file at the end of every session. Newest state on top.
 
 ## Next
 
-Merge `phase/6a-insights`, then Phase 6b (the Coach chat) — see
+Phase 6a is merged (`v0.9.0-phase6a`); next is Phase 6b (the Coach chat) —
+see
 `docs/ROADMAP.md`; its input format is already fixed in
 `docs/phase6/INSIGHTS_SPEC.md` and shown in-app under "What Coach sees".
 Backup/restore is done (`v0.8.0-backup`). Still open in Plan: Settings →

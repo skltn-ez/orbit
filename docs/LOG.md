@@ -13,6 +13,27 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-11 — Devin — ship/phase-6a-insights
+
+- Task: review + ship Phase 6a (Insights) — merged `main` into the branch,
+  reviewed every commit against `docs/phase6/INSIGHTS_SPEC.md`, ran the
+  full pipeline, bumped to `0.9.0+14`.
+- Changed: `pubspec.yaml` (version), `docs/STATUS.md`, this entry.
+- Commits: 82a5b1f (merge main), version/docs commit, this entry.
+- Checks: analyze ✅ · tests ✅ (all passed) · build ✅ · install skipped (no
+  device attached; owner already device-tested the branch).
+- Notes / assumptions / left undone: review confirmed (a) the
+  `habit_engine` refactor is a clean extraction — `completionRate` is a
+  thin wrapper over `habitCompletionCounts`, same loop conditions, no
+  habit test changed; (b) `coachContext` emits snapshot fields only
+  (habit/category/plan names + numbers, never notes or food names) and is
+  capped at `coachContextMaxChars`; (c) no junk text in
+  `lib/features/insights`; (d) widget tests use the DECISIONS #21 teardown
+  (unmount → pump → `Duration.zero` → `runAsync(db.close)`),
+  `nowTickProvider` overridden with `Stream.value`, no sleeps /
+  `pumpAndSettle` while ticking. No fixes were needed. Device checklist
+  left to the owner.
+
 ## 2026-12-11 — Freepi — phase/6a-insights
 
 - Task: Phase 6a — Insights tab without AI: spec, pure-Dart engine,
