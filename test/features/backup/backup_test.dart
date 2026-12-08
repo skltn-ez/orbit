@@ -50,7 +50,7 @@ void main() {
   BackupService makeService() => BackupService(
     documentsDirectory: tempDir,
     databaseFileName: 'orbit.sqlite',
-    schemaVersion: 4,
+    schemaVersion: 5,
     nowMs: () => safetyStamp += 1000,
     reopenDatabase: () async {
       reopenCalls++;
@@ -135,12 +135,36 @@ void main() {
       "location, note, created_at) VALUES ('Exam', 'exam', '2026-03-11', "
       "540, 660, 'Hall', NULL, 1700000000000)",
     );
+    // v5: a to-do and a steps habit with two checked steps.
+    await d.customStatement(
+      "INSERT INTO todos (title, due_day, done_at, created_at, sort_order) "
+      "VALUES ('Pay the bill', '2026-03-12', NULL, 1700000000000, 0)",
+    );
+    await d.customStatement(
+      "INSERT INTO habit_steps (habit_id, title, sort_order, archived_at) "
+      "VALUES (1, 'Fill the bottle', 0, NULL)",
+    );
+    await d.customStatement(
+      "INSERT INTO habit_steps (habit_id, title, sort_order, archived_at) "
+      "VALUES (1, 'Drink it', 1, NULL)",
+    );
+    await d.customStatement(
+      "INSERT INTO habit_step_logs (step_id, habit_id, day, created_at) "
+      "VALUES (1, 1, '2026-03-10', 1700000000000)",
+    );
+    await d.customStatement(
+      "INSERT INTO habit_step_logs (step_id, habit_id, day, created_at) "
+      "VALUES (2, 1, '2026-03-10', 1700000000000)",
+    );
     expect(categoryId, greaterThan(0));
   }
 
   /// Deletes every user row (FK-safe order); seeded money categories stay.
   Future<void> wipeAll(AppDatabase d) async {
     for (final table in [
+      'habit_step_logs',
+      'habit_steps',
+      'todos',
       'habit_logs',
       'plan_events',
       'plan_items',
@@ -169,6 +193,9 @@ void main() {
     'category_budgets',
     'plan_items',
     'plan_events',
+    'todos',
+    'habit_steps',
+    'habit_step_logs',
   ];
 
   Future<Map<String, List<Map<String, Object?>>>> dumpAll(
@@ -199,7 +226,7 @@ void main() {
         if (await snap.exists()) await snap.delete();
       });
       // The snapshot passes the same validation a picked file would.
-      await validateBackupFile(snap.path, currentSchemaVersion: 4);
+      await validateBackupFile(snap.path, currentSchemaVersion: 5);
     });
 
     test('runBackupExport saves bytes, stamps last-backup, cleans temp',
@@ -302,7 +329,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 4);
+      expect((uv.data.values.first as num).toInt(), 5);
       // v2 rows survived.
       final habits = await migrated.select(migrated.habits).get();
       expect(habits.map((h) => h.name), contains('Old habit'));
@@ -311,6 +338,97 @@ void main() {
       // Tables added after v2 exist and are empty.
       expect(await migrated.select(migrated.planItems).get(), isEmpty);
       expect(await migrated.select(migrated.categoryBudgets).get(), isEmpty);
+    });
+
+    test('a v5 backup round-trips the to-do and step tables', () async {
+      // seedAll already writes a to-do, two steps and two step logs; this
+      // pins them explicitly so a regression names the table it broke.
+      await seedAll(db);
+      final backup = await makeService().createSnapshotFile(db);
+      await makeService().restoreFromFile(backupFile: backup, db: db);
+      final migrated = reopened!;
+
+      final todos = await migrated.select(migrated.todos).get();
+      expect(todos, hasLength(1));
+      expect(todos.single.title, 'Pay the bill');
+      expect(todos.single.dueDay, '2026-03-12');
+      expect(todos.single.doneAt, isNull);
+
+      final steps = await migrated.select(migrated.habitSteps).get();
+      expect(steps.map((s) => s.title), [
+        'Fill the bottle',
+        'Drink it',
+      ]);
+      expect(await migrated.select(migrated.habitStepLogs).get(), hasLength(2));
+    });
+
+    test('v4 backup restores and then migrates to v5', () async {
+      // A real v4 file: generated v4 schema + rows, VACUUM INTO, restore.
+      final verifier = SchemaVerifier(generated.GeneratedHelper());
+      final schema = await verifier.schemaAt(4);
+      final v4File = File(p.join(tempDir.path, 'v4-backup.db'));
+      final raw = schema.rawDatabase;
+      raw.execute(
+        "INSERT INTO habits (name, kind, target, unit, schedule_mask, "
+        "sort_order, created_at) VALUES ('Old habit', 'count', 4, 'sets', "
+        '127, 0, 1600000000000)',
+      );
+      raw.execute(
+        "INSERT INTO habit_logs (habit_id, day, value, created_at) "
+        "VALUES (1, '2026-01-05', 4, 1600000000000)",
+      );
+      raw.execute(
+        "INSERT INTO plan_items (name, kind, weekday_mask, start_minute, "
+        "end_minute, created_at, sort_order) VALUES ('Old class', 'class', "
+        '65, 600, 690, 1600000000000, 0)',
+      );
+      raw.execute("VACUUM INTO '${v4File.path.replaceAll("'", "''")}'");
+      schema.close();
+
+      await seedAll(db);
+      await makeService().restoreFromFile(backupFile: v4File, db: db);
+      final migrated = reopened!;
+
+      final uv = await migrated
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect((uv.data.values.first as num).toInt(), 5);
+      // The v4 rows survived the swap + migration.
+      expect(
+        (await migrated.select(migrated.habits).get()).map((h) => h.name),
+        contains('Old habit'),
+      );
+      expect(
+        (await migrated.select(migrated.planItems).get()).map((p) => p.name),
+        contains('Old class'),
+      );
+      // The v5 tables were created by the migration and start empty.
+      expect(await migrated.select(migrated.todos).get(), isEmpty);
+      expect(await migrated.select(migrated.habitSteps).get(), isEmpty);
+      expect(await migrated.select(migrated.habitStepLogs).get(), isEmpty);
+    });
+
+    test('rejects a file claiming v5 without the v5 tables', () async {
+      await seedAll(db);
+      // A v4-shaped file relabelled as v5: older backups are fine, but a
+      // file that SAYS v5 must already carry the new tables.
+      final impostor = File(p.join(tempDir.path, 'fake-v5.db'));
+      final raw = NativeDatabase(impostor);
+      await raw.ensureOpen(_OpenUser());
+      for (final table in requiredBackupTables) {
+        await raw.runCustom(
+          'CREATE TABLE $table (id INTEGER PRIMARY KEY)',
+        );
+      }
+      await raw.runCustom('PRAGMA user_version = 5');
+      await raw.close();
+
+      await expectLater(
+        makeService().restoreFromFile(backupFile: impostor, db: db),
+        throwsA(isA<BackupValidationException>()),
+      );
+      expect(await countRows(db, 'habits'), 1);
+      expect(await safetyCopies(), isEmpty);
     });
 
     test('rejects a random file and leaves live data untouched', () async {
