@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../providers/plan_providers.dart';
+import 'plan_exam_card.dart';
 import 'plan_format.dart';
 
 /// Day view (the default Plan segment): the selected day's occurrences in
@@ -63,7 +64,7 @@ class PlanDayView extends ConsumerWidget {
               child: Row(
                 children: [
                   for (final exam in exams) ...[
-                    _ExamCard(exam: exam),
+                    PlanExamCard(exam: exam),
                     SizedBox(width: space.space2),
                   ],
                 ],
@@ -233,47 +234,6 @@ class _KindChip extends StatelessWidget {
       child: Text(
         planKindLabel(kind),
         style: text.caption.copyWith(color: colors.train),
-      ),
-    );
-  }
-}
-
-class _ExamCard extends StatelessWidget {
-  const _ExamCard({required this.exam});
-
-  final UpcomingExam exam;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    return Container(
-      key: Key('plan-exam-${exam.occurrence.source.name}-${exam.daysAhead}'),
-      constraints: const BoxConstraints(maxWidth: 220),
-      padding: EdgeInsets.all(space.space3),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            exam.occurrence.name,
-            style: text.label.copyWith(color: colors.ink),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          SizedBox(height: space.space1),
-          Text(
-            '${planCountdown(exam.daysAhead)} · '
-            '${formatMinutes(exam.occurrence.startMinute)}',
-            style: text.caption.copyWith(color: colors.train),
-          ),
-        ],
       ),
     );
   }

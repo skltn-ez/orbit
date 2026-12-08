@@ -6,12 +6,12 @@ import '../../../core/theme/orbit_theme.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/widgets/add_fab.dart';
-import '../../../core/widgets/orbit_card.dart';
 import '../../../core/widgets/segment_pager.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../shell/empty_tab_scaffold.dart';
 import '../providers/plan_providers.dart';
 import 'plan_day_view.dart';
+import 'plan_next_up.dart';
 import 'plan_format.dart';
 import 'plan_item_sheet.dart';
 import 'plan_week_view.dart';
@@ -150,7 +150,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 ),
                 if (isToday) ...[
                   SizedBox(height: space.space2),
-                  const _NextUpCard(),
+                  const PlanNextUpCard(),
                 ],
                 SizedBox(height: space.space3),
                 Expanded(
@@ -196,39 +196,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// "Next up" card — today only, above the segments.
-class _NextUpCard extends ConsumerWidget {
-  const _NextUpCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final nextAsync = ref.watch(nextUpProvider);
-
-    final next = nextAsync.value;
-    final label = nextAsync.hasValue
-        ? (next == null
-              ? 'Nothing left today'
-              : 'Next up · ${next.name} ${formatMinutes(next.startMinute)}')
-        : 'Next up · …';
-
-    return OrbitCard(
-      key: const Key('plan-next-up'),
-      child: Row(
-        children: [
-          Icon(LucideIcons.clock, size: 18, color: colors.train),
-          SizedBox(width: space.space2),
-          Expanded(
-            child: Text(label, style: text.body.copyWith(color: colors.ink)),
-          ),
-        ],
-      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/features/coach/data/coach_client.dart';
+import 'package:orbit/features/coach/domain/coach_card_tags.dart';
 import 'package:orbit/features/fuel/engine/fuel_engine.dart'
     show FoodEntryInfo;
 import 'package:orbit/features/insights/engine/insights_engine.dart';
@@ -325,6 +326,31 @@ void main() {
         );
       final models = await clientFor(transport).fetchFreeModels();
       expect(models, ['free/a', 'free/b']);
+    });
+  });
+
+  group('system prompt', () {
+    test('lists every card id with its tag', () {
+      for (final card in CoachCardId.values) {
+        expect(
+          coachSystemPrompt,
+          contains('[[card:${card.tag}]]'),
+          reason: card.tag,
+        );
+      }
+    });
+
+    test('caps cards, forbids duplicating their numbers, keeps the rules', () {
+      expect(coachSystemPrompt, contains('Use at most 2 cards'));
+      expect(
+        coachSystemPrompt,
+        contains('never write numbers that the card already shows'),
+      );
+      // Every existing rule survives the addition.
+      expect(coachSystemPrompt, contains('Use ONLY the Orbit data'));
+      expect(coachSystemPrompt, contains('not a doctor'));
+      expect(coachSystemPrompt, contains('90 words'));
+      expect(coachSystemPrompt, contains('plain text only'));
     });
   });
 

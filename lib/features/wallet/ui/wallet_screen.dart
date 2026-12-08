@@ -8,13 +8,13 @@ import '../../../core/money/paisa.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/add_fab.dart';
-import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/wallet_providers.dart';
-import 'spend_chart.dart';
 import 'transaction_sheet.dart';
+import 'wallet_budget_card.dart';
 import 'wallet_format.dart';
 import 'wallet_icons.dart';
+import 'wallet_summary_card.dart';
 
 /// Wallet — money in/out vs monthly budgets (Phase 4). Green `money` is
 /// the owner colour; `alert` coral only for over-budget / negative net.
@@ -183,11 +183,11 @@ class _WalletBody extends ConsumerWidget {
             SizedBox(height: space.space3),
 
             // ---- summary card ----
-            _SummaryCard(month: m),
+            WalletSummaryCard(month: m),
             SizedBox(height: space.space4),
 
             // ---- budget card ----
-            _BudgetCard(month: m, catById: catById),
+            WalletBudgetCard(month: m, catById: catById),
             SizedBox(height: space.space4),
 
             // ---- transactions ----
@@ -225,198 +225,6 @@ class _WalletBody extends ConsumerWidget {
           ],
         );
       },
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Summary card: income / expense / net + daily spend chart
-// ---------------------------------------------------------------------------
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.month});
-
-  final WalletMonth month;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-
-    Widget stat(String label, int paisa, {bool negative = false}) {
-      final showSign = paisa > 0 && label == 'Net' ? '+' : '';
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: text.caption.copyWith(color: colors.muted)),
-          SizedBox(height: space.space1),
-          Text(
-            '$showSign${formatPaisa(paisa)}',
-            style: text.rowTitle.copyWith(
-              color: negative ? colors.alert : colors.ink,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return OrbitCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: stat('Income', month.totals.income)),
-              Expanded(child: stat('Expense', month.totals.expense)),
-              Expanded(
-                child: stat(
-                  'Net',
-                  month.totals.net,
-                  negative: month.totals.net < 0,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: space.space3),
-          SpendChart(days: month.dailySpend),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Budget card: overall + per-category usage
-// ---------------------------------------------------------------------------
-
-class _BudgetCard extends ConsumerWidget {
-  const _BudgetCard({required this.month, required this.catById});
-
-  final WalletMonth month;
-  final Map<int, MoneyCategory> catById;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final usage = month.overallUsage;
-    final hasAnyBudget =
-        usage.state != BudgetState.none || month.categoryUsages.isNotEmpty;
-
-    return OrbitCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Budget', style: text.rowTitle.copyWith(color: colors.ink)),
-          SizedBox(height: space.space3),
-          if (!hasAnyBudget) ...[
-            Text(
-              'No budget set for this month.',
-              style: text.body.copyWith(color: colors.muted),
-            ),
-            SizedBox(height: space.space2),
-            TextButton(
-              key: const Key('set-budget'),
-              onPressed: () => context.push('/wallet/manage'),
-              child: const Text('Set budget'),
-            ),
-          ] else ...[
-            if (usage.state != BudgetState.none) ...[
-              _UsageRow(
-                label: 'Overall',
-                spent: usage.spent,
-                limit: usage.limit,
-                state: usage.state,
-              ),
-              SizedBox(height: space.space3),
-            ],
-            for (final cu in month.categoryUsages) ...[
-              _UsageRow(
-                label: catById[cu.categoryId]?.name ?? 'Category',
-                spent: cu.usage.spent,
-                limit: cu.usage.limit,
-                state: cu.usage.state,
-              ),
-              SizedBox(height: space.space3),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _UsageRow extends StatelessWidget {
-  const _UsageRow({
-    required this.label,
-    required this.spent,
-    required this.limit,
-    required this.state,
-  });
-
-  final String label;
-  final int spent;
-  final int limit;
-  final BudgetState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final ratio = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
-    final barColor = switch (state) {
-      BudgetState.over => colors.alert,
-      BudgetState.warn => colors.food,
-      _ => colors.money,
-    };
-    final remaining = limit - spent;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: text.caption.copyWith(color: colors.ink),
-              ),
-            ),
-            Text(
-              '${formatPaisa(spent)} / ${formatPaisa(limit)}',
-              style: text.caption.copyWith(color: colors.muted),
-            ),
-          ],
-        ),
-        SizedBox(height: space.space1),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: SizedBox(
-            height: 6,
-            child: Stack(
-              children: [
-                Container(color: colors.ground),
-                FractionallySizedBox(
-                  widthFactor: ratio,
-                  child: Container(color: barColor),
-                ),
-              ],
-            ),
-          ),
-        ),
-        SizedBox(height: space.space1),
-        Text(
-          remaining >= 0
-              ? '${formatPaisa(remaining)} left'
-              : '${formatPaisa(-remaining)} over',
-          style: text.caption.copyWith(
-            color: state == BudgetState.over ? colors.alert : colors.muted,
-          ),
-        ),
-      ],
     );
   }
 }

@@ -13,7 +13,7 @@ import '../../../core/widgets/segmented_selector.dart';
 import '../../insights/engine/insights_engine.dart' show InsightsPeriod;
 import '../data/coach_client.dart';
 import '../providers/coach_providers.dart';
-import 'coach_markdown_view.dart';
+import 'coach_reply_view.dart';
 
 /// The Coach chat — Insights → Coach. Sends the "What Coach sees" context
 /// block plus the conversation to OpenRouter. History is memory-only.
@@ -315,8 +315,8 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
                               message.text,
                               style: text.body.copyWith(color: colors.onBlock),
                             )
-                          : CoachMarkdownView(
-                              source: message.text,
+                          : CoachReplyView(
+                              text: message.text,
                               style: text.body.copyWith(color: colors.ink),
                             ),
                     );
