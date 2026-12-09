@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
+import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/create_menu.dart';
@@ -34,16 +35,39 @@ class TodayScreen extends ConsumerStatefulWidget {
   ConsumerState<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends ConsumerState<TodayScreen> {
+class _TodayScreenState extends ConsumerState<TodayScreen>
+    with WidgetsBindingObserver {
   bool _showUnscheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // The minute timer does not run while the app is suspended. A new ticker
+    // reads the clock at once, so a day that changed in the background is
+    // picked up as soon as the app is back.
+    ref.invalidate(nowTickProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final now = ref.watch(clockProvider)();
-    final today = KathmanduDay.dayKey(now);
+    // Tick-derived: date line, hero, strip, glance and to-dos all follow it,
+    // so crossing midnight updates the whole screen without a restart.
+    final today = ref.watch(dayKeyProvider);
     final heroAsync = ref.watch(todayHeroProvider);
     final boardAsync = ref.watch(todayHabitBoardProvider);
     final hasArchived =
@@ -77,7 +101,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _dateLine(now),
+                          _dateLine(today),
                           style: text.label.copyWith(color: colors.muted),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -256,9 +280,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 }
 
-/// "Wednesday, 9 Dec" — the Kathmandu date of [instant].
-String _dateLine(DateTime instant) {
-  final wall = KathmanduDay.wallClock(instant);
+/// "Wednesday, 9 Dec" — the Kathmandu date of [dayKey].
+String _dateLine(String dayKey) {
+  final wall = KathmanduDay.fromDayKey(dayKey);
+  if (wall == null) return dayKey;
   const weekdays = [
     'Monday',
     'Tuesday',

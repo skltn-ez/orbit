@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/time/clock.dart';
+import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../habits/data/steps_repository.dart';
@@ -97,7 +98,8 @@ final habitStatsProvider = StreamProvider.family<HabitStats?, int>((
   habitId,
 ) {
   final repo = ref.watch(habitRepositoryProvider);
-  final clock = ref.watch(clockProvider);
+  // Follows the day key, so a row stops showing yesterday's tick at midnight.
+  final today = ref.watch(dayKeyProvider);
   final stepsRepo = ref.watch(stepsRepositoryProvider);
   return combineLatest3(
     repo.watchHabits(includeArchived: true),
@@ -109,7 +111,7 @@ final habitStatsProvider = StreamProvider.family<HabitStats?, int>((
       return computeHabitStats(
         _toInfo(habit, hasSteps: steps.isNotEmpty),
         _logsByDay(logs),
-        KathmanduDay.dayKey(clock()),
+        today,
       );
     },
   );
@@ -166,8 +168,8 @@ class TodayHabitBoard {
 
 final todayHabitBoardProvider = StreamProvider<TodayHabitBoard>((ref) {
   final repo = ref.watch(habitRepositoryProvider);
-  final clock = ref.watch(clockProvider);
-  final today = KathmanduDay.dayKey(clock());
+  // Tick-derived, so the board rolls to the new day at midnight.
+  final today = ref.watch(dayKeyProvider);
   return combineLatest3(
     repo.watchHabits(),
     repo.watchLogsForDay(today),

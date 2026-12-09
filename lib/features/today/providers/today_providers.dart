@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/time/clock.dart';
-import '../../../core/time/kathmandu_day.dart';
+import '../../../core/time/day_key.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../habits/data/steps_repository.dart';
 import '../../habits/engine/habit_engine.dart';
@@ -166,7 +165,7 @@ class TodayFuel {
 /// Today's food entries + calorie target, lifted from the Fuel tab's own
 /// provider so both screens read the same numbers.
 final todayFuelProvider = Provider<AsyncValue<TodayFuel>>((ref) {
-  final today = KathmanduDay.dayKey(ref.watch(clockProvider)());
+  final today = ref.watch(dayKeyProvider);
   return ref.watch(fuelDayProvider(today)).whenData((day) {
     final target = day.kcalTarget;
     var left = target == null ? null : target - day.eatenKcal;
@@ -187,7 +186,7 @@ class TodaySpend {
 }
 
 final todaySpendProvider = StreamProvider<TodaySpend>((ref) {
-  final today = KathmanduDay.dayKey(ref.watch(clockProvider)());
+  final today = ref.watch(dayKeyProvider);
   return ref
       .watch(walletRepositoryProvider)
       .watchTransactions(day: today, kind: 'expense')
@@ -203,8 +202,7 @@ final todaySpendProvider = StreamProvider<TodaySpend>((ref) {
 /// Today's hero numbers, streaks and strip. One stream, one rebuild.
 final todayHeroProvider = StreamProvider<TodayHero>((ref) {
   final repo = ref.watch(habitRepositoryProvider);
-  final clock = ref.watch(clockProvider);
-  final today = KathmanduDay.dayKey(clock());
+  final today = ref.watch(dayKeyProvider);
   return combineLatest3(
     repo.watchHabits(),
     repo.watchAllHabitLogs(),
