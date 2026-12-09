@@ -6,11 +6,12 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../plan/providers/plan_providers.dart';
 
-/// "Next up" on Today: the next Plan block that has not started yet.
+/// "Next up" on Today: the Plan block running now, or the next one.
 ///
-/// Hidden when nothing else is planned today. Tap switches to the Plan tab.
-/// It re-reads [nextUpProvider] and [planNowMinuteProvider], so the "in n
-/// min" line stays honest while the app stays open.
+/// A started block stays on the card as "Now · until HH:MM" until it ends, so
+/// the card never blanks out mid-block. Hidden when nothing is left today.
+/// Tap switches to the Plan tab. It re-reads [planNowUpProvider] and
+/// [planNowMinuteProvider], so the line stays honest while the app stays open.
 class TodayNextUpCard extends ConsumerWidget {
   const TodayNextUpCard({super.key});
 
@@ -23,12 +24,19 @@ class TodayNextUpCard extends ConsumerWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
-    final next = ref.watch(nextUpProvider).value;
-    if (next == null) return const SizedBox.shrink();
+    final up = ref.watch(planNowUpProvider).value;
+    if (up == null) return const SizedBox.shrink();
+    final next = up.occurrence;
 
     final nowMinute = ref.watch(planNowMinuteProvider);
     final minutesUntil = next.startMinute - nowMinute;
-    final right = minutesUntil <= 0 ? 'now' : 'in $minutesUntil min';
+    final left = next.endMinute - nowMinute;
+    final label = up.isRunning
+        ? 'Now · until ${formatMinutes(next.endMinute)}'
+        : 'Next up · ${formatMinutes(next.startMinute)}';
+    final right = up.isRunning
+        ? (left <= 1 ? '1 min left' : '$left min left')
+        : (minutesUntil <= 0 ? 'now' : 'in $minutesUntil min');
 
     return Padding(
       padding: EdgeInsets.only(top: space.space3),
@@ -66,7 +74,7 @@ class TodayNextUpCard extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Next up · ${formatMinutes(next.startMinute)}',
+                        label,
                         style: text.caption.copyWith(
                           color: colors.onBlock,
                           fontWeight: FontWeight.w700,

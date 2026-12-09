@@ -194,6 +194,55 @@ final weekPlanProvider = StreamProvider.family<List<PlanOccurrence>, String>((
   ).map((data) => occurrencesForWeek(data.$1, data.$2, mondayDay));
 });
 
+/// What a "next up" card shows: the block running right now, or the next one
+/// that has not started yet.
+class PlanUpNext {
+  const PlanUpNext({required this.occurrence, required this.isRunning});
+
+  final PlanOccurrence occurrence;
+
+  /// True when the block is in progress at the time the card was computed.
+  final bool isRunning;
+}
+
+/// The block running at [minuteOfDay], else the first block that starts after
+/// it, else null. Never looks at another day (engine rule).
+///
+/// Blocks are half-open like the engine's: 09:00-10:00 runs from 09:00 and
+/// stops at 10:00. When blocks overlap, the one that started first wins, which
+/// is the order [occurrencesForDay] already returns.
+PlanUpNext? currentOrNextUp(
+  List<PlanItemInfo> items,
+  List<PlanEventInfo> events,
+  String day,
+  int minuteOfDay,
+) {
+  for (final occurrence in occurrencesForDay(items, events, day)) {
+    if (occurrence.startMinute <= minuteOfDay &&
+        minuteOfDay < occurrence.endMinute) {
+      return PlanUpNext(occurrence: occurrence, isRunning: true);
+    }
+  }
+  final next = nextUp(items, events, day, minuteOfDay);
+  return next == null ? null : PlanUpNext(occurrence: next, isRunning: false);
+}
+
+/// The running block or the next one, re-evaluated on every minute tick so a
+/// started block stays on the card until it ends.
+final planNowUpProvider = StreamProvider<PlanUpNext?>((ref) {
+  final repo = ref.watch(planRepositoryProvider);
+  final ticks = minuteTicks(ref.watch(clockProvider));
+  return _combineLatest(_allPlanData(repo), ticks, (data, now) {
+    final wall = orbitNow(now);
+    return currentOrNextUp(
+      data.$1,
+      data.$2,
+      KathmanduDay.dayKey(now),
+      minutesOfDayOf(wall.hour, wall.minute),
+    );
+  });
+});
+
 /// The next thing today that has not started yet, or null when the day is
 /// over. Never looks at another day (engine rule).
 ///

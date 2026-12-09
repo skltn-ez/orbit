@@ -139,8 +139,10 @@ void main() {
         tester,
         const TodayNextUpCard(),
         overrides: [
-          nextUpProvider.overrideWith(
-            (ref) => Stream.value(occurrence(10 * 60)),
+          planNowUpProvider.overrideWith(
+            (ref) => Stream.value(
+              PlanUpNext(occurrence: occurrence(10 * 60), isRunning: false),
+            ),
           ),
         ],
       );
@@ -150,18 +152,23 @@ void main() {
       expect(find.text('in 54 min'), findsOneWidget);
     });
 
-    testWidgets('says now once the block has started', (tester) async {
+    testWidgets('keeps a running block as Now until it ends', (tester) async {
       await pump(
         tester,
         const TodayNextUpCard(),
         overrides: [
-          nextUpProvider.overrideWith(
-            (ref) => Stream.value(occurrence(9 * 60 + 6)),
+          planNowUpProvider.overrideWith(
+            (ref) => Stream.value(
+              PlanUpNext(occurrence: occurrence(9 * 60 + 6), isRunning: true),
+            ),
           ),
         ],
       );
 
-      expect(find.text('now'), findsOneWidget);
+      expect(find.text('Now · until 10:06'), findsOneWidget);
+      expect(find.text('Math class'), findsOneWidget);
+      expect(find.text('60 min left'), findsOneWidget);
+      expect(find.textContaining('Next up'), findsNothing);
     });
 
     testWidgets('is hidden when nothing else is planned', (tester) async {
@@ -169,7 +176,7 @@ void main() {
         tester,
         const TodayNextUpCard(),
         overrides: [
-          nextUpProvider.overrideWith((ref) => Stream.value(null)),
+          planNowUpProvider.overrideWith((ref) => Stream.value(null)),
         ],
       );
 

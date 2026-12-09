@@ -219,6 +219,45 @@ void main() {
     expect(container.read(nextUpProvider).value!.name, 'Gym');
   });
 
+  group('currentOrNextUp', () {
+    PlanItemInfo item(int id, String name, int start, int end) => PlanItemInfo(
+      id: id,
+      name: name,
+      kind: 'class',
+      weekdayMask: 127,
+      startMinute: start,
+      endMinute: end,
+    );
+
+    test('before, during and after a block', () {
+      final items = [item(1, 'Math', 600, 660), item(2, 'Gym', 660, 720)];
+      const noEvents = <PlanEventInfo>[];
+
+      // 09:59 — before: Math is next, not running.
+      final before = currentOrNextUp(items, noEvents, today, 599)!;
+      expect(before.occurrence.name, 'Math');
+      expect(before.isRunning, isFalse);
+
+      // 10:00 — the block runs from its start minute (half-open).
+      final during = currentOrNextUp(items, noEvents, today, 600)!;
+      expect(during.occurrence.name, 'Math');
+      expect(during.isRunning, isTrue);
+
+      // 10:30 — still running.
+      final midway = currentOrNextUp(items, noEvents, today, 630)!;
+      expect(midway.occurrence.name, 'Math');
+      expect(midway.isRunning, isTrue);
+
+      // 11:00 — Math ended; Gym runs.
+      final after = currentOrNextUp(items, noEvents, today, 660)!;
+      expect(after.occurrence.name, 'Gym');
+      expect(after.isRunning, isTrue);
+
+      // 12:00 — nothing left.
+      expect(currentOrNextUp(items, noEvents, today, 720), isNull);
+    });
+  });
+
   test('nextUpProvider is null when nothing is left today', () async {
     await plan.addEvent(
       name: 'Early',
