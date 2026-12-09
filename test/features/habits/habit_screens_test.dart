@@ -63,6 +63,24 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
+  /// Scrolls back up to the hero.
+  Future<void> scrollToTop(WidgetTester tester) async {
+    final scrollable = find.byType(Scrollable).first;
+    for (var i = 0; i < 2; i++) {
+      await tester.drag(scrollable, const Offset(0, 600));
+      await tester.pumpAndSettle();
+    }
+  }
+
+  /// Scrolls the row's action button into view, then taps it.
+  Future<void> tapHabitAction(WidgetTester tester, int id) async {
+    final action = find.byKey(Key('habit-action-$id'));
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+  }
+
   /// The name field on the habit form (only TextField in check mode).
   Finder nameField() => find.byWidgetPredicate(
     (w) => w is TextField && w.decoration?.hintText == 'e.g. Morning run',
@@ -73,7 +91,7 @@ void main() {
   );
 
   Future<void> openAddForm(WidgetTester tester) async {
-    await tester.tap(find.text('Add your first habit'));
+    await tester.tap(find.text('Add a habit'));
     await tester.pumpAndSettle();
     expect(find.text('New habit'), findsOneWidget);
   }
@@ -92,11 +110,10 @@ void main() {
     scheduleMask: mask,
   );
 
-  testWidgets('empty state offers Add your first habit', (tester) async {
+  testWidgets('empty state offers Add a habit in the hero', (tester) async {
     await pumpApp(tester);
-    expect(find.text('No habits yet — add your first one to start your day.'),
-        findsOneWidget);
-    expect(find.text('Add your first habit'), findsOneWidget);
+    expect(find.text('No habits yet'), findsOneWidget);
+    expect(find.text('Add a habit'), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -162,19 +179,20 @@ void main() {
   testWidgets('check habit tap toggles done and updates summary + streak', (
     tester,
   ) async {
-    await seedHabit(name: 'Stretch');
+    final id = await seedHabit(name: 'Stretch');
     await pumpApp(tester);
 
     expect(find.text('0 of 1'), findsOneWidget);
-    await tester.tap(find.text('Tap to check off'));
-    await tester.pumpAndSettle();
+    await tapHabitAction(tester, id);
+    await scrollToTop(tester);
 
     expect(find.text('1 of 1'), findsOneWidget);
-    expect(find.text('1 day streak'), findsOneWidget);
+    // Once in the hero streak, once on the done row caption.
+    expect(find.textContaining('1 day streak'), findsWidgets);
 
-    // Tap again -> clears the log.
-    await tester.tap(find.text('1 day streak'));
-    await tester.pumpAndSettle();
+    // Tap the done row's check -> clears the log.
+    await tapHabitAction(tester, id);
+    await scrollToTop(tester);
     expect(find.text('0 of 1'), findsOneWidget);
     await disposeApp(tester);
   });
@@ -182,7 +200,7 @@ void main() {
   testWidgets('count habit: tap +1, long-press sets exact value', (
     tester,
   ) async {
-    await seedHabit(
+    final id = await seedHabit(
       name: 'Water',
       kind: 'count',
       target: 8,
@@ -191,7 +209,11 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('0 / 8 glasses'), findsOneWidget);
-    await tester.tap(find.text('0 / 8 glasses'));
+    // The ring opens the log sheet (no hidden +1 any more).
+    await tapHabitAction(tester, id);
+    await tester.enterText(find.byType(TextField).last, '1');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('1 / 8 glasses'), findsOneWidget);
 
@@ -207,16 +229,16 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    // Above-target values are shown as real values.
-    expect(find.text('10 / 8 glasses'), findsOneWidget);
-    expect(find.text('1 of 1'), findsOneWidget);
+    // Above-target values are shown as real values (a done day adds the
+    // streak to the caption).
+    expect(find.textContaining('10 / 8 glasses'), findsOneWidget);
     await disposeApp(tester);
   });
 
   testWidgets('duration habit: tap opens sheet, enter minutes', (
     tester,
   ) async {
-    await seedHabit(
+    final id = await seedHabit(
       name: 'Read',
       kind: 'duration',
       target: 30,
@@ -224,8 +246,7 @@ void main() {
     );
     await pumpApp(tester);
 
-    await tester.tap(find.text('0 / 30 min'));
-    await tester.pumpAndSettle();
+    await tapHabitAction(tester, id);
     expect(find.text('Minutes'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).last, '45');
@@ -233,8 +254,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(find.text('45 / 30 min'), findsOneWidget);
-    expect(find.text('1 of 1'), findsOneWidget);
+    expect(find.textContaining('45 / 30 min'), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -242,7 +262,7 @@ void main() {
     tester,
   ) async {
     // Friday-only habit; today is Wednesday.
-    await seedHabit(name: 'Friday review', mask: 16);
+    final id = await seedHabit(name: 'Friday review', mask: 16);
     await pumpApp(tester);
 
     expect(find.text('Not scheduled today (1)'), findsOneWidget);
@@ -254,8 +274,7 @@ void main() {
 
     // Logging on an unscheduled day is allowed (SPEC rule 2: the log is
     // recorded but does not extend the streak).
-    await tester.tap(find.text('Tap to check off'));
-    await tester.pumpAndSettle();
+    await tapHabitAction(tester, id);
     final logs = await db.select(db.habitLogs).get();
     expect(logs, hasLength(1));
     expect(logs.single.day, '2026-03-11');

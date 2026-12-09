@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/pop_on_change.dart';
@@ -14,10 +15,19 @@ import '../providers/habit_steps_providers.dart';
 import 'habit_log_sheet.dart';
 import 'steps_sheet.dart';
 
-/// One habit row on the Today tab: name, streak, value and done state.
+/// One habit row on Today.
 ///
-/// [log] is today's log for this habit (null = nothing logged yet).
-/// [day] is today's 'YYYY-MM-DD' key.
+/// * Done today: the whole row is a lilac block, title and caption in
+///   `on-block`, and the right button is an `on-block` circle with a lilac
+///   check (tap = undo).
+/// * Pending: a `surface` row with a lilac ring on the right (tap = check a
+///   check habit, or open the log sheet for count/duration).
+/// * Steps: a `surface` row with a 6 px bar and "2 / 4 steps"; the ring
+///   holds a list icon and opens the checklist sheet.
+///
+/// The row body opens the habit detail; long-press keeps the old sheet
+/// behaviour. [log] is today's log (null = nothing logged yet), [day] is
+/// today's 'YYYY-MM-DD'.
 class HabitTile extends ConsumerWidget {
   const HabitTile({
     required this.habit,
@@ -29,6 +39,15 @@ class HabitTile extends ConsumerWidget {
   final Habit habit;
   final String day;
   final HabitLog? log;
+
+  /// Vertical row padding from the approved mockup.
+  static const double rowPadding = 14;
+
+  /// The round action target on the right.
+  static const double actionSize = 44;
+
+  /// Ring thickness on a pending row.
+  static const double ringWidth = 2;
 
   bool get _isCheck => habit.kind == 'check';
 
@@ -42,41 +61,39 @@ class HabitTile extends ConsumerWidget {
     return '$value / $targetText$unitText';
   }
 
-  Future<void> _onTap(
+  Future<void> _undo(WidgetRef ref) async {
+    final existing = log;
+    if (existing == null) return;
+    await ref.read(habitRepositoryProvider).deleteHabitLog(existing.id);
+  }
+
+  Future<void> _complete(WidgetRef ref) async {
+    await ref
+        .read(habitRepositoryProvider)
+        .upsertHabitLog(habitId: habit.id, day: day, value: 1);
+    await HapticFeedback.lightImpact();
+  }
+
+  /// What the right-hand button does for this row.
+  Future<void> _onAction(
     BuildContext context,
-    WidgetRef ref,
-    bool hasSteps,
-  ) async {
+    WidgetRef ref, {
+    required bool done,
+    required bool hasSteps,
+  }) async {
     if (hasSteps) {
       await StepsSheet.show(context, habit: habit, day: day);
       return;
     }
-    final repo = ref.read(habitRepositoryProvider);
+    if (done) {
+      await _undo(ref);
+      return;
+    }
     if (_isCheck) {
-      if (log != null && log!.value >= 1) {
-        await repo.deleteHabitLog(log!.id);
-      } else {
-        await repo.upsertHabitLog(habitId: habit.id, day: day, value: 1);
-        await HapticFeedback.lightImpact();
-      }
+      await _complete(ref);
       return;
     }
-    if (habit.kind == 'count') {
-      // Tap = +1; long-press opens the sheet for an exact value.
-      final current = log?.value ?? 0;
-      final target = habit.target;
-      final doneBefore = target != null && current >= target;
-      await repo.upsertHabitLog(
-        habitId: habit.id,
-        day: day,
-        value: current + 1,
-      );
-      if (!doneBefore && target != null && current + 1 >= target) {
-        await HapticFeedback.lightImpact();
-      }
-      return;
-    }
-    // duration -> sheet for minutes
+    // Count and duration: the sheet sets an exact value.
     await HabitLogSheet.show(
       context,
       habit: habit,
@@ -84,6 +101,8 @@ class HabitTile extends ConsumerWidget {
       existingLog: log,
     );
   }
+
+  void _openDetail(BuildContext context) => context.push('/habit/${habit.id}');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -94,120 +113,207 @@ class HabitTile extends ConsumerWidget {
     final stats = ref.watch(habitStatsProvider(habit.id)).value;
     final streak = stats?.currentStreak ?? 0;
     final done = stats?.todayDone ?? false;
-    // A steps habit is a checklist, not a counter: tap opens the steps sheet
-    // and the caption is "2/4" with a progress bar.
     final stepsState = ref.watch(habitIdsWithStepsProvider);
     final hasSteps = stepsState.value?.contains(habit.id) ?? false;
     // Until the steps set emits, a steps habit (kind 'count') would look
-    // like a plain counter and a tap would +1 the log without touching the
-    // checklist — hold taps for that one frame.
+    // like a plain counter and the action would open the numeric sheet.
     final stepsPending = !stepsState.hasValue;
     final target = habit.target ?? 0;
     final checkedToday = log?.value ?? 0;
+    final doneBlock = done || (hasSteps && target > 0 && checkedToday >= target);
+
+    final caption = _caption(
+      done: doneBlock,
+      hasSteps: hasSteps,
+      streak: streak,
+      checkedToday: checkedToday,
+      target: target,
+    );
 
     return PopOnChange(
-      // The tick pops when the habit becomes done — not on every rebuild and
-      // not for a tile that mounts already done.
       trigger: done,
       child: Padding(
         padding: EdgeInsets.only(bottom: space.space3),
-        child: Material(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
-        child: InkWell(
-          onTap: stepsPending ? null : () => _onTap(context, ref, hasSteps),
-          // A steps habit's value IS its checklist — the numeric log sheet
-          // would write habit_logs.value without touching step logs.
-          onLongPress: stepsPending
-              ? null
-              : hasSteps
-              ? () => StepsSheet.show(context, habit: habit, day: day)
-              : _isCheck
-              ? null
-              : () => HabitLogSheet.show(
-                  context,
-                  habit: habit,
-                  day: day,
-                  existingLog: log,
-                ),
-          borderRadius: BorderRadius.circular(radius.radiusMd),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: space.space4,
-              vertical: space.space3,
-            ),
-            child: Row(
-              children: [
-                // Streak flame + count (or done check for check habits)
-                SizedBox(
-                  width: space.space6 * 2,
-                  child: Column(
-                    children: [
-                      Icon(
-                        hasSteps
-                            ? (done
-                                ? LucideIcons.checkCircle2
-                                : LucideIcons.listChecks)
-                            : _isCheck
-                            ? (done
-                                ? LucideIcons.checkCircle2
-                                : LucideIcons.circle)
-                            : LucideIcons.flame,
-                        size: 20,
-                        color: done || (!_isCheck && streak > 0)
-                            ? colors.habit
-                            : colors.muted,
-                      ),
-                      if (!_isCheck) ...[
-                        SizedBox(height: space.space1),
-                        Text(
-                          '$streak',
-                          style: text.caption.copyWith(
-                            color: streak > 0 ? colors.habit : colors.muted,
+        child: AnimatedContainer(
+          duration: OrbitMotion.of(context),
+          curve: OrbitMotion.curve,
+          decoration: BoxDecoration(
+            color: doneBlock ? colors.habit : colors.surface,
+            borderRadius: BorderRadius.circular(radius.radiusRow),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () => _openDetail(context),
+              onLongPress: stepsPending
+                  ? null
+                  : () => hasSteps
+                        ? StepsSheet.show(context, habit: habit, day: day)
+                        : _isCheck
+                        ? null
+                        : HabitLogSheet.show(
+                            context,
+                            habit: habit,
+                            day: day,
+                            existingLog: log,
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
+              borderRadius: BorderRadius.circular(radius.radiusRow),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: space.space4,
+                  vertical: rowPadding,
                 ),
-                SizedBox(width: space.space3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      GestureDetector(
-                        onTap: () => context.push('/habit/${habit.id}'),
-                        child: Text(
-                          habit.name,
-                          style: text.rowTitle.copyWith(color: colors.ink),
-                        ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            habit.name,
+                            style: text.rowTitle.copyWith(
+                              color: doneBlock ? colors.onBlock : colors.ink,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          SizedBox(height: space.space1),
+                          Text(
+                            caption,
+                            style: text.caption.copyWith(
+                              color: doneBlock
+                                  ? colors.onBlock
+                                  : colors.muted,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (hasSteps && !doneBlock) ...[
+                            SizedBox(height: space.space2),
+                            AnimatedProgressBar(
+                              value: target == 0 ? 0 : checkedToday / target,
+                              color: colors.habit,
+                              trackColor: colors.hairline,
+                            ),
+                          ],
+                        ],
                       ),
-                      SizedBox(height: space.space1),
-                      Text(
-                        hasSteps
-                            ? '$checkedToday/$target steps'
-                            : _isCheck
-                            ? (streak > 0
-                                ? '$streak day streak'
-                                : 'Tap to check off')
-                            : _valueLabel,
-                        style: text.caption.copyWith(color: colors.muted),
-                      ),
-                      if (hasSteps) ...[
-                        SizedBox(height: space.space2),
-                        AnimatedProgressBar(
-                          value: target == 0 ? 0 : checkedToday / target,
-                          color: colors.habit,
-                          trackColor: colors.hairline,
-                        ),
-                      ],
-                    ],
-                  ),
+                    ),
+                    SizedBox(width: space.space3),
+                    _ActionButton(
+                      habitId: habit.id,
+                      size: actionSize,
+                      ringWidth: ringWidth,
+                      done: doneBlock,
+                      hasSteps: hasSteps,
+                      onTap: stepsPending
+                          ? null
+                          : () => _onAction(
+                              context,
+                              ref,
+                              done: doneBlock,
+                              hasSteps: hasSteps,
+                            ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  String _caption({
+    required bool done,
+    required bool hasSteps,
+    required int streak,
+    required int checkedToday,
+    required int target,
+  }) {
+    final streakText = streak > 0 ? '$streak day streak' : '';
+    if (hasSteps) {
+      if (done) {
+        return streakText.isEmpty
+            ? '$checkedToday / $target steps'
+            : '$checkedToday / $target steps · $streakText';
+      }
+      return '$checkedToday / $target steps';
+    }
+    if (done) {
+      if (_isCheck) return streakText.isEmpty ? 'Done' : 'Done · $streakText';
+      return streakText.isEmpty
+          ? '$checkedToday / $target$_unitSuffix'
+          : '$checkedToday / $target$_unitSuffix · $streakText';
+    }
+    if (_isCheck) {
+      return streakText.isEmpty ? 'Tap to check off' : streakText;
+    }
+    return _valueLabel;
+  }
+
+  String get _unitSuffix {
+    final unit = habit.unit;
+    return unit != null && unit.isNotEmpty ? ' $unit' : '';
+  }
+}
+
+/// The 44x44 round action on the right of a habit row.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.habitId,
+    required this.size,
+    required this.ringWidth,
+    required this.done,
+    required this.hasSteps,
+    required this.onTap,
+  });
+
+  final int habitId;
+  final double size;
+  final double ringWidth;
+
+  /// The row is a done block: filled `on-block` circle with a lilac check.
+  final bool done;
+
+  /// Steps habits always open the checklist sheet.
+  final bool hasSteps;
+
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+
+    final icon = done
+        ? LucideIcons.check
+        : hasSteps
+        ? LucideIcons.listChecks
+        : null;
+
+    return Semantics(
+      button: true,
+      label: done ? 'Undo' : (hasSteps ? 'Open checklist' : 'Complete'),
+      child: Material(
+        color: done ? colors.onBlock : colors.surface,
+        shape: CircleBorder(
+          side: done
+              ? BorderSide.none
+              : BorderSide(color: colors.habit, width: ringWidth),
+        ),
+        child: InkWell(
+          key: Key('habit-action-$habitId'),
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: icon == null
+                ? null
+                : Icon(icon, size: 20, color: colors.habit),
+          ),
         ),
       ),
     );

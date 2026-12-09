@@ -7,6 +7,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/utils/grouped_int.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/animated_number.dart';
@@ -317,10 +318,7 @@ class _KcalCard extends StatelessWidget {
     return parts.join(' · ');
   }
 
-  static String _fmt(int n) => n.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => ',',
-  );
+  static String _fmt(int n) => formatGroupedInt(n);
 }
 
 // ---------------------------------------------------------------------------

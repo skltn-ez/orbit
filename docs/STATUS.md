@@ -4,6 +4,16 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Today revamp (Blocks) — **done**, shipped as v0.15.0 (`0.15.0+23`)
+  via `ship/today-revamp` (merges `feat/today-revamp`): lilac hero with
+  the best current streak and a 7-day strip, Fuel/Wallet glance blocks,
+  a Next up card, done/pending/steps habit rows, a to-dos card with an
+  add row, and the Create new button as the 58 px FAB. New `radius-row`
+  (22 px) token; `dayKeyProvider` rollover at midnight NPT + on resume;
+  `planNowUpProvider` keeps a running block on Today AND on the Plan
+  tab's Next up card. Review fixes on the way out: grouped kcal numbers
+  (`formatGroupedInt`), pending today never reads as a missed strip day.
+  Next: Sira uses Orbit daily for 3-4 days, no new features.
 - Phase 8 (to-dos + habit steps) — **done**, shipped as v0.14.0
   (`0.14.0+22`) via `ship/phase-8-todos-steps` (which also ships
   `feat/today-create-menu`): schema v5 (`todos`, `habit_steps`,
@@ -88,7 +98,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.11.0`.
+- Last tag `v0.15.0`.
 
 ## Done
 

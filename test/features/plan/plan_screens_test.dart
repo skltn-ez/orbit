@@ -515,8 +515,14 @@ void main() {
       }
       expect(assembly, findsOneWidget);
 
-      // 09:05 NPT — Assembly has started; only the minute tick can notice.
+      // 09:05 NPT — Assembly is running; the card keeps it as "Now".
       now = DateTime.utc(2026, 3, 11, 3, 20);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pump(const Duration(minutes: 1));
+      expect(find.text('Now · Assembly until 09:30'), findsOneWidget);
+
+      // 09:35 NPT — Assembly has ended; Gym is next.
+      now = DateTime.utc(2026, 3, 11, 3, 50);
       await tester.pump(const Duration(minutes: 1));
       await tester.pump(const Duration(minutes: 1));
       expect(find.text('Next up · Gym 18:15'), findsOneWidget);

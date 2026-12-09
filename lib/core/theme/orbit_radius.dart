@@ -10,6 +10,7 @@ class OrbitRadius extends ThemeExtension<OrbitRadius> {
     required this.radiusMd,
     required this.radiusLg,
     required this.radiusRound,
+    required this.radiusRow,
   });
 
   /// Icon tiles, small square buttons.
@@ -24,12 +25,16 @@ class OrbitRadius extends ThemeExtension<OrbitRadius> {
   /// Composer pill (half of its 52px height).
   final double radiusRound;
 
+  /// Habit rows and the To-dos card on Today.
+  final double radiusRow;
+
   /// Raw token name → logical pixels. Keys match `tokens.json` exactly.
   static const Map<String, double> tokenValues = {
     'radius-sm': 14,
     'radius-md': 20,
     'radius-lg': 28,
     'radius-round': 26,
+    'radius-row': 22,
   };
 
   /// The single theme instance used by the app.
@@ -38,6 +43,7 @@ class OrbitRadius extends ThemeExtension<OrbitRadius> {
     radiusMd: 20,
     radiusLg: 28,
     radiusRound: 26,
+    radiusRow: 22,
   );
 
   @override
@@ -46,12 +52,14 @@ class OrbitRadius extends ThemeExtension<OrbitRadius> {
     double? radiusMd,
     double? radiusLg,
     double? radiusRound,
+    double? radiusRow,
   }) {
     return OrbitRadius(
       radiusSm: radiusSm ?? this.radiusSm,
       radiusMd: radiusMd ?? this.radiusMd,
       radiusLg: radiusLg ?? this.radiusLg,
       radiusRound: radiusRound ?? this.radiusRound,
+      radiusRow: radiusRow ?? this.radiusRow,
     );
   }
 
@@ -63,6 +71,7 @@ class OrbitRadius extends ThemeExtension<OrbitRadius> {
       radiusMd: radiusMd + (other.radiusMd - radiusMd) * t,
       radiusLg: radiusLg + (other.radiusLg - radiusLg) * t,
       radiusRound: radiusRound + (other.radiusRound - radiusRound) * t,
+      radiusRow: radiusRow + (other.radiusRow - radiusRow) * t,
     );
   }
 }

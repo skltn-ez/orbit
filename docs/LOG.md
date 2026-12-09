@@ -13,6 +13,135 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Devin — ship/today-revamp
+
+- Task: review, fix and ship the Today revamp (`feat/today-revamp`,
+  Freepi) as v0.15.0 (0.15.0+23). Branch `ship/today-revamp` off
+  `origin/feat/today-revamp`; work only in `C:\dev\orbit`.
+- Changed (review fixes, small commits):
+  - `lib/core/utils/grouped_int.dart` (new): the shared comma-grouped
+    integer formatter. `TodayFuel.number` and the Fuel tab's `_fmt` both
+    use it — the Fuel glance now reads "1,500 kcal left today", not
+    "1500". Wallet already used `formatPaisa` (lakh grouping).
+  - `computeTodayHero`: a pending today renders `partial` on the 7-day
+    strip, never the empty/missed cell; past missed days stay empty and
+    unscheduled days keep the track colour. New unit test.
+  - `PlanNextUpCard` (Plan tab + Coach card) now reads
+    `planNowUpProvider`: a running block shows "Now · <name> until
+    HH:MM" instead of "Nothing left today". The now-unused
+    `nextUpProvider` is removed; its provider tests moved to
+    `planNowUpProvider` and the "moves on by itself" widget test now
+    covers running -> ended -> next.
+  - pubspec 0.15.0+23; DESIGN-SYSTEM.md notes `radius-row` (22) for
+    Today list cards/rows.
+- Commits: 77cc213, 9a056ab, e4ee883, this entry.
+- Checks: `scripts/check.ps1 -Install` all PASS — secrets scan, manifest
+  INTERNET, analyze clean, `flutter test` 572 passed / 1 skipped (live
+  OpenRouter), release APKs built, `adb install -r` on the phone.
+- Notes / assumptions / left undone: on-device check was look-only via a
+  uiautomator semantics dump (the model can't view screenshots): Today
+  showed the real data — hero "1 of 1 / all done" + "2 day streak",
+  "Morning Run · Done · 2 day streak", Fuel "1,500 kcal left today",
+  Wallet "Rs 3,500 spent today", To-dos "1", "Create new" — so `install
+  -r` preserved app data. The two dump files pulled to the phone were
+  deleted afterwards; nothing was created in the app. ASSUMPTIONS: the
+  mockup has no separate "failed" strip colour, so pending-today maps to
+  `partial` (the only in-progress state); mockup-derived geometry stays
+  as widget constants (radius 7 strip cell, 10 overdue chip, etc.) per
+  the existing convention — only radius 22 became a token. The phone
+  listed twice in `adb devices`; the install used the
+  `adb-RZ8W40GBDSA-9WxFDU._adb-tls-connect._tcp` serial.
+
+## 2026-12-09 — Freepi — feat/today-revamp (follow-ups)
+
+- Task: two small follow-ups on the revamp — (A) Today rolls over to the
+  new Kathmandu day while the app is open and on app resume; (B) Next up
+  keeps a running Plan block instead of dropping it when it starts. Same
+  rules: no APK, no adb, no packages, no schema/engine/repository change,
+  push after each part.
+- Changed:
+  - `lib/core/time/day_key.dart` (new): `todayNowProvider` (last minute
+    tick, else the injected clock) and `dayKeyProvider`.
+  - `today_screen.dart`: date line, hero, strip, glance and to-dos all
+    watch the day key; `WidgetsBindingObserver` invalidates
+    `nowTickProvider` on resume because the timer stops while the app is
+    suspended. `_dateLine` now takes the day key.
+  - `today_providers.dart`, `habit_providers.dart` (board + per-habit
+    stats): read the day key instead of the clock once at build, so rows
+    and counts roll at midnight too.
+  - `plan_providers.dart`: `PlanUpNext`, `currentOrNextUp` (running block
+    wins, half-open, else the engine's `nextUp`) and
+    `planNowUpProvider`; `plan_engine.dart` untouched.
+  - `today_next_up.dart`: running block shows "Now · until HH:MM" and
+    "n min left"; the next block shows only after the running one ends.
+  - tests: new `today_rollover_test.dart` (23:59 → 00:00 NPT: date line,
+    hero counts, spend and Overdue chip all change, bounded pumps because
+    the minute tick never settles); `today_glance_test` next-up cases now
+    use `planNowUpProvider` plus a running case; `plan_providers_test`
+    unit test for before/during (start and middle)/after a block.
+- Commits: 4106e8d (Part A), 4e6dd03 (Part B), this entry.
+- Checks: analyze ✅ · tests 571 passed, 1 skipped · build/install not run
+  (out of scope for this task).
+- Notes: the Plan tab's own Next up card still uses `nextUpProvider` (it
+  says "Nothing left today" during the last block); only the Today card
+  changed, per the request. "n min left" is shown in minutes and says
+  "1 min left" for the last minute.
+
+## 2026-12-09 — Freepi — feat/today-revamp
+
+- Task: revamp the Today screen to the approved Blocks mockup (one colour
+  hero per screen, colour = ownership). Branch `feat/today-revamp` off
+  `origin/main` (v0.14.0). UI + providers only: no schema, engine,
+  repository or package change, no APK, no adb, no merge, no version bump.
+- Changed:
+  - header: Kathmandu date line (label/muted) + "Today" (screen-title),
+    44x44 `surface` settings button (`radius-sm`).
+  - hero (`today_hero.dart`): lilac block, "Habits done", best current
+    streak with flame (hidden at 0), hero-number "2 of 3" with the
+    one to go / n to go / all done caption, on-block progress bar and a
+    7-day strip (22 px cells, 7 px radius, 2 px inner border on today).
+    Empty state: "No habits yet" + "Add a habit".
+  - glance row (`today_glance.dart`): Fuel and Wallet blocks (min 112,
+    `radius-lg`), unlogged fuel says "Log food"/"Nothing logged yet",
+    wallet uses `formatPaisa`; both `context.go` to their tab.
+  - next up (`today_next_up.dart`): train block with a 40 px icon tile,
+    "Next up · HH:MM", "in n min"/"now", hidden when nothing is left.
+  - habit rows (`habit_tile.dart`): done = lilac block with an `on-block`
+    check, pending = surface row with a 2 px lilac ring, steps = surface
+    row with the 6 px bar and a list-icon ring; colour change animates
+    through `AnimatedContainer` + `OrbitMotion`, the pop and haptic stay.
+    The ring/check does the logging; the row body opens the detail.
+  - create button: `CreateMenu`'s closed state is now the 58x58 `radius-md`
+    lilac FAB with a 26 px plus, icon only, `Semantics` label "Create new"
+    (fixes the truncated "C..." label).
+  - to-dos (`todos_section.dart`): one `surface` card (`radius-row` 22)
+    with 24 px ring checkboxes, a quiet due caption or the coral Overdue
+    chip, inset hairline dividers, a plus "Add a to-do" row that opens
+    the existing sheet, and "Done (n)" under the card. The inline field,
+    its plus button and the "No date" chip are gone.
+  - providers (`today_providers.dart`): `todayHeroProvider`,
+    `todayFuelProvider`, `todaySpendProvider` — combinations of existing
+    streams; all counting stays in `habit_engine.dart`.
+  - token: `radius-row` (22 px) added to `tokens.json` + `OrbitRadius`.
+  - tests: new `today_hero_test` (4), `today_providers_test` (8),
+    `today_glance_test` (7), `today_habit_rows_test` (3),
+    `today_layout_test` (320 px @ 1.3, no overflow); updated
+    `create_menu_test` (icon-only + a11y label), `today_create_menu_test`,
+    `habit_screens_test`, `habit_steps_screens_test`,
+    `applied_motion_test`, `todos_section_test`, `shell_drag_test`,
+    `sheets_navbar_test`.
+- Commits: 5263408, cdb94ec, 37da853, aea50a1, 288a0fa, c132e0c, this
+  entry.
+- Checks: `flutter analyze` clean · `flutter test` 569 passed, 1 skipped
+  (live OpenRouter test) · build/install not run (forbidden by the task).
+- Notes / assumptions / left undone: a completed steps habit shows a done
+  block but keeps its list-icon button (a checklist has no single undo);
+  the row body opens habit detail and the ring/check does the logging;
+  unlogged Fuel never reads 0; radius 7 (strip cell) and 10 (overdue
+  chip) stay local constants, radius 22 is the new `radius-row` token.
+  Device pass (320 dp, 1.3x, real taps) still belongs to the owner; no PR
+  was opened and nothing was merged.
+
 ## 2026-12-10 — Devin — ship/phase-8-todos-steps
 
 - Task: review, fix and ship Freepi's Create new menu + Phase 8 to-dos &

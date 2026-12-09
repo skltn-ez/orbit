@@ -125,11 +125,13 @@ void main() {
           unit: 'min',
         );
     await pumpApp(tester);
-    // Today is the default tab; the duration habit opens the log sheet.
-    await tester.tap(find.text('0 / 30 min'));
+    // Today is the default tab; the row's ring opens the log sheet.
+    final action = find.byKey(const Key('habit-action-1'));
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
     await tester.pumpAndSettle();
     expect(find.text('Stretch'), findsWidgets);
-    // Today now also has the to-do quick-add field, so target the sheet's.
     await tester.enterText(
       find.descendant(
         of: find.byType(HabitLogSheet),
@@ -139,7 +141,7 @@ void main() {
     );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('20 / 30 min'), findsOneWidget);
+    expect(find.textContaining('20 / 30 min'), findsOneWidget);
     await disposeApp(tester);
   });
 

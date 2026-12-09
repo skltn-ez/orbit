@@ -75,7 +75,10 @@ void main() {
     await pumpApp(tester);
     expect(tileScale(tester), 1);
 
-    await tester.tap(find.text('Tap to check off'));
+    final action = find.byKey(const Key('habit-action-1'));
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
 
     // Advance frame by frame (10 ms) and remember the peak — the pop is
     // 200 ms long, so this never reaches a full settle mid-animation.
@@ -88,6 +91,11 @@ void main() {
     expect(peak, greaterThan(1.05));
     expect(peak, lessThanOrEqualTo(1.125));
     expect(tileScale(tester), 1);
+    final scrollable = find.byType(Scrollable).first;
+    for (var i = 0; i < 2; i++) {
+      await tester.drag(scrollable, const Offset(0, 600));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('1 of 1'), findsOneWidget);
 
     await disposeApp(tester);
@@ -103,10 +111,18 @@ void main() {
     );
     await pumpApp(tester);
 
-    await tester.tap(find.text('Tap to check off'));
+    final action = find.byKey(const Key('habit-action-1'));
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
     // Nothing animates under reduce motion, so a settle is safe here.
     await tester.pumpAndSettle();
     expect(tileScale(tester), 1);
+    final scrollable = find.byType(Scrollable).first;
+    for (var i = 0; i < 2; i++) {
+      await tester.drag(scrollable, const Offset(0, 600));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('1 of 1'), findsOneWidget);
 
     await disposeApp(tester);
