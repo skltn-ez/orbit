@@ -27,6 +27,11 @@ class OrbitApp extends ConsumerWidget {
             .platformDispatcher
             .accessibilityFeatures
             .disableAnimations;
+    // Custom palettes may pick a light ground; keep the system bar icons
+    // readable either way.
+    final lightGround =
+        ThemeData.estimateBrightnessForColor(palette.ground) ==
+        Brightness.light;
 
     return MaterialApp.router(
       title: 'Orbit',
@@ -40,11 +45,17 @@ class OrbitApp extends ConsumerWidget {
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: palette.ground,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
+          statusBarIconBrightness: lightGround
+              ? Brightness.dark
+              : Brightness.light,
+          statusBarBrightness: lightGround
+              ? Brightness.light
+              : Brightness.dark,
           systemNavigationBarColor: palette.ground,
           systemNavigationBarDividerColor: palette.ground,
-          systemNavigationBarIconBrightness: Brightness.light,
+          systemNavigationBarIconBrightness: lightGround
+              ? Brightness.dark
+              : Brightness.light,
         ),
         child: child ?? const SizedBox.shrink(),
       ),

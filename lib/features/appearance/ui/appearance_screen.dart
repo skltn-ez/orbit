@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_palette.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../providers/appearance_providers.dart';
@@ -132,8 +133,8 @@ class _ThemeCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(radius.radiusLg),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
+            duration: OrbitMotion.of(context, OrbitMotion.quick),
+            curve: OrbitMotion.curve,
             padding: EdgeInsets.all(space.space4),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius.radiusLg),

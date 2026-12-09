@@ -206,4 +206,43 @@ void main() {
 
     await disposeApp(tester);
   });
+
+  testWidgets('fits 320dp at 1.3x text, screen and sheets', (tester) async {
+    tester.view.physicalSize = const Size(320, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    router = buildOrbitRouter();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedInstant),
+          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+        ],
+        child: OrbitApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    router.push('/settings/appearance');
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(themeCards(), findsNWidgets(6));
+
+    // Custom sheet.
+    await tester.tap(find.byKey(const Key('theme-card-custom')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your colours'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Colour picker sheet.
+    await tester.tap(find.byKey(const Key('custom-row-habit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('hex-field')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await disposeApp(tester);
+  });
 }
