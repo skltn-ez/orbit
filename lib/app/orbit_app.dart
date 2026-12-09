@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'router.dart';
+import '../core/motion/orbit_motion.dart';
 import '../core/theme/orbit_theme.dart';
+import '../features/appearance/providers/appearance_providers.dart';
+import 'router.dart';
 
 class OrbitApp extends ConsumerWidget {
   const OrbitApp({super.key, this.router});
@@ -14,11 +17,48 @@ class OrbitApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final palette = ref.watch(orbitPaletteProvider);
+    // MaterialApp installs its own MediaQuery, so read the platform flag as
+    // the fallback: reduce motion must also make the theme switch instant.
+    final reduceMotion =
+        MediaQuery.maybeDisableAnimationsOf(context) ??
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .disableAnimations;
+    // Custom palettes may pick a light ground; keep the system bar icons
+    // readable either way.
+    final lightGround =
+        ThemeData.estimateBrightnessForColor(palette.ground) ==
+        Brightness.light;
+
     return MaterialApp.router(
       title: 'Orbit',
       debugShowCheckedModeBanner: false,
-      theme: buildOrbitTheme(),
+      theme: buildOrbitTheme(palette),
+      themeAnimationDuration: reduceMotion
+          ? Duration.zero
+          : OrbitMotion.normal,
+      themeAnimationCurve: OrbitMotion.curve,
       routerConfig: router ?? orbitRouter,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarColor: palette.ground,
+          statusBarIconBrightness: lightGround
+              ? Brightness.dark
+              : Brightness.light,
+          statusBarBrightness: lightGround
+              ? Brightness.light
+              : Brightness.dark,
+          systemNavigationBarColor: palette.ground,
+          systemNavigationBarDividerColor: palette.ground,
+          systemNavigationBarIconBrightness: lightGround
+              ? Brightness.dark
+              : Brightness.light,
+        ),
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

@@ -41,12 +41,18 @@ const requiredBackupTables = [
 /// migration creates these tables on reopen.
 const _v5Tables = ['todos', 'habit_steps', 'habit_step_logs'];
 
+/// Tables added by schema v6 — the user's Appearance theme lives here, so a
+/// file that CLAIMS to be v6 must carry them. Older files are migrated on
+/// reopen, which creates the table.
+const _v6Tables = ['app_settings'];
+
 /// Every table a backup at [userVersion] must contain. Version-aware on
-/// purpose: requiring the v5 tables unconditionally would reject the older
-/// backups we explicitly support restoring (and migrating) from.
+/// purpose: requiring the v5/v6 tables unconditionally would reject the
+/// older backups we explicitly support restoring (and migrating) from.
 List<String> requiredTablesForVersion(int userVersion) => [
   ...requiredBackupTables,
   if (userVersion >= 5) ..._v5Tables,
+  if (userVersion >= 6) ..._v6Tables,
 ];
 
 /// The 16-byte magic every SQLite 3 file starts with.

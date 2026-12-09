@@ -13,6 +13,85 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Devin — ship/appearance
+
+- Task: review, fix and ship Settings → Appearance (`feat/appearance`,
+  Freepi) as v0.16.0 (0.16.0+24). Branch `ship/appearance` off
+  `origin/feat/appearance`; work only in `C:\dev\orbit`.
+- Changed (review fixes, small commits):
+  - `OrbitPalette` gained `==`/`hashCode` over every field: an
+    `app_settings` write that reproduces the same palette no longer
+    re-emits `orbitPaletteProvider`, so `AnimatedTheme` does not
+    re-animate on unrelated settings writes (custom theme active).
+  - `OrbitApp` derives status/navigation bar icon brightness from the
+    ground's luminance — a light custom ground no longer gets
+    light-on-light system icons (all five presets are dark, so their
+    look is unchanged).
+  - Appearance card border animation now goes through `OrbitMotion`
+    (`quick` + `curve`, zero under reduce motion) instead of a literal
+    200 ms `Curves.easeOut`.
+  - Tests added: `OrbitPalette`/`OrbitColors`/`ThemeData` equality,
+    provider dedupe on an identical rewrite, and a 320 px / 1.3x
+    layout test covering the Appearance screen, the custom sheet and
+    the colour-picker sheet.
+  - pubspec 0.16.0+24; STATUS: Appearance done, next = Sira uses Orbit
+    daily for 3-4 days.
+- Commits: 3de98ea, aad4e1e, plus the version/docs commit.
+- Checks: analyze clean · targeted tests green · check.ps1 -Install
+  (see report).
+- Notes / assumptions: persistence across restart is covered at the
+  provider level (settings row → `fromJson` round-trip) plus the
+  screen test asserting the `theme.preset` row; no separate
+  kill-and-relaunch widget test. Material defaults (cursor, selection,
+  snackbars, dialogs, sheets) all derive from the palette-built
+  `ColorScheme`/`scaffoldBackgroundColor` — no hard-coded colours
+  remain in `lib/` outside `orbit_palette.dart`/`orbit_colors.dart`.
+
+## 2026-12-09 — Freepi — feat/appearance
+
+- Task: Settings → Appearance with colour themes (5 presets + custom), dark
+  only. Branch `feat/appearance` off `origin/main` (v0.15.0). No new
+  packages, no APK/adb, no merge, no version bump.
+- Changed:
+  - spec: `docs/phase9/SPEC.md` (beginner summary, palette model, preset
+    table, contrast adjustments, storage keys) and DECISIONS #34.
+  - theme: `lib/core/theme/orbit_palette.dart` (immutable 15-colour palette,
+    `derived` factory for surfaceNav/hairline/habitMid/habitLow/blockTrack,
+    five presets, custom JSON, WCAG helpers); `OrbitColors` is now built
+    from a palette and has value equality; `buildOrbitTheme(palette)`.
+  - schema v6: `app_settings` (additive), dump + generated schemas + a
+    v5→v6 data-integrity test with rows in every v5 table.
+  - backup: `requiredTablesForVersion` requires `app_settings` only at
+    user_version >= 6; tests for a v5 backup → v6 and a fake v6 without the
+    table.
+  - data/state: `SettingsRepository`, `appearanceProvider` (stream),
+    `orbitPaletteProvider` (falls back to Blocks on missing/invalid JSON),
+    `AppearanceController`; `OrbitApp` builds its theme from the provider
+    with `themeAnimationDuration` from `OrbitMotion` (zero under reduce
+    motion) and an `AnnotatedRegion` for status/navigation bar colours.
+  - UI: Settings row “Appearance” (palette icon) → `/settings/appearance`;
+    `appearance_screen.dart` (six cards, role dots with a habit pill, 2 px
+    selected ring + check, tap applies); `custom_theme_sheet.dart` (“Your
+    colours” eight rows, 24-swatch picker per role with a `#RRGGBB` field,
+    inline coral contrast warning, Save disabled while unreadable, “Reset to
+    <preset>”).
+  - third-party: `THIRD_PARTY_NOTICES.md` entries with links and copyright
+    lines for Catppuccin, Tokyo Night, Nord and Gruvbox (all MIT).
+  - tests: `test/theme/palette_test.dart` (16), appearance provider (5) and
+    screen (5) tests, `test/drift/v6_migration_test.dart`; only hard-coded
+    colours left in `lib/` are inside `orbit_colors.dart` itself.
+- Commits: this entry's commit set (`palette model`, `schema v6`, `UI`,
+  `tests + docs`).
+- Checks: `flutter analyze` clean · `flutter test` 607 passed, 1 skipped
+  (live OpenRouter). Build/install not run (forbidden by the task).
+- Notes / assumptions: Nord habit/alert and Gruvbox alert were lightened
+  minimally to pass 4.5:1 (SPEC table); Catppuccin and Tokyo Night use
+  published values. `OrbitColors` gained value equality because an unequal
+  theme on every build made `AnimatedTheme` schedule a frame and broke
+  `donut_chart_test`. Custom themes keep the preset they were copied from
+  as `from` inside the `theme.custom` JSON. Visual/device pass still
+  belongs to the owner.
+
 ## 2026-12-09 — Devin — ship/today-revamp
 
 - Task: review, fix and ship the Today revamp (`feat/today-revamp`,

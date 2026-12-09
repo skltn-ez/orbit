@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
 import 'orbit_colors.dart';
+import 'orbit_palette.dart';
 import 'orbit_radius.dart';
 import 'orbit_space.dart';
 import 'orbit_text.dart';
 
-/// Builds the single Orbit theme (dark only in v1) from the token
-/// extensions. Features must read colours, text styles, spacing and radii
-/// through these extensions — never hard-code them.
-ThemeData buildOrbitTheme() {
-  const colors = OrbitColors.dark;
+/// Builds the Orbit theme (dark only in v1) from the token extensions and
+/// the current [OrbitPalette]. Features read colours, text styles, spacing
+/// and radii through these extensions — never hard-code them.
+ThemeData buildOrbitTheme([OrbitPalette palette = OrbitPalette.blocks]) {
+  final colors = OrbitColors.fromPalette(palette);
   final text = OrbitText.standard;
   const space = OrbitSpace.standard;
   const radius = OrbitRadius.standard;
