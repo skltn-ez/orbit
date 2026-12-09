@@ -68,7 +68,7 @@ void main() {
   }
 
   Future<void> openMenu(WidgetTester tester) async {
-    await tester.tap(find.text('Create new'));
+    await tester.tap(find.byKey(const Key('create-menu-open')));
     await tester.pumpAndSettle();
   }
 
@@ -78,7 +78,9 @@ void main() {
     await pumpApp(tester);
 
     expect(find.byType(CreateMenu), findsOneWidget);
-    expect(find.text('Create new'), findsOneWidget);
+    // Icon only: the label is the accessibility name.
+    expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
+    expect(find.text('Create new'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await disposeApp(tester);
@@ -224,7 +226,7 @@ void main() {
     // The To-dos quick-add has its own (smaller) plus, so pick the pill's.
     final plus = tester.getRect(
       find.byWidgetPredicate(
-        (w) => w is Icon && w.icon == LucideIcons.plus && w.size == 24,
+        (w) => w is Icon && w.icon == LucideIcons.plus && w.size == 26,
       ),
     );
     final pillTop = plus.center.dy - AddFab.size / 2;

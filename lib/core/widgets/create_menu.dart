@@ -40,8 +40,9 @@ class CreateMenuItem {
 /// reimplemented in Dart with Flutter primitives; see
 /// `THIRD_PARTY_NOTICES.md`.
 ///
-/// Closed it is a fully rounded pill the height of [AddFab] (58), filled with
-/// the screen's area colour: a plus and the [label]. Open it is the same
+/// Closed it is the same 58x58 rounded square the other tabs use for their
+/// [AddFab] (`radius-md`), filled with the screen's area colour: one plus,
+/// no text, with [label] as its accessibility name. Open it is the same
 /// container grown up and left from its bottom-right corner into a `surface`
 /// panel (`radius-lg`, hairline border) holding a 3-column grid of [items],
 /// with a scrim behind it.
@@ -134,11 +135,10 @@ class _CreateMenuState extends State<CreateMenu> {
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
-    final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
 
-    final pillWidth = _pillWidth(context);
+    const pillWidth = AddFab.size;
     final panelWidth = math.max(
       pillWidth,
       MediaQuery.sizeOf(context).width - space.space5 * 2,
@@ -160,7 +160,7 @@ class _CreateMenuState extends State<CreateMenu> {
           final fill = Color.lerp(widget.color, colors.surface, t)!;
           final width = lerpDouble(AddFab.size, panelWidth, t)!;
           final height = lerpDouble(AddFab.size, panelHeight, t)!;
-          final corner = lerpDouble(AddFab.size / 2, radius.radiusLg, t)!;
+          final corner = lerpDouble(radius.radiusMd, radius.radiusLg, t)!;
           final pillOpacity = (1 - t / 0.4).clamp(0.0, 1.0);
           final panelOpacity = ((t - 0.4) / 0.6).clamp(0.0, 1.0);
 
@@ -237,29 +237,13 @@ class _CreateMenuState extends State<CreateMenu> {
                                     button: true,
                                     label: widget.label,
                                     child: GestureDetector(
+                                      key: const Key('create-menu-open'),
                                       behavior: HitTestBehavior.opaque,
                                       onTap: _openMenu,
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            LucideIcons.plus,
-                                            size: 24,
-                                            color: colors.onBlock,
-                                          ),
-                                          SizedBox(width: space.space2),
-                                          Flexible(
-                                            child: Text(
-                                              widget.label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: text.rowTitle.copyWith(
-                                                color: colors.onBlock,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
+                                      child: Icon(
+                                        LucideIcons.plus,
+                                        size: 26,
+                                        color: colors.onBlock,
                                       ),
                                     ),
                                   ),
@@ -368,22 +352,6 @@ class _CreateMenuState extends State<CreateMenu> {
         ],
       ),
     );
-  }
-
-  /// Width the closed pill needs for its plus + label.
-  double _pillWidth(BuildContext context) {
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final painter = TextPainter(
-      text: TextSpan(text: widget.label, style: text.rowTitle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width =
-        space.space4 + 24 + space.space2 + painter.width + space.space4;
-    painter.dispose();
-    return math.max(width, AddFab.size);
   }
 
   /// One scaled caption line (the tile label).

@@ -105,7 +105,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester) async {
-    await tester.tap(find.text('Create new'));
+    await tester.tap(find.byKey(const Key('create-menu-open')));
     await tester.pumpAndSettle();
   }
 
@@ -122,7 +122,9 @@ void main() {
     tester,
   ) async {
     await pumpHost(tester);
-    expect(find.text('Create new'), findsOneWidget);
+    // Closed: icon only, the label is the accessibility name.
+    expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
+    expect(find.text('Create new'), findsNothing);
     expect(find.text('Food'), findsNothing);
 
     await open(tester);
@@ -160,7 +162,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Food'), findsNothing);
-    expect(find.text('Create new'), findsOneWidget);
+    expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
     expect(tapped, isEmpty);
   });
 
@@ -189,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Food'), findsNothing);
-    expect(find.text('Create new'), findsOneWidget);
+    expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -205,14 +207,14 @@ void main() {
 
     expect(tapped, ['Expense']);
     expect(find.text('Expense'), findsNothing);
-    expect(find.text('Create new'), findsOneWidget);
+    expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
   });
 
   testWidgets('with animations disabled the panel flips in one frame', (
     tester,
   ) async {
     await pumpHost(tester);
-    await tester.tap(find.text('Create new'));
+    await tester.tap(find.byKey(const Key('create-menu-open')));
     await tester.pump();
 
     expect(find.text('Food'), findsOneWidget);
@@ -232,7 +234,7 @@ void main() {
   ) async {
     useOrbitMotion(true);
     await pumpHost(tester, animationsEnabled: true);
-    await tester.tap(find.text('Create new'));
+    await tester.tap(find.byKey(const Key('create-menu-open')));
     await tester.pump();
 
     expect(menuWidth(tester), closeTo(AddFab.size, 0.5));

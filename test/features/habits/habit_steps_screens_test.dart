@@ -62,6 +62,15 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
+  /// Scrolls the row's action button into view, then taps it.
+  Future<void> tapHabitAction(WidgetTester tester, int id) async {
+    final action = find.byKey(Key('habit-action-$id'));
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+  }
+
   Future<int> seedStepsHabit({int count = 4}) async {
     final habitId = await habits.createHabit(
       name: 'Morning routine',
@@ -77,14 +86,13 @@ void main() {
   testWidgets('the tile shows 0/4 and opens the checklist sheet', (
     tester,
   ) async {
-    await seedStepsHabit();
+    final habitId = await seedStepsHabit();
     await pumpApp(tester);
 
-    expect(find.text('0/4 steps'), findsOneWidget);
+    expect(find.text('0 / 4 steps'), findsOneWidget);
     expect(find.byType(HabitTile), findsOneWidget);
 
-    await tester.tap(find.text('0/4 steps'));
-    await tester.pumpAndSettle();
+    await tapHabitAction(tester, habitId);
 
     expect(find.byType(StepsSheet), findsOneWidget);
     expect(find.text('Morning routine'), findsWidgets);
@@ -101,8 +109,7 @@ void main() {
   ) async {
     final habitId = await seedStepsHabit();
     await pumpApp(tester);
-    await tester.tap(find.text('0/4 steps'));
-    await tester.pumpAndSettle();
+    await tapHabitAction(tester, habitId);
 
     await tester.tap(find.text('Step 1'));
     await tester.pumpAndSettle();
@@ -119,7 +126,7 @@ void main() {
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('2/4 steps'), findsOneWidget);
+    expect(find.text('2 / 4 steps'), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -127,8 +134,7 @@ void main() {
   testWidgets('un-checking the last step removes the day log', (tester) async {
     final habitId = await seedStepsHabit(count: 2);
     await pumpApp(tester);
-    await tester.tap(find.text('0/2 steps'));
-    await tester.pumpAndSettle();
+    await tapHabitAction(tester, habitId);
 
     await tester.tap(find.text('Step 1'));
     await tester.pumpAndSettle();
