@@ -13,6 +13,36 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Devin — ship/update-banner
+
+- Task: review, fix and ship the "Update available" banner
+  (`feat/update-banner`, Freepi) as v0.17.0 (0.17.0+25). Branch
+  `ship/update-banner` off `origin/feat/update-banner`; work only in
+  `C:\dev\orbit`. `chore/dev-app-id` is not merged on main — nothing to
+  merge.
+- Changed (review fixes, small commits):
+  - `UpdateController.checkNow` now awaits an in-flight check
+    (`_inFlight`) instead of returning the stale `state.info`, so the
+    Settings snackbar always reports the real result; `_checking` was
+    replaced by the future itself.
+  - Banner buttons overflowed by 8.3 px at 320 px / textScaler 1.3
+    (default M3 padding + minimum sizes); both buttons now use
+    `space.space3` horizontal padding and `minimumSize Size(0, 40)`.
+    Caught by a new 320 px / 1.3x banner layout test.
+  - URL allow-list test extended with the lookalikes
+    `orbit.evil`, `orbitx` and the bare repo URL (all rejected).
+  - pubspec 0.17.0+25; `kAppVersion = '0.17.0'`; STATUS updated.
+- Commits: aaf72ec, 6e4f063, plus the version/docs commit.
+- Checks: analyze clean · targeted update tests green · check.ps1
+  -Install (see report).
+- Notes / assumptions: the checker applies the 8 s timeout per request
+  leg (connect, response, body) rather than one total budget; "Check
+  now" while checks are disabled still runs (explicit user action).
+  Controller settings are read once at start via `get()` — a backup
+  restore mid-session would need an app restart to pick up, same as
+  before. On-device "Check now" is pressed only after the GitHub
+  release exists.
+
 ## 2026-12-09 — Freepi — feat/update-banner
 
 - Task: an "Update available" banner on Today. Orbit checks GitHub
