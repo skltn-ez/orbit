@@ -376,6 +376,54 @@ class OrbitPalette {
     return failures;
   }
 
+  /// Value equality over every field: `orbitPaletteProvider` must not
+  /// re-emit (and re-animate the theme) when a settings write produces the
+  /// same colours.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OrbitPalette &&
+          other.id == id &&
+          other.name == name &&
+          other.ground == ground &&
+          other.surface == surface &&
+          other.surfaceNav == surfaceNav &&
+          other.hairline == hairline &&
+          other.ink == ink &&
+          other.muted == muted &&
+          other.onBlock == onBlock &&
+          other.habit == habit &&
+          other.habitMid == habitMid &&
+          other.habitLow == habitLow &&
+          other.food == food &&
+          other.money == money &&
+          other.train == train &&
+          other.alert == alert &&
+          other.blockTrack == blockTrack &&
+          other.customFrom == customFrom;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    ground,
+    surface,
+    surfaceNav,
+    hairline,
+    ink,
+    muted,
+    onBlock,
+    habit,
+    habitMid,
+    habitLow,
+    food,
+    money,
+    train,
+    alert,
+    blockTrack,
+    customFrom,
+  );
+
   /// Linear blend of two colours; [t] = 0 keeps [a], 1 keeps [b].
   static Color blend(Color a, Color b, double t) => Color.lerp(a, b, t)!;
 }

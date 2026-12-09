@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/theme/orbit_palette.dart';
+import 'package:orbit/core/theme/orbit_theme.dart';
 
 /// Every preset must be readable: `onBlock` on each block colour, `ink` and
 /// `muted` on ground and surface. Contrast is WCAG 2 (relative luminance).
@@ -164,6 +165,68 @@ void main() {
     test('formats uppercase hex', () {
       expect(colorToHex(const Color(0xFFFDE68A)), '#FDE68A');
       expect(colorToHex(const Color(0xFF0A0B0C)), '#0A0B0C');
+    });
+  });
+
+  group('value equality', () {
+    test('OrbitColors == and hashCode cover every field', () {
+      final a = OrbitColors.fromPalette(OrbitPalette.blocks);
+      final b = OrbitColors.fromPalette(OrbitPalette.blocks);
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+
+      // Every field participates: changing any one breaks equality.
+      Color other(Color c) =>
+          c == const Color(0xFF000000) ? const Color(0xFF111111) : const Color(0xFF000000);
+      expect(a.copyWith(ground: other(a.ground)), isNot(b));
+      expect(a.copyWith(surface: other(a.surface)), isNot(b));
+      expect(a.copyWith(surfaceNav: other(a.surfaceNav)), isNot(b));
+      expect(a.copyWith(hairline: other(a.hairline)), isNot(b));
+      expect(a.copyWith(ink: other(a.ink)), isNot(b));
+      expect(a.copyWith(muted: other(a.muted)), isNot(b));
+      expect(a.copyWith(onBlock: other(a.onBlock)), isNot(b));
+      expect(a.copyWith(habit: other(a.habit)), isNot(b));
+      expect(a.copyWith(habitMid: other(a.habitMid)), isNot(b));
+      expect(a.copyWith(habitLow: other(a.habitLow)), isNot(b));
+      expect(a.copyWith(food: other(a.food)), isNot(b));
+      expect(a.copyWith(money: other(a.money)), isNot(b));
+      expect(a.copyWith(train: other(a.train)), isNot(b));
+      expect(a.copyWith(alert: other(a.alert)), isNot(b));
+      expect(a.copyWith(blockTrack: other(a.blockTrack)), isNot(b));
+    });
+
+    test('OrbitPalette == covers every field', () {
+      final a = OrbitPalette.custom(
+        ground: const Color(0xFF101010),
+        surface: const Color(0xFF1C1C1C),
+        ink: const Color(0xFFF0F0F0),
+        habit: const Color(0xFFC4B5FD),
+        food: const Color(0xFFFDE68A),
+        money: const Color(0xFF86EFAC),
+        train: const Color(0xFF93C5FD),
+        alert: const Color(0xFFFCA5A5),
+        from: 'blocks',
+      );
+      final b = OrbitPalette.fromJson(a.toJson())!;
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(a.withRole('habit', const Color(0xFF000000)), isNot(b));
+      expect(OrbitPalette.blocks, OrbitPalette.blocks);
+      expect(OrbitPalette.nord, isNot(OrbitPalette.gruvbox));
+    });
+
+    test('an unchanged palette builds an equal ThemeData', () {
+      // AnimatedTheme only animates when `data != oldData`; OrbitColors ==
+      // keeps ThemeData equal for the same palette, so nothing schedules
+      // frames when the palette has not changed.
+      expect(
+        buildOrbitTheme(OrbitPalette.blocks),
+        buildOrbitTheme(OrbitPalette.blocks),
+      );
+      expect(
+        buildOrbitTheme(OrbitPalette.blocks),
+        isNot(buildOrbitTheme(OrbitPalette.nord)),
+      );
     });
   });
 
