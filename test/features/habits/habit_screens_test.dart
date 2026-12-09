@@ -73,7 +73,7 @@ void main() {
   );
 
   Future<void> openAddForm(WidgetTester tester) async {
-    await tester.tap(find.text('Add your first habit'));
+    await tester.tap(find.text('Add a habit'));
     await tester.pumpAndSettle();
     expect(find.text('New habit'), findsOneWidget);
   }
@@ -92,11 +92,10 @@ void main() {
     scheduleMask: mask,
   );
 
-  testWidgets('empty state offers Add your first habit', (tester) async {
+  testWidgets('empty state offers Add a habit in the hero', (tester) async {
     await pumpApp(tester);
-    expect(find.text('No habits yet — add your first one to start your day.'),
-        findsOneWidget);
-    expect(find.text('Add your first habit'), findsOneWidget);
+    expect(find.text('No habits yet'), findsOneWidget);
+    expect(find.text('Add a habit'), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -170,7 +169,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1 of 1'), findsOneWidget);
-    expect(find.text('1 day streak'), findsOneWidget);
+    // Once in the hero streak, once on the done row caption.
+    expect(find.textContaining('1 day streak'), findsWidgets);
 
     // Tap again -> clears the log.
     await tester.tap(find.text('1 day streak'));

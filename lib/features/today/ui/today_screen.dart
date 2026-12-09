@@ -3,16 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' hide Block;
 import 'package:lucide_icons/lucide_icons.dart';
 
-import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/add_fab.dart';
-import '../../../core/widgets/animated_number.dart';
-import '../../../core/widgets/appear_on_mount.dart';
-import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/create_menu.dart';
-import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../../fuel/ui/food_entry_sheet.dart';
 import '../../fuel/ui/weight_sheet.dart';
@@ -22,9 +17,14 @@ import '../../plan/ui/plan_sheet_actions.dart';
 import '../../todos/ui/todo_sheet.dart';
 import '../../todos/ui/todos_section.dart';
 import '../../wallet/ui/transaction_sheet.dart';
+import '../providers/today_providers.dart';
+import 'today_hero.dart';
 
-/// Today — the habits section. Lilac is the owner colour of Today.
-/// All stats come from the Phase-2 providers; no streak/done math here.
+/// Today — one lilac hero, the areas at a glance, the habit rows and the
+/// to-dos. Lilac is the owner colour of Today.
+///
+/// All stats come from the habit engine and the feature providers; no
+/// streak/done math lives in this file.
 class TodayScreen extends ConsumerStatefulWidget {
   const TodayScreen({super.key});
 
@@ -40,9 +40,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final today = KathmanduDay.dayKey(ref.watch(clockProvider)());
+    final now = ref.watch(clockProvider)();
+    final today = KathmanduDay.dayKey(now);
+    final heroAsync = ref.watch(todayHeroProvider);
     final boardAsync = ref.watch(todayHabitBoardProvider);
-    final summaryAsync = ref.watch(todayHabitsSummaryProvider);
     final hasArchived =
         ref
             .watch(allHabitsProvider)
@@ -58,121 +59,93 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               space.space5,
               space.space4,
               space.space5,
-              // Clears the floating nav bar *and* the Create new pill above it.
+              // Clears the floating nav bar *and* the Create new button.
               EmptyTabScaffold.navBarReserve +
                   AddFab.size +
+                  space.space4 +
                   space.space3,
             ),
             children: [
-              // Title row + settings gear
+              // ---- header: date line, title, settings ----
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
-                      'Today',
-                      style: text.screenTitle.copyWith(color: colors.ink),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _dateLine(now),
+                          style: text.label.copyWith(color: colors.muted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        SizedBox(height: space.space1),
+                        Text(
+                          'Today',
+                          style: text.screenTitle.copyWith(color: colors.ink),
+                        ),
+                      ],
                     ),
                   ),
-                  IconButton(
-                    icon: Icon(LucideIcons.settings, color: colors.muted),
-                    tooltip: 'Settings',
-                    onPressed: () => context.push('/settings'),
-                  ),
+                  _SettingsButton(),
                 ],
               ),
               SizedBox(height: space.space4),
 
+              // ---- lilac hero ----
+              heroAsync.when(
+                loading: () => const SizedBox.shrink(),
+                error: (e, _) => Text('$e'),
+                data: (hero) => TodayHeroCard(
+                  hero: hero,
+                  today: today,
+                  onAddHabit: () => context.push('/habit/new'),
+                ),
+              ),
+              SizedBox(height: space.space4),
+
+              // ---- habits ----
+              Padding(
+                padding: EdgeInsets.only(bottom: space.space2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Habits',
+                        style: text.rowTitle.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    _ManageButton(),
+                  ],
+                ),
+              ),
               boardAsync.when(
                 loading: () => const SizedBox.shrink(),
                 error: (e, _) => Text('$e'),
                 data: (board) {
-                  final hasAny =
-                      board.scheduled.isNotEmpty ||
-                      board.unscheduled.isNotEmpty;
-                  if (!hasAny) {
-                    // Archived habits still need a way back via Manage.
-                    if (!hasArchived) return _EmptyState(space: space);
-                    return Align(
-                      alignment: Alignment.centerRight,
-                      child: _ManageButton(),
-                    );
+                  if (board.scheduled.isEmpty &&
+                      board.unscheduled.isEmpty &&
+                      !hasArchived) {
+                    return const SizedBox.shrink();
                   }
-
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Summary header + progress
-                      summaryAsync.when(
-                        loading: () => const SizedBox.shrink(),
-                        error: (e, _) => const SizedBox.shrink(),
-                        data: (summary) {
-                          if (summary.scheduled == 0) {
-                            return const SizedBox.shrink();
-                          }
-                          return OrbitCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      LucideIcons.check,
-                                      size: 18,
-                                      color: colors.habit,
-                                    ),
-                                    SizedBox(width: space.space2),
-                                    Text(
-                                      'Habits done',
-                                      style: text.label.copyWith(
-                                        color: colors.muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: space.space2),
-                                AnimatedNumber(
-                                  value: summary.done,
-                                  format: (v) =>
-                                      '${v.round()} of ${summary.scheduled}',
-                                  style: text.blockNumber.copyWith(
-                                    color: colors.ink,
-                                  ),
-                                ),
-                                SizedBox(height: space.space3),
-                                AnimatedProgressBar(
-                                  value: summary.done / summary.scheduled,
-                                  color: colors.habit,
-                                  trackColor: colors.hairline,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                      // Manage stays reachable even with zero scheduled
-                      // habits (e.g. everything archived -> unarchive).
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: _ManageButton(),
-                      ),
-                      SizedBox(height: space.space3),
-
-                      // Scheduled today
                       for (final habit in board.scheduled)
-                        AppearOnMount(
-                          key: ValueKey('habit-${habit.id}'),
-                          child: HabitTile(
-                            habit: habit,
-                            day: today,
-                            log: board.logsByHabit[habit.id],
-                          ),
+                        HabitTile(
+                          habit: habit,
+                          day: today,
+                          log: board.logsByHabit[habit.id],
                         ),
-
-                      // Not scheduled today (collapsed)
                       if (board.unscheduled.isNotEmpty) ...[
                         InkWell(
-                          onTap: () =>
-                              setState(() => _showUnscheduled = !_showUnscheduled),
+                          onTap: () => setState(
+                            () => _showUnscheduled = !_showUnscheduled,
+                          ),
                           borderRadius: BorderRadius.circular(
                             context.orbitRadius.radiusSm,
                           ),
@@ -202,13 +175,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                         ),
                         if (_showUnscheduled)
                           for (final habit in board.unscheduled)
-                            AppearOnMount(
-                              key: ValueKey('habit-${habit.id}'),
-                              child: HabitTile(
-                                habit: habit,
-                                day: today,
-                                log: board.logsByHabit[habit.id],
-                              ),
+                            HabitTile(
+                              habit: habit,
+                              day: today,
+                              log: board.logsByHabit[habit.id],
                             ),
                       ],
                     ],
@@ -222,7 +192,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             ],
           ),
         ),
-        // Full-bleed so the scrim covers the screen; the pill itself is
+        // Full-bleed so the scrim covers the screen; the button itself is
         // anchored where AddFab sits on the other tabs.
         Positioned.fill(
           child: CreateMenu(
@@ -277,59 +247,74 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 }
 
+/// "Wednesday, 9 Dec" — the Kathmandu date of [instant].
+String _dateLine(DateTime instant) {
+  final wall = KathmanduDay.wallClock(instant);
+  const weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${weekdays[wall.weekday - 1]}, ${wall.day} '
+      '${months[wall.month - 1]}';
+}
+
+/// 44x44 settings button in the header.
+class _SettingsButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+
+    return Semantics(
+      button: true,
+      label: 'Settings',
+      child: Material(
+        key: const Key('today-settings'),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(radius.radiusSm),
+        child: InkWell(
+          onTap: () => context.push('/settings'),
+          borderRadius: BorderRadius.circular(radius.radiusSm),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(LucideIcons.settings, size: 20, color: colors.muted),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ManageButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     return TextButton(
+      key: const Key('habits-manage'),
+      style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
       onPressed: () => context.push('/habits/manage'),
       child: Text('Manage', style: text.label.copyWith(color: colors.habit)),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.space});
-
-  final OrbitSpace space;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final radius = context.orbitRadius;
-
-    return Padding(
-      padding: EdgeInsets.only(top: space.space6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'No habits yet — add your first one to start your day.',
-            style: text.body.copyWith(color: colors.muted),
-          ),
-          SizedBox(height: space.space4),
-          Material(
-            color: colors.habit,
-            borderRadius: BorderRadius.circular(radius.radiusMd),
-            child: InkWell(
-              onTap: () => context.push('/habit/new'),
-              borderRadius: BorderRadius.circular(radius.radiusMd),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: space.space4,
-                  vertical: space.space3,
-                ),
-                child: Text(
-                  'Add your first habit',
-                  style: text.label.copyWith(color: colors.onBlock),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
