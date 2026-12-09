@@ -13,6 +13,41 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Freepi — feat/today-revamp (follow-ups)
+
+- Task: two small follow-ups on the revamp — (A) Today rolls over to the
+  new Kathmandu day while the app is open and on app resume; (B) Next up
+  keeps a running Plan block instead of dropping it when it starts. Same
+  rules: no APK, no adb, no packages, no schema/engine/repository change,
+  push after each part.
+- Changed:
+  - `lib/core/time/day_key.dart` (new): `todayNowProvider` (last minute
+    tick, else the injected clock) and `dayKeyProvider`.
+  - `today_screen.dart`: date line, hero, strip, glance and to-dos all
+    watch the day key; `WidgetsBindingObserver` invalidates
+    `nowTickProvider` on resume because the timer stops while the app is
+    suspended. `_dateLine` now takes the day key.
+  - `today_providers.dart`, `habit_providers.dart` (board + per-habit
+    stats): read the day key instead of the clock once at build, so rows
+    and counts roll at midnight too.
+  - `plan_providers.dart`: `PlanUpNext`, `currentOrNextUp` (running block
+    wins, half-open, else the engine's `nextUp`) and
+    `planNowUpProvider`; `plan_engine.dart` untouched.
+  - `today_next_up.dart`: running block shows "Now · until HH:MM" and
+    "n min left"; the next block shows only after the running one ends.
+  - tests: new `today_rollover_test.dart` (23:59 → 00:00 NPT: date line,
+    hero counts, spend and Overdue chip all change, bounded pumps because
+    the minute tick never settles); `today_glance_test` next-up cases now
+    use `planNowUpProvider` plus a running case; `plan_providers_test`
+    unit test for before/during (start and middle)/after a block.
+- Commits: 4106e8d (Part A), 4e6dd03 (Part B), this entry.
+- Checks: analyze ✅ · tests 571 passed, 1 skipped · build/install not run
+  (out of scope for this task).
+- Notes: the Plan tab's own Next up card still uses `nextUpProvider` (it
+  says "Nothing left today" during the last block); only the Today card
+  changed, per the request. "n min left" is shown in minutes and says
+  "1 min left" for the last minute.
+
 ## 2026-12-09 — Freepi — feat/today-revamp
 
 - Task: revamp the Today screen to the approved Blocks mockup (one colour
