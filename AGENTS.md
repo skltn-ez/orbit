@@ -37,6 +37,9 @@ design source of truth). Repo: github.com/skltn-ez/orbit.
   `OrbitColors`/`OrbitText`/`OrbitSpace`/`OrbitRadius` via
   `context.orbitColors` etc. Area colour is passed into shared components,
   never duplicated.
+- Bump `kAppVersion` in `lib/core/app_version.dart` with the pubspec
+  `version:` line (without `+build`); `scripts/check.ps1` fails when
+  they differ.
 - One commit per task; `git add` specific paths, **never `git add -A`**;
   never rewrite history or force-push.
 - Secrets never in the repo. Run `git grep -i -n "password\|storepass\|\.jks"`
