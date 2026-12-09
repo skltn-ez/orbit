@@ -13,6 +13,40 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Devin — ship/appearance
+
+- Task: review, fix and ship Settings → Appearance (`feat/appearance`,
+  Freepi) as v0.16.0 (0.16.0+24). Branch `ship/appearance` off
+  `origin/feat/appearance`; work only in `C:\dev\orbit`.
+- Changed (review fixes, small commits):
+  - `OrbitPalette` gained `==`/`hashCode` over every field: an
+    `app_settings` write that reproduces the same palette no longer
+    re-emits `orbitPaletteProvider`, so `AnimatedTheme` does not
+    re-animate on unrelated settings writes (custom theme active).
+  - `OrbitApp` derives status/navigation bar icon brightness from the
+    ground's luminance — a light custom ground no longer gets
+    light-on-light system icons (all five presets are dark, so their
+    look is unchanged).
+  - Appearance card border animation now goes through `OrbitMotion`
+    (`quick` + `curve`, zero under reduce motion) instead of a literal
+    200 ms `Curves.easeOut`.
+  - Tests added: `OrbitPalette`/`OrbitColors`/`ThemeData` equality,
+    provider dedupe on an identical rewrite, and a 320 px / 1.3x
+    layout test covering the Appearance screen, the custom sheet and
+    the colour-picker sheet.
+  - pubspec 0.16.0+24; STATUS: Appearance done, next = Sira uses Orbit
+    daily for 3-4 days.
+- Commits: 3de98ea, aad4e1e, plus the version/docs commit.
+- Checks: analyze clean · targeted tests green · check.ps1 -Install
+  (see report).
+- Notes / assumptions: persistence across restart is covered at the
+  provider level (settings row → `fromJson` round-trip) plus the
+  screen test asserting the `theme.preset` row; no separate
+  kill-and-relaunch widget test. Material defaults (cursor, selection,
+  snackbars, dialogs, sheets) all derive from the palette-built
+  `ColorScheme`/`scaffoldBackgroundColor` — no hard-coded colours
+  remain in `lib/` outside `orbit_palette.dart`/`orbit_colors.dart`.
+
 ## 2026-12-09 — Freepi — feat/appearance
 
 - Task: Settings → Appearance with colour themes (5 presets + custom), dark

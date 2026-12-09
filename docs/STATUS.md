@@ -4,14 +4,15 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
-- Appearance (colour themes) — **done on `feat/appearance`**, not merged.
-  Spec `docs/phase9/SPEC.md`; DECISIONS #34. Palette model with five
-  presets (Blocks unchanged, Catppuccin, Tokyo Night, Nord, Gruvbox) and a
-  custom theme built from eight picks; contrast-checked at 4.5:1. Schema
-  v6 adds `app_settings` (additive) so the theme travels in backups;
-  Settings → Appearance applies a theme immediately, and status/navigation
-  bar colours follow `ground`. Dark only. Next: Devin reviews and ships
-  as v0.16.0.
+- Appearance (colour themes) — **done**, shipped as v0.16.0
+  (`0.16.0+24`) via `ship/appearance` (merges `feat/appearance`):
+  schema v6 `app_settings`, five presets + custom colours, contrast
+  checks, Settings → Appearance. Review fixes on the way out:
+  `OrbitPalette` value equality (unchanged themes no longer re-emit or
+  re-animate), status/navigation bar icon brightness follows a light
+  custom ground, Appearance card motion goes through `OrbitMotion`,
+  320 px / 1.3x layout test for the screen and both sheets.
+  Next: Sira uses Orbit daily for 3-4 days, no new features.
 - Today revamp (Blocks) — **done**, shipped as v0.15.0 (`0.15.0+23`)
   via `ship/today-revamp` (merges `feat/today-revamp`): lilac hero with
   the best current streak and a 7-day strip, Fuel/Wallet glance blocks,
