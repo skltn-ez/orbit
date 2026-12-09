@@ -125,15 +125,15 @@ void main() {
 
   testWidgets('Check now announces a newer version', (tester) async {
     fake.info = const UpdateInfo(
-      version: '0.17.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.17.0',
+      version: '0.18.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.18.0',
     );
     await pumpSettings(tester);
 
     await tester.tap(find.text('Check now'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Orbit 0.17.0 is available'), findsOneWidget);
+    expect(find.text('Orbit 0.18.0 is available'), findsOneWidget);
 
     await disposeApp(tester);
   });
