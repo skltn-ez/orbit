@@ -92,6 +92,23 @@ void main() {
     expect(offDay.days.every((d) => d.state == HeroDayState.none), isTrue);
   });
 
+  test('a pending today is never a missed strip day', () {
+    // Scheduled every day, nothing logged: past days are missed (empty
+    // track), but today is still in play and reads as partial.
+    final hero = computeTodayHero(
+      habits: [habit(1)],
+      logsByHabit: const {},
+      today: today,
+    );
+
+    expect(hero.days.last.day, today);
+    expect(hero.days.last.state, HeroDayState.partial);
+    expect(
+      hero.days.sublist(0, 6).every((d) => d.state == HeroDayState.none),
+      isTrue,
+    );
+  });
+
   group('todayHeroProvider', () {
     late AppDatabase db;
     late ProviderContainer container;
@@ -168,7 +185,7 @@ void main() {
       final fuel = container.read(todayFuelProvider).value!;
       expect(fuel.hasEntries, isTrue);
       expect(fuel.kcalLeft, 1400);
-      expect(fuel.number, '1400');
+      expect(fuel.number, '1,400');
       expect(fuel.numberIsWord, isFalse);
       expect(fuel.caption, 'kcal left today');
     });

@@ -74,7 +74,7 @@ void main() {
         ],
       );
 
-      expect(find.text('1600'), findsOneWidget);
+      expect(find.text('1,600'), findsOneWidget);
       expect(find.text('kcal left today'), findsOneWidget);
     });
 

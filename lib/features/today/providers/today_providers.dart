@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/day_key.dart';
+import '../../../core/utils/grouped_int.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../habits/data/steps_repository.dart';
 import '../../habits/engine/habit_engine.dart';
@@ -106,17 +107,17 @@ TodayHero computeTodayHero({
       dayScheduled++;
       if (habitDayDone(habit, logs[day] ?? 0)) dayDone++;
     }
-    days.add(
-      HeroDay(
-        day: day,
-        label: _shortWeekdays[weekdayOf(day) - 1],
-        state: dayScheduled == 0 || dayDone == 0
-            ? HeroDayState.none
-            : dayDone >= dayScheduled
-            ? HeroDayState.done
-            : HeroDayState.partial,
-      ),
-    );
+    var state = HeroDayState.none;
+    if (dayScheduled > 0) {
+      if (dayDone >= dayScheduled) {
+        state = HeroDayState.done;
+      } else if (dayDone > 0 || day == today) {
+        // A pending today is still in play — it never reads as a missed
+        // day. Only a finished day with nothing done stays empty.
+        state = HeroDayState.partial;
+      }
+    }
+    days.add(HeroDay(day: day, label: _shortWeekdays[weekdayOf(day) - 1], state: state));
   }
 
   return TodayHero(
@@ -149,7 +150,7 @@ class TodayFuel {
   /// Big number line of the block.
   String get number {
     if (!hasEntries) return 'Log food';
-    return '${kcalLeft ?? eatenKcal}';
+    return formatGroupedInt(kcalLeft ?? eatenKcal);
   }
 
   /// Whether [number] is a word rather than a figure (row-title size).
