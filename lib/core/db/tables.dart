@@ -275,6 +275,19 @@ class HabitSteps extends Table {
   ];
 }
 
+/// Key/value app settings the user can change (Appearance theme and custom
+/// colours). Added in schema v6.
+///
+/// Separate from [AppMeta], which holds internal bookkeeping: these values
+/// are user preferences and a backup must carry them.
+class AppSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 /// One checked step on one day. Added in schema v5.
 ///
 /// `habit_logs.value` is kept in sync with this table (count of rows for the

@@ -50,7 +50,7 @@ void main() {
   BackupService makeService() => BackupService(
     documentsDirectory: tempDir,
     databaseFileName: 'orbit.sqlite',
-    schemaVersion: 5,
+    schemaVersion: 6,
     nowMs: () => safetyStamp += 1000,
     reopenDatabase: () async {
       reopenCalls++;
@@ -156,12 +156,22 @@ void main() {
       "INSERT INTO habit_step_logs (step_id, habit_id, day, created_at) "
       "VALUES (2, 1, '2026-03-10', 1700000000000)",
     );
+    // v6: the Appearance theme.
+    await d.customStatement(
+      "INSERT INTO app_settings (key, value) "
+      "VALUES ('theme.preset', 'nord')",
+    );
+    await d.customStatement(
+      "INSERT INTO app_settings (key, value) "
+      "VALUES ('theme.custom', '{\"ground\":\"#101010\"}')",
+    );
     expect(categoryId, greaterThan(0));
   }
 
   /// Deletes every user row (FK-safe order); seeded money categories stay.
   Future<void> wipeAll(AppDatabase d) async {
     for (final table in [
+      'app_settings',
       'habit_step_logs',
       'habit_steps',
       'todos',
@@ -182,6 +192,7 @@ void main() {
 
   const dumpTables = [
     'app_meta',
+    'app_settings',
     'habits',
     'habit_logs',
     'profile',
@@ -226,7 +237,7 @@ void main() {
         if (await snap.exists()) await snap.delete();
       });
       // The snapshot passes the same validation a picked file would.
-      await validateBackupFile(snap.path, currentSchemaVersion: 5);
+      await validateBackupFile(snap.path, currentSchemaVersion: 6);
     });
 
     test('runBackupExport saves bytes, stamps last-backup, cleans temp',
@@ -329,7 +340,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 5);
+      expect((uv.data.values.first as num).toInt(), 6);
       // v2 rows survived.
       final habits = await migrated.select(migrated.habits).get();
       expect(habits.map((h) => h.name), contains('Old habit'));
@@ -392,7 +403,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 5);
+      expect((uv.data.values.first as num).toInt(), 6);
       // The v4 rows survived the swap + migration.
       expect(
         (await migrated.select(migrated.habits).get()).map((h) => h.name),
@@ -406,6 +417,82 @@ void main() {
       expect(await migrated.select(migrated.todos).get(), isEmpty);
       expect(await migrated.select(migrated.habitSteps).get(), isEmpty);
       expect(await migrated.select(migrated.habitStepLogs).get(), isEmpty);
+    });
+
+    test('v5-schema backup migrates to v6 and keeps its data', () async {
+      // A real v5 file: generated v5 schema + rows in the v5 tables, then
+      // VACUUM INTO. Restoring it must migrate to v6 and keep everything.
+      final verifier = SchemaVerifier(generated.GeneratedHelper());
+      final schema = await verifier.schemaAt(5);
+      final v5File = File(p.join(tempDir.path, 'v5-backup.db'));
+      final raw = schema.rawDatabase;
+      raw.execute(
+        "INSERT INTO habits (name, kind, schedule_mask, sort_order, "
+        "created_at) VALUES ('Old habit', 'check', 127, 0, 1600000000000)",
+      );
+      raw.execute(
+        "INSERT INTO todos (title, created_at, sort_order) "
+        "VALUES ('Old todo', 1600000000000, 0)",
+      );
+      raw.execute("VACUUM INTO '${v5File.path.replaceAll("'", "''")}'");
+      schema.close();
+
+      await seedAll(db);
+      await makeService().restoreFromFile(backupFile: v5File, db: db);
+      final migrated = reopened!;
+
+      final uv = await migrated
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect((uv.data.values.first as num).toInt(), 6);
+      // The v5 rows survived the swap + migration.
+      expect(
+        (await migrated.select(migrated.habits).get()).map((h) => h.name),
+        contains('Old habit'),
+      );
+      expect(
+        (await migrated.select(migrated.todos).get()).map((t) => t.title),
+        contains('Old todo'),
+      );
+      // v6 created app_settings; the v5 file had no theme to carry.
+      expect(await migrated.select(migrated.appSettings).get(), isEmpty);
+      await migrated
+          .into(migrated.appSettings)
+          .insert(
+            AppSettingsCompanion.insert(
+              key: 'theme.preset',
+              value: 'gruvbox',
+            ),
+          );
+      expect(
+        (await migrated.select(migrated.appSettings).getSingle()).value,
+        'gruvbox',
+      );
+    });
+
+    test('rejects a file claiming v6 without app_settings', () async {
+      await seedAll(db);
+      final impostor = File(p.join(tempDir.path, 'fake-v6.db'));
+      final raw = NativeDatabase(impostor);
+      await raw.ensureOpen(_OpenUser());
+      const tables = [
+        ...requiredBackupTables,
+        'todos',
+        'habit_steps',
+        'habit_step_logs',
+      ];
+      for (final table in tables) {
+        await raw.runCustom('CREATE TABLE $table (id INTEGER PRIMARY KEY)');
+      }
+      await raw.runCustom('PRAGMA user_version = 6');
+      await raw.close();
+
+      await expectLater(
+        makeService().restoreFromFile(backupFile: impostor, db: db),
+        throwsA(isA<BackupValidationException>()),
+      );
+      expect(await countRows(db, 'habits'), 1);
+      expect(await safetyCopies(), isEmpty);
     });
 
     test('rejects a file claiming v5 without the v5 tables', () async {

@@ -36,10 +36,10 @@ void main() {
     await db.validateDatabaseSchema();
   });
 
-  test('fresh database opens at schemaVersion 5', () async {
+  test('fresh database opens at schemaVersion 6', () async {
     final db = AppDatabase.test(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 5);
+    expect(db.schemaVersion, 6);
     await db.customSelect('SELECT 1').get();
   });
 
@@ -58,6 +58,14 @@ void main() {
     await db.validateDatabaseSchema();
     expect(await db.select(db.planItems).get(), isEmpty);
     expect(await db.select(db.planEvents).get(), isEmpty);
+  });
+
+  test('v6 app_settings exists on a fresh database and starts empty',
+      () async {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.validateDatabaseSchema();
+    expect(await db.select(db.appSettings).get(), isEmpty);
   });
 
   test('v5 to-do and step tables exist on a fresh database and start empty',
