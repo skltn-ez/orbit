@@ -72,6 +72,10 @@ class UpdateBanner extends ConsumerWidget {
               children: [
                 TextButton(
                   key: const Key('update-banner-later'),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.symmetric(horizontal: space.space3),
+                    minimumSize: const Size(0, 40),
+                  ),
                   onPressed: () => controller.dismiss(info.version),
                   child: Text(
                     'Later',
@@ -84,6 +88,8 @@ class UpdateBanner extends ConsumerWidget {
                   style: FilledButton.styleFrom(
                     backgroundColor: colors.habit,
                     foregroundColor: colors.onBlock,
+                    padding: EdgeInsets.symmetric(horizontal: space.space3),
+                    minimumSize: const Size(0, 40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(radius.radiusRound),
                     ),

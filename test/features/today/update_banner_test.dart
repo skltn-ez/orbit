@@ -67,8 +67,12 @@ void main() {
     opener = FakeOpener();
   });
 
-  Future<void> pumpApp(WidgetTester tester, {String? route}) async {
-    tester.view.physicalSize = const Size(400, 1400);
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    String? route,
+    Size size = const Size(400, 1400),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     router = buildOrbitRouter();
@@ -215,6 +219,18 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('the banner fits 320dp at 1.3x text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester, size: const Size(320, 1600));
+
+    expect(find.byKey(const Key('update-banner-title')), findsOneWidget);
+    expect(find.byKey(const Key('update-banner-update')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await disposeApp(tester);
+  });
+
   testWidgets('the URL allow-list rejects other hosts', (tester) async {
     const openerUnderTest = UrlOpener();
     expect(
@@ -231,6 +247,19 @@ void main() {
     );
     expect(
       UrlOpener.isAllowed('http://github.com/skltn-ez/orbit/releases'),
+      isFalse,
+    );
+    // Lookalike hosts and paths must not pass the prefix check.
+    expect(
+      UrlOpener.isAllowed('https://github.com/skltn-ez/orbit.evil/x.apk'),
+      isFalse,
+    );
+    expect(
+      UrlOpener.isAllowed('https://github.com/skltn-ez/orbitx/x.apk'),
+      isFalse,
+    );
+    expect(
+      UrlOpener.isAllowed('https://github.com/skltn-ez/orbit'),
       isFalse,
     );
     expect(await openerUnderTest.open('https://example.com/app.apk'), isFalse);
