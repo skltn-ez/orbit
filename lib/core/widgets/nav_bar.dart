@@ -21,7 +21,7 @@ enum OrbitTab {
       };
 
   IconData get icon => switch (this) {
-        OrbitTab.today => LucideIcons.sun,
+        OrbitTab.today => LucideIcons.home,
         OrbitTab.plan => LucideIcons.calendarDays,
         OrbitTab.fuel => LucideIcons.flame,
         OrbitTab.wallet => LucideIcons.wallet,
