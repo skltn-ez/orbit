@@ -198,12 +198,12 @@ void main() {
     ]);
   });
 
-  test('nextUpProvider skips blocks that already started', () async {
+  test('planNowUpProvider keeps the running block on the card', () async {
     await plan.addItem(
       name: 'Morning',
       kind: 'class',
       weekdayMask: 4,
-      startMinute: 0, // starts at 00:00 — already begun at 00:01
+      startMinute: 0, // 00:00-01:00 — running at the fixed 00:01
       endMinute: 60,
     );
     await plan.addItem(
@@ -213,10 +213,12 @@ void main() {
       startMinute: 1095,
       endMinute: 1155,
     );
-    final sub = container.listen(nextUpProvider, (_, _) {});
+    final sub = container.listen(planNowUpProvider, (_, _) {});
     addTearDown(sub.close);
     await pumpEventQueue();
-    expect(container.read(nextUpProvider).value!.name, 'Gym');
+    final up = container.read(planNowUpProvider).value!;
+    expect(up.occurrence.name, 'Morning');
+    expect(up.isRunning, isTrue);
   });
 
   group('currentOrNextUp', () {
@@ -258,18 +260,18 @@ void main() {
     });
   });
 
-  test('nextUpProvider is null when nothing is left today', () async {
+  test('planNowUpProvider is null when nothing is left today', () async {
     await plan.addEvent(
       name: 'Early',
       kind: 'class',
       day: today,
       startMinute: 0,
-      endMinute: 30,
+      endMinute: 1, // over by the fixed 00:01 — nothing is left
     );
-    final sub = container.listen(nextUpProvider, (_, _) {});
+    final sub = container.listen(planNowUpProvider, (_, _) {});
     addTearDown(sub.close);
     await pumpEventQueue();
-    expect(container.read(nextUpProvider).value, isNull);
+    expect(container.read(planNowUpProvider).value, isNull);
   });
 
   test('upcomingExamsProvider lists exam kinds in the next 30 days', () async {

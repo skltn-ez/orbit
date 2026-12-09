@@ -6,10 +6,12 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../providers/plan_providers.dart';
 
-/// "Next up" — the next block today that has not started yet.
+/// "Next up" — the block running right now, or the next one that has not
+/// started yet.
 ///
-/// Reads [nextUpProvider] directly so the Plan tab and a Coach card can
-/// never disagree about what is next.
+/// Reads [planNowUpProvider] directly so the Plan tab, the Today card and a
+/// Coach card can never disagree about what is next — a running block shows
+/// "Now · … until HH:MM" instead of falling through to "Nothing left today".
 class PlanNextUpCard extends ConsumerWidget {
   const PlanNextUpCard({this.cardKey, super.key});
 
@@ -20,14 +22,18 @@ class PlanNextUpCard extends ConsumerWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final nextAsync = ref.watch(nextUpProvider);
+    final upAsync = ref.watch(planNowUpProvider);
 
-    final next = nextAsync.value;
-    final label = nextAsync.hasValue
-        ? (next == null
-              ? 'Nothing left today'
-              : 'Next up · ${next.name} ${formatMinutes(next.startMinute)}')
-        : 'Next up · …';
+    final up = upAsync.value;
+    final label = !upAsync.hasValue
+        ? 'Next up · …'
+        : up == null
+        ? 'Nothing left today'
+        : up.isRunning
+        ? 'Now · ${up.occurrence.name} until '
+              '${formatMinutes(up.occurrence.endMinute)}'
+        : 'Next up · ${up.occurrence.name} '
+              '${formatMinutes(up.occurrence.startMinute)}';
 
     return OrbitCard(
       key: cardKey ?? const Key('plan-next-up'),

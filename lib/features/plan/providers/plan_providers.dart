@@ -243,26 +243,6 @@ final planNowUpProvider = StreamProvider<PlanUpNext?>((ref) {
   });
 });
 
-/// The next thing today that has not started yet, or null when the day is
-/// over. Never looks at another day (engine rule).
-///
-/// Re-evaluates on every [nowTickProvider] tick (the data stream re-emits the
-/// last rows, so the card never flickers back to a loading state), which is
-/// what stops "Next up" from naming a block that has already started.
-final nextUpProvider = StreamProvider<PlanOccurrence?>((ref) {
-  final repo = ref.watch(planRepositoryProvider);
-  final ticks = minuteTicks(ref.watch(clockProvider));
-  return _combineLatest(_allPlanData(repo), ticks, (data, now) {
-    final wall = orbitNow(now);
-    return nextUp(
-      data.$1,
-      data.$2,
-      KathmanduDay.dayKey(now),
-      minutesOfDayOf(wall.hour, wall.minute),
-    );
-  });
-});
-
 /// An exam-kind occurrence within the next [upcomingExamWindowDays] days.
 class UpcomingExam {
   const UpcomingExam({required this.occurrence, required this.daysAhead});
