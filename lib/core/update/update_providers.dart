@@ -72,7 +72,10 @@ class UpdateController extends StateNotifier<UpdateState> {
   final UpdateChecker _checker;
   final Clock _clock;
 
-  var _checking = false;
+  /// The check currently in flight, so a manual "Check now" tapped during
+  /// an automatic check waits for its real answer instead of reporting the
+  /// stale state.
+  Future<UpdateInfo?>? _inFlight;
 
   Future<void> _load() async {
     try {
@@ -95,7 +98,7 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// Automatic check: only when enabled and the 12 h window has passed.
   /// Called on app start and on resume.
   Future<void> checkIfDue() async {
-    if (!mounted || _checking || !state.enabled) return;
+    if (!mounted || _inFlight != null || !state.enabled) return;
     String? lastCheck;
     try {
       lastCheck = await _repository.get(updateLastCheckKey);
@@ -111,7 +114,9 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// newest release info (possibly null) so the caller can say what the
   /// user already has or what is available.
   Future<UpdateInfo?> checkNow() async {
-    if (!mounted || _checking) return state.info;
+    if (!mounted) return state.info;
+    final running = _inFlight;
+    if (running != null) return running;
     return _runCheck();
   }
 
@@ -122,8 +127,15 @@ class UpdateController extends StateNotifier<UpdateState> {
     return nowUtc.difference(last) >= updateCheckInterval;
   }
 
-  Future<UpdateInfo?> _runCheck() async {
-    _checking = true;
+  Future<UpdateInfo?> _runCheck() {
+    final run = _performCheck();
+    _inFlight = run;
+    return run.whenComplete(() {
+      if (identical(_inFlight, run)) _inFlight = null;
+    });
+  }
+
+  Future<UpdateInfo?> _performCheck() async {
     try {
       final info = await _checker.check();
       if (!mounted) return info;
@@ -139,8 +151,6 @@ class UpdateController extends StateNotifier<UpdateState> {
       return info;
     } catch (_) {
       return null;
-    } finally {
-      _checking = false;
     }
   }
 
