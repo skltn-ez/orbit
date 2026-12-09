@@ -9,8 +9,7 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import '../helpers/orbit_test_harness.dart';
 
-const _todayEmpty =
-    'No habits yet — add your first one to start your day.';
+const _todayEmpty = 'No habits yet';
 const _fuelEmpty = 'No food logged for this day.';
 
 late AppDatabase _db;

@@ -13,6 +13,61 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Freepi — feat/today-revamp
+
+- Task: revamp the Today screen to the approved Blocks mockup (one colour
+  hero per screen, colour = ownership). Branch `feat/today-revamp` off
+  `origin/main` (v0.14.0). UI + providers only: no schema, engine,
+  repository or package change, no APK, no adb, no merge, no version bump.
+- Changed:
+  - header: Kathmandu date line (label/muted) + "Today" (screen-title),
+    44x44 `surface` settings button (`radius-sm`).
+  - hero (`today_hero.dart`): lilac block, "Habits done", best current
+    streak with flame (hidden at 0), hero-number "2 of 3" with the
+    one to go / n to go / all done caption, on-block progress bar and a
+    7-day strip (22 px cells, 7 px radius, 2 px inner border on today).
+    Empty state: "No habits yet" + "Add a habit".
+  - glance row (`today_glance.dart`): Fuel and Wallet blocks (min 112,
+    `radius-lg`), unlogged fuel says "Log food"/"Nothing logged yet",
+    wallet uses `formatPaisa`; both `context.go` to their tab.
+  - next up (`today_next_up.dart`): train block with a 40 px icon tile,
+    "Next up · HH:MM", "in n min"/"now", hidden when nothing is left.
+  - habit rows (`habit_tile.dart`): done = lilac block with an `on-block`
+    check, pending = surface row with a 2 px lilac ring, steps = surface
+    row with the 6 px bar and a list-icon ring; colour change animates
+    through `AnimatedContainer` + `OrbitMotion`, the pop and haptic stay.
+    The ring/check does the logging; the row body opens the detail.
+  - create button: `CreateMenu`'s closed state is now the 58x58 `radius-md`
+    lilac FAB with a 26 px plus, icon only, `Semantics` label "Create new"
+    (fixes the truncated "C..." label).
+  - to-dos (`todos_section.dart`): one `surface` card (`radius-row` 22)
+    with 24 px ring checkboxes, a quiet due caption or the coral Overdue
+    chip, inset hairline dividers, a plus "Add a to-do" row that opens
+    the existing sheet, and "Done (n)" under the card. The inline field,
+    its plus button and the "No date" chip are gone.
+  - providers (`today_providers.dart`): `todayHeroProvider`,
+    `todayFuelProvider`, `todaySpendProvider` — combinations of existing
+    streams; all counting stays in `habit_engine.dart`.
+  - token: `radius-row` (22 px) added to `tokens.json` + `OrbitRadius`.
+  - tests: new `today_hero_test` (4), `today_providers_test` (8),
+    `today_glance_test` (7), `today_habit_rows_test` (3),
+    `today_layout_test` (320 px @ 1.3, no overflow); updated
+    `create_menu_test` (icon-only + a11y label), `today_create_menu_test`,
+    `habit_screens_test`, `habit_steps_screens_test`,
+    `applied_motion_test`, `todos_section_test`, `shell_drag_test`,
+    `sheets_navbar_test`.
+- Commits: 5263408, cdb94ec, 37da853, aea50a1, 288a0fa, c132e0c, this
+  entry.
+- Checks: `flutter analyze` clean · `flutter test` 569 passed, 1 skipped
+  (live OpenRouter test) · build/install not run (forbidden by the task).
+- Notes / assumptions / left undone: a completed steps habit shows a done
+  block but keeps its list-icon button (a checklist has no single undo);
+  the row body opens habit detail and the ring/check does the logging;
+  unlogged Fuel never reads 0; radius 7 (strip cell) and 10 (overdue
+  chip) stay local constants, radius 22 is the new `radius-row` token.
+  Device pass (320 dp, 1.3x, real taps) still belongs to the owner; no PR
+  was opened and nothing was merged.
+
 ## 2026-12-10 — Devin — ship/phase-8-todos-steps
 
 - Task: review, fix and ship Freepi's Create new menu + Phase 8 to-dos &

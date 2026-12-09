@@ -4,6 +4,14 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Today revamp (Blocks) — **open for review**, branch
+  `feat/today-revamp` (off `main` v0.14.0): lilac hero with the best
+  current streak and a 7-day strip, Fuel/Wallet glance blocks, a Next up
+  card, done/pending/steps habit rows, a to-dos card with an add row, and
+  the Create new button as the 58 px FAB. New `radius-row` (22 px) token;
+  three small Today providers; no schema/engine change, no version bump.
+  `flutter analyze` clean, `flutter test` 569 passed, 1 skipped. Not built
+  or installed (out of scope for the task).
 - Phase 8 (to-dos + habit steps) — **done**, shipped as v0.14.0
   (`0.14.0+22`) via `ship/phase-8-todos-steps` (which also ships
   `feat/today-create-menu`): schema v5 (`todos`, `habit_steps`,

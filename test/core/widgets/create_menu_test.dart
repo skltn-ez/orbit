@@ -140,6 +140,18 @@ void main() {
     expect(tapped, isEmpty);
   });
 
+  testWidgets('the closed button keeps the Create new label for a11y', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpHost(tester);
+
+    // Icon-only, so this label is the only name screen readers get.
+    expect(find.bySemanticsLabel('Create new'), findsOneWidget);
+
+    handle.dispose();
+  });
+
   testWidgets('closed menu lets taps through to content beneath it', (
     tester,
   ) async {
