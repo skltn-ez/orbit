@@ -68,34 +68,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the section shows its empty state', (tester) async {
+  testWidgets('the empty card shows only the add row', (tester) async {
     await pumpApp(tester);
     await scrollToTodos(tester);
 
     expect(find.text('To-dos'), findsOneWidget);
-    expect(find.text('Nothing to do. Add the first one above.'), findsOneWidget);
-    expect(find.byKey(const Key('todo-quick-add')), findsOneWidget);
+    expect(find.byKey(const Key('todo-add-row')), findsOneWidget);
+    expect(find.text('Add a to-do'), findsOneWidget);
+    expect(find.byKey(const Key('todos-card')), findsOneWidget);
+    expect(find.text('Done (0)'), findsNothing);
 
     await disposeApp(tester);
   });
 
-  testWidgets('quick-add writes a to-do and clears the field', (tester) async {
+  testWidgets('the add row opens the sheet and saves a to-do', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await scrollToTodos(tester);
 
-    await tester.enterText(
-      find.byKey(const Key('todo-quick-add')),
-      'Pay the bill',
-    );
+    await tester.tap(find.byKey(const Key('todo-add-row')));
+    await tester.pumpAndSettle();
+    expect(find.text('New to-do'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('todo-title')), 'Pay the bill');
     await tester.pump();
-    await tester.tap(find.byKey(const Key('todo-add-button')));
+    await tester.tap(find.text('Add to-do'));
     await tester.pumpAndSettle();
 
     expect(find.text('Pay the bill'), findsOneWidget);
-    expect(
-      tester.widget<TextField>(find.byKey(const Key('todo-quick-add'))).controller!.text,
-      isEmpty,
-    );
     expect((await todos.getAll()).single.title, 'Pay the bill');
 
     await disposeApp(tester);

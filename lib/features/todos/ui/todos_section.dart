@@ -10,15 +10,15 @@ import '../../../core/db/app_database.dart';
 import '../../../core/motion/orbit_motion.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/theme/orbit_theme.dart';
-import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/pop_on_change.dart';
 import '../data/todo_repository.dart';
 import '../providers/todo_providers.dart';
 import 'todo_format.dart';
 import 'todo_sheet.dart';
 
-/// The "To-dos" section on Today: a quick-add row, the open to-dos, and a
-/// collapsible "Done (n)" row for the last 7 days.
+/// The "To-dos" section on Today: one card with the open to-dos, an
+/// "Add a to-do" row that opens the add sheet, and a "Done (n)" row that
+/// expands the last 7 days.
 ///
 /// Tick = done (pop + light haptic), long-press = edit sheet with delete +
 /// Undo. See docs/phase8/SPEC.md.
@@ -33,9 +33,6 @@ class TodosSection extends ConsumerStatefulWidget {
 }
 
 class _TodosSectionState extends ConsumerState<TodosSection> {
-  final _controller = TextEditingController();
-  final _focusNode = FocusNode();
-  String? _dueDay;
   bool _showDone = false;
 
   /// To-dos ticked in the last few frames. `watchOpen` drops a row the
@@ -45,54 +42,17 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
   final Map<int, Todo> _justDone = {};
   Timer? _justDoneTimer;
 
+  /// Row padding from the approved mockup.
+  static const double rowVerticalPadding = 12;
+
+  /// Checkbox size and ring.
+  static const double checkboxSize = 24;
+  static const double ringWidth = 2;
+
   @override
   void dispose() {
     _justDoneTimer?.cancel();
-    _controller.dispose();
-    _focusNode.dispose();
     super.dispose();
-  }
-
-  bool get _canAdd => _controller.text.trim().isNotEmpty;
-
-  Future<void> _add() async {
-    final title = _controller.text.trim();
-    if (title.isEmpty) return;
-    await ref
-        .read(todoRepositoryProvider)
-        .addTodo(title: title, dueDay: _dueDay);
-    if (!mounted) return;
-    _controller.clear();
-    setState(() => _dueDay = null);
-    // Keep the field focused so several to-dos can be typed in a row.
-    _focusNode.requestFocus();
-  }
-
-  Future<void> _pickDueDay() async {
-    final parts = widget.today.split('-');
-    final today = DateTime(
-      int.parse(parts[0]),
-      int.parse(parts[1]),
-      int.parse(parts[2]),
-    );
-    final current = _dueDay == null
-        ? today
-        : () {
-            final p = _dueDay!.split('-');
-            return DateTime(
-              int.parse(p[0]),
-              int.parse(p[1]),
-              int.parse(p[2]),
-            );
-          }();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current,
-      firstDate: DateTime(today.year - 5),
-      lastDate: DateTime(today.year + 5),
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _dueDay = dayKeyOf(picked));
   }
 
   Future<void> _toggle(Todo todo) async {
@@ -114,6 +74,10 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
     }
   }
 
+  void _openSheet([Todo? todo]) {
+    TodoSheet.show(context, today: widget.today, todo: todo);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
@@ -130,139 +94,66 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
         if (!_justDone.containsKey(t.id)) t,
     ];
 
+    final rows = <Widget>[
+      for (final todo in open)
+        _TodoRow(
+          todo: todo,
+          today: widget.today,
+          onToggle: () => _toggle(todo),
+          onEdit: () => _openSheet(todo),
+        ),
+      if (_showDone)
+        for (final todo in done)
+          _TodoRow(
+            todo: todo,
+            today: widget.today,
+            onToggle: () => _toggle(todo),
+            onEdit: () => _openSheet(todo),
+          ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
             Text(
               'To-dos',
-              style: text.label.copyWith(color: colors.muted),
+              style: text.rowTitle.copyWith(
+                color: colors.ink,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             if (open.isNotEmpty) ...[
-              SizedBox(width: space.space2),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: space.space2,
-                  vertical: 1,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(radius.radiusRound),
-                ),
-                child: Text(
-                  '${open.length}',
-                  style: text.caption.copyWith(color: colors.muted),
-                ),
-              ),
-            ],
-          ],
-        ),
-        SizedBox(height: space.space2),
-
-        // ---- quick add ----
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                key: const Key('todo-quick-add'),
-                controller: _controller,
-                focusNode: _focusNode,
-                maxLength: 120,
-                textInputAction: TextInputAction.done,
-                style: text.body.copyWith(color: colors.ink),
-                decoration: InputDecoration(
-                  hintText: 'Add a to-do',
-                  hintStyle: text.body.copyWith(color: colors.muted),
-                  counterText: '',
-                  filled: true,
-                  fillColor: colors.surface,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: space.space4,
-                    vertical: space.space3,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(radius.radiusMd),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _add(),
-              ),
-            ),
-            SizedBox(width: space.space2),
-            Semantics(
-              button: true,
-              label: 'Add to-do',
-              child: Material(
-                color: _canAdd
-                    ? colors.habit
-                    : colors.surface,
-                borderRadius: BorderRadius.circular(radius.radiusMd),
-                child: InkWell(
-                  key: const Key('todo-add-button'),
-                  onTap: _canAdd ? _add : null,
-                  borderRadius: BorderRadius.circular(radius.radiusMd),
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Icon(
-                      LucideIcons.plus,
-                      size: 20,
-                      color: _canAdd ? colors.onBlock : colors.muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: space.space2),
-        Row(
-          children: [
-            _DueChip(
-              key: const Key('todo-quick-due'),
-              label: _dueDay == null ? 'No date' : todoDueLabel(_dueDay!, widget.today),
-              active: _dueDay != null,
-              onTap: _pickDueDay,
-            ),
-            if (_dueDay != null) ...[
               SizedBox(width: space.space1),
-              IconButton(
-                tooltip: 'Clear date',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(LucideIcons.x, size: 14, color: colors.muted),
-                onPressed: () => setState(() => _dueDay = null),
+              Text(
+                '${open.length}',
+                style: text.caption.copyWith(color: colors.muted),
               ),
             ],
           ],
         ),
+        SizedBox(height: space.space2),
 
-        if (open.isEmpty && done.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: space.space3),
-            child: Text(
-              'Nothing to do. Add the first one above.',
-              style: text.body.copyWith(color: colors.muted),
-            ),
-          )
-        else ...[
-          SizedBox(height: space.space3),
-          for (final todo in open)
-            AppearOnMount(
-              key: ValueKey('todo-${todo.id}'),
-              child: _TodoRow(
-                todo: todo,
-                today: widget.today,
-                onToggle: () => _toggle(todo),
-                onEdit: () => TodoSheet.show(
-                  context,
-                  today: widget.today,
-                  todo: todo,
-                ),
-              ),
-            ),
-        ],
+        // ---- one card: rows, add row, done rows ----
+        Material(
+          key: const Key('todos-card'),
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(radius.radiusRow),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) _divider(context),
+                rows[i],
+              ],
+              if (rows.isNotEmpty) _divider(context),
+              _AddRow(onTap: () => _openSheet()),
+            ],
+          ),
+        ),
 
         // ---- done (last 7 days) ----
         if (done.isNotEmpty) ...[
@@ -271,10 +162,15 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
             key: const Key('todo-done-toggle'),
             onTap: () => setState(() => _showDone = !_showDone),
             borderRadius: BorderRadius.circular(radius.radiusSm),
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: space.space2),
+            child: SizedBox(
+              height: 44,
               child: Row(
                 children: [
+                  Text(
+                    'Done (${done.length})',
+                    style: text.caption.copyWith(color: colors.muted),
+                  ),
+                  SizedBox(width: space.space1),
                   Icon(
                     _showDone
                         ? LucideIcons.chevronDown
@@ -282,37 +178,64 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
                     size: 16,
                     color: colors.muted,
                   ),
-                  SizedBox(width: space.space1),
-                  Text(
-                    'Done (${done.length})',
-                    style: text.caption.copyWith(color: colors.muted),
-                  ),
                 ],
               ),
             ),
           ),
-          if (_showDone)
-            for (final todo in done)
-              AppearOnMount(
-                key: ValueKey('todo-done-${todo.id}'),
-                child: _TodoRow(
-                  todo: todo,
-                  today: widget.today,
-                  onToggle: () => _toggle(todo),
-                  onEdit: () => TodoSheet.show(
-                    context,
-                    today: widget.today,
-                    todo: todo,
-                  ),
-                ),
-              ),
         ],
       ],
     );
   }
+
+  /// 1 px hairline divider, inset 16 from both edges of the card.
+  Widget _divider(BuildContext context) {
+    final colors = context.orbitColors;
+    final space = context.orbitSpace;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: space.space4),
+      child: Container(height: 1, color: colors.hairline),
+    );
+  }
 }
 
-/// One to-do row: circle → done, long-press → edit.
+/// "Add a to-do" — the last row of the card. Opens the add sheet, where the
+/// title and the due date are picked.
+class _AddRow extends StatelessWidget {
+  const _AddRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+
+    return InkWell(
+      key: const Key('todo-add-row'),
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: space.space4,
+          vertical: _TodosSectionState.rowVerticalPadding,
+        ),
+        child: Row(
+          children: [
+            Icon(LucideIcons.plus, size: 18, color: colors.muted),
+            SizedBox(width: space.space2),
+            Text(
+              'Add a to-do',
+              style: text.body.copyWith(color: colors.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One to-do row: circle → done, long-press → edit. The due day is a quiet
+/// caption, or the coral "Overdue" chip. Coral is used for that chip only.
 class _TodoRow extends StatelessWidget {
   const _TodoRow({
     required this.todo,
@@ -338,66 +261,60 @@ class _TodoRow extends StatelessWidget {
 
     return PopOnChange(
       trigger: done,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: space.space2),
-        child: Material(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(radius.radiusMd),
-          child: InkWell(
-            onTap: onToggle,
-            onLongPress: onEdit,
-            borderRadius: BorderRadius.circular(radius.radiusMd),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: space.space4,
-                vertical: space.space3,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    done ? LucideIcons.checkCircle2 : LucideIcons.circle,
-                    size: 20,
-                    color: done ? colors.habit : colors.muted,
-                  ),
-                  SizedBox(width: space.space3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          todo.title,
-                          style: text.rowTitle.copyWith(
-                            color: done ? colors.muted : colors.ink,
-                            decoration: done
-                                ? TextDecoration.lineThrough
-                                : null,
+      child: InkWell(
+        onTap: onToggle,
+        onLongPress: onEdit,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: space.space4,
+            vertical: _TodosSectionState.rowVerticalPadding,
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: _TodosSectionState.checkboxSize,
+                height: _TodosSectionState.checkboxSize,
+                child: done
+                    ? Icon(
+                        LucideIcons.checkCircle2,
+                        size: _TodosSectionState.checkboxSize,
+                        color: colors.habit,
+                      )
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: colors.muted,
+                            width: _TodosSectionState.ringWidth,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                        if (dueDay != null) ...[
-                          SizedBox(height: space.space1),
-                          Row(
-                            children: [
-                              if (overdue) ...[
-                                _OverdueChip(),
-                                SizedBox(width: space.space1),
-                              ],
-                              Text(
-                                todoDueLabel(dueDay, today),
-                                style: text.caption.copyWith(
-                                  color: colors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
               ),
-            ),
+              SizedBox(width: space.space3),
+              Expanded(
+                child: Text(
+                  todo.title,
+                  style: text.rowTitle.copyWith(
+                    color: done ? colors.muted : colors.ink,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (dueDay != null) ...[
+                SizedBox(width: space.space2),
+                if (overdue)
+                  _OverdueChip(radius: radius.radiusMd)
+                else
+                  Text(
+                    todoDueLabel(dueDay, today),
+                    style: text.caption.copyWith(color: colors.muted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ],
           ),
         ),
       ),
@@ -405,83 +322,34 @@ class _TodoRow extends StatelessWidget {
   }
 }
 
-/// The coral "Overdue" pill — `alert` is used for this and nothing else in
-/// the To-dos section.
+/// The coral "Overdue" pill: `alert` fill, `on-block` text, 10 px radius.
 class _OverdueChip extends StatelessWidget {
+  const _OverdueChip({required this.radius});
+
+  /// Unused by design (the chip keeps its own 10 px corner); kept so the
+  /// caller states where it sits in the radius scale.
+  final double radius;
+
+  static const double chipRadius = 10;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: space.space2, vertical: 1),
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space2,
+        vertical: space.space1,
+      ),
       decoration: BoxDecoration(
-        color: colors.alert.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(radius.radiusRound),
+        color: colors.alert,
+        borderRadius: BorderRadius.circular(chipRadius),
       ),
       child: Text(
         'Overdue',
-        style: text.caption.copyWith(color: colors.alert),
-      ),
-    );
-  }
-}
-
-/// The rounded "No date" / "Mar 12" chip used by the quick-add row.
-class _DueChip extends StatelessWidget {
-  const _DueChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-    super.key,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    return Semantics(
-      button: true,
-      label: 'Due date: $label',
-      child: Material(
-        color: active ? colors.train.withValues(alpha: 0.18) : colors.surface,
-        borderRadius: BorderRadius.circular(radius.radiusRound),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(radius.radiusRound),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: space.space3,
-              vertical: space.space1,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  LucideIcons.calendarDays,
-                  size: 14,
-                  color: colors.muted,
-                ),
-                SizedBox(width: space.space1),
-                Text(
-                  label,
-                  style: text.caption.copyWith(
-                    color: active ? colors.ink : colors.muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        style: text.caption.copyWith(color: colors.onBlock),
       ),
     );
   }
