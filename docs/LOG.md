@@ -13,6 +13,52 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Freepi — feat/update-banner
+
+- Task: an "Update available" banner on Today. Orbit checks GitHub
+  Releases of skltn-ez/orbit and tells the user when a newer version
+  exists. Branch `feat/update-banner` off `origin/main` (v0.16.0). No
+  new packages, no schema change, no APK/adb, no merge, no version bump.
+- Changed:
+  - `lib/core/app_version.dart` (`kAppVersion = '0.16.0'`), a matching
+    guard in `scripts/check.ps1`, and an AGENTS.md line to bump it with
+    pubspec.
+  - `lib/core/update/update_checker.dart`: `GET ?per_page=10` with
+    `dart:io HttpClient` (8 s timeout, `User-Agent: Orbit-app`, no
+    token); drafts skipped, prereleases included, leading `x.y.z` of
+    each tag compared; `UpdateInfo` carries the release page and the
+    arm64-v8a APK asset URL (or null); every error returns null. Fetch
+    is injected, so tests never touch the network.
+  - `lib/core/update/update_providers.dart`: `updateProvider` checks on
+    start and on resume at most once per 12 hours (`update.lastCheck`,
+    time from `clockProvider`), only when `update.enabled` is not
+    `false`; the banner shows only for a newer, not-dismissed version.
+  - Settings → About (`about_section.dart` at the top of Settings):
+    "Version <kAppVersion>", "Check for updates" toggle (default on),
+    "Check now" (ignores the throttle, snackbar result).
+  - Today banner (`update_banner.dart` above the hero): surface card,
+    download icon in habit colour, "Orbit <v> is available" +
+    "You have <kAppVersion>", Later (writes `update.dismissed`) and
+    Update (habit pill). `AppearOnMount` entrance.
+  - `lib/core/platform/open_url.dart` + `MainActivity.kt`: the
+    `orbit/open_url` channel opens the URL in the browser; only
+    `https://github.com/skltn-ez/orbit/` URLs pass, checked in both
+    Dart and Kotlin.
+  - docs: DECISIONS #35 (GitHub is the second network contact, next to
+    OpenRouter), a matching note in `docs/phase6/COACH_SPEC.md`.
+  - tests: checker fixtures (17), provider throttle/dismiss/disabled
+    (7), banner widget (6), Settings About rows (5). No network, no
+    sleeps; teardown per DECISIONS #21.
+- Commits: 222b633 (version + checker), ef5a6cc (provider + Settings),
+  e603379 (banner + opener), this entry.
+- Checks: `flutter analyze` clean · `flutter test` FULL green (see
+  report). Build/install not run (forbidden by the task).
+- Notes / assumptions: the check attempt time is recorded even when the
+  request fails, so going offline cannot hammer GitHub on every resume.
+  The controller reads the three settings keys with plain `get` calls
+  (not the watch stream) so the first check starts at once. Visual and
+  device pass still belong to the owner; Devin ships v0.17.0.
+
 ## 2026-12-09 — Devin — ship/appearance
 
 - Task: review, fix and ship Settings → Appearance (`feat/appearance`,

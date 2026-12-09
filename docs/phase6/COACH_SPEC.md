@@ -73,6 +73,10 @@ the DB file only — can never contain it), NOT in logs or crash text.
 Android auto-backup is disabled app-wide (`android:allowBackup="false"`)
 so the OS backup cannot sweep the secure-storage file either.
 
+Orbit contacts exactly two services over the network: OpenRouter (this
+spec) and `api.github.com` for the update check — that check sends no
+personal data and can be turned off in Settings (DECISIONS #35).
+
 ---
 
 ## Settings → Coach section

@@ -76,11 +76,15 @@ class UpdateController extends StateNotifier<UpdateState> {
 
   Future<void> _load() async {
     try {
-      final values = await _repository.watchAll().first;
+      // Plain reads, not the watch stream: the first check must not wait
+      // for a stream emission, and the values only change through this
+      // controller (toggle, dismiss) or a restore.
+      final enabledRaw = await _repository.get(updateEnabledKey);
+      final dismissed = await _repository.get(updateDismissedKey);
       if (!mounted) return;
       state = state.copyWith(
-        enabled: values[updateEnabledKey] != 'false',
-        dismissedVersion: values[updateDismissedKey],
+        enabled: enabledRaw != 'false',
+        dismissedVersion: dismissed,
       );
       await checkIfDue();
     } catch (_) {
@@ -168,7 +172,9 @@ extension on UpdateState {
   );
 }
 
-/// The update state the banner and Settings read.
+/// The update state the banner and Settings read. Reading this provider
+/// starts the controller, which loads the settings and runs the first
+/// check when due — so a widget must watch it (the banner does).
 final updateProvider = StateNotifierProvider<UpdateController, UpdateState>((
   ref,
 ) {

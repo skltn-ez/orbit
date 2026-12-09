@@ -4,6 +4,15 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Update-available banner — **done on `feat/update-banner`**, not merged.
+  Orbit checks GitHub Releases of skltn-ez/orbit (max once per 12 hours,
+  on start and on resume; off in Settings → About) and shows a card above
+  the Today hero when a newer version exists. `kAppVersion` is guarded by
+  `check.ps1` against the pubspec version. "Update" opens the arm64 APK
+  (or the release page) through the `orbit/open_url` channel, which
+  allows only Orbit GitHub URLs in Dart and Kotlin. No schema change, no
+  new packages. Spec DECISIONS #35. Next: Devin reviews and ships as
+  v0.17.0.
 - Appearance (colour themes) — **done**, shipped as v0.16.0
   (`0.16.0+24`) via `ship/appearance` (merges `feat/appearance`):
   schema v6 `app_settings`, five presets + custom colours, contrast
@@ -107,7 +116,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.15.0`.
+- Last tag `v0.16.0`.
 
 ## Done
 
