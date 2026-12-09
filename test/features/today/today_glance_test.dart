@@ -1,0 +1,180 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/features/plan/providers/plan_providers.dart';
+import 'package:orbit/features/today/providers/today_providers.dart';
+import 'package:orbit/features/today/ui/today_glance.dart';
+import 'package:orbit/features/today/ui/today_next_up.dart';
+
+import '../../helpers/orbit_test_harness.dart';
+
+/// The glance row and the Next up card on Today.
+void main() {
+  setUp(useOrbitReducedMotion);
+
+  // 2026-03-11 09:06 NPT (Wednesday 03:21 UTC).
+  final fixedInstant = DateTime.utc(2026, 3, 11, 3, 21);
+  const today = '2026-03-11';
+
+  Future<void> pump(
+    WidgetTester tester,
+    Widget child, {
+    List<Override> overrides = const [],
+  }) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          clockProvider.overrideWithValue(() => fixedInstant),
+          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+          ...overrides,
+        ],
+        child: orbitTestFrame(child: Scaffold(body: child)),
+      ),
+    );
+    await tester.pump();
+  }
+
+  group('Fuel block', () {
+    testWidgets('nothing logged says Log food, not zero', (tester) async {
+      await pump(
+        tester,
+        const TodayGlanceRow(),
+        overrides: [
+          todayFuelProvider.overrideWithValue(
+            const AsyncValue.data(
+              TodayFuel(eatenKcal: 0, kcalLeft: null, hasEntries: false),
+            ),
+          ),
+          todaySpendProvider.overrideWith(
+            (ref) => Stream.value(const TodaySpend(0)),
+          ),
+        ],
+      );
+
+      expect(find.text('Fuel'), findsOneWidget);
+      expect(find.text('Log food'), findsOneWidget);
+      expect(find.text('Nothing logged yet'), findsOneWidget);
+      expect(find.text('0'), findsNothing);
+    });
+
+    testWidgets('shows kcal left when a target exists', (tester) async {
+      await pump(
+        tester,
+        const TodayGlanceRow(),
+        overrides: [
+          todayFuelProvider.overrideWithValue(
+            const AsyncValue.data(
+              TodayFuel(eatenKcal: 400, kcalLeft: 1600, hasEntries: true),
+            ),
+          ),
+          todaySpendProvider.overrideWith(
+            (ref) => Stream.value(const TodaySpend(0)),
+          ),
+        ],
+      );
+
+      expect(find.text('1600'), findsOneWidget);
+      expect(find.text('kcal left today'), findsOneWidget);
+    });
+
+    testWidgets('shows eaten kcal without a target', (tester) async {
+      await pump(
+        tester,
+        const TodayGlanceRow(),
+        overrides: [
+          todayFuelProvider.overrideWithValue(
+            const AsyncValue.data(
+              TodayFuel(eatenKcal: 950, kcalLeft: null, hasEntries: true),
+            ),
+          ),
+          todaySpendProvider.overrideWith(
+            (ref) => Stream.value(const TodaySpend(0)),
+          ),
+        ],
+      );
+
+      expect(find.text('950'), findsOneWidget);
+      expect(find.text('kcal today'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Wallet block shows rupees spent today', (tester) async {
+    await pump(
+      tester,
+      const TodayGlanceRow(),
+      overrides: [
+        todayFuelProvider.overrideWithValue(
+          const AsyncValue.data(
+            TodayFuel(eatenKcal: 0, kcalLeft: null, hasEntries: false),
+          ),
+        ),
+        todaySpendProvider.overrideWith(
+          (ref) => Stream.value(const TodaySpend(125000)),
+        ),
+      ],
+    );
+
+    expect(find.text('Wallet'), findsOneWidget);
+    // Lakh grouping from the shared Paisa formatter.
+    expect(find.text('Rs 1,250'), findsOneWidget);
+    expect(find.text('spent today'), findsOneWidget);
+  });
+
+  group('Next up', () {
+    PlanOccurrence occurrence(int startMinute) => PlanOccurrence(
+      day: today,
+      source: PlanSource.oneOff,
+      sourceId: 1,
+      name: 'Math class',
+      kind: PlanKind.classSession,
+      startMinute: startMinute,
+      endMinute: startMinute + 60,
+    );
+
+    testWidgets('shows the block and the minutes until it starts', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const TodayNextUpCard(),
+        overrides: [
+          nextUpProvider.overrideWith(
+            (ref) => Stream.value(occurrence(10 * 60)),
+          ),
+        ],
+      );
+
+      expect(find.text('Next up · 10:00'), findsOneWidget);
+      expect(find.text('Math class'), findsOneWidget);
+      expect(find.text('in 54 min'), findsOneWidget);
+    });
+
+    testWidgets('says now once the block has started', (tester) async {
+      await pump(
+        tester,
+        const TodayNextUpCard(),
+        overrides: [
+          nextUpProvider.overrideWith(
+            (ref) => Stream.value(occurrence(9 * 60 + 6)),
+          ),
+        ],
+      );
+
+      expect(find.text('now'), findsOneWidget);
+    });
+
+    testWidgets('is hidden when nothing else is planned', (tester) async {
+      await pump(
+        tester,
+        const TodayNextUpCard(),
+        overrides: [
+          nextUpProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+      );
+
+      expect(find.byKey(const Key('today-next-up')), findsNothing);
+      expect(find.textContaining('Next up'), findsNothing);
+    });
+  });
+}

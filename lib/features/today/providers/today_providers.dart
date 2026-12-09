@@ -5,7 +5,9 @@ import '../../../core/time/kathmandu_day.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../habits/data/steps_repository.dart';
 import '../../habits/engine/habit_engine.dart';
+import '../../fuel/providers/fuel_providers.dart' show fuelDayProvider;
 import '../../habits/providers/habit_steps_providers.dart';
+import '../../wallet/data/wallet_repository.dart';
 
 /// How one day in the hero's 7-day strip is filled.
 enum HeroDayState {
@@ -125,6 +127,78 @@ TodayHero computeTodayHero({
     days: days,
   );
 }
+
+/// Today's Fuel at a glance: the number line and its caption.
+///
+/// Nothing logged is never shown as a zero — the block says "Log food"
+/// instead.
+class TodayFuel {
+  const TodayFuel({
+    required this.eatenKcal,
+    required this.kcalLeft,
+    required this.hasEntries,
+  });
+
+  final int eatenKcal;
+
+  /// Target minus eaten (floored at 0); null when no target is set.
+  final int? kcalLeft;
+
+  /// Whether anything was logged today.
+  final bool hasEntries;
+
+  /// Big number line of the block.
+  String get number {
+    if (!hasEntries) return 'Log food';
+    return '${kcalLeft ?? eatenKcal}';
+  }
+
+  /// Whether [number] is a word rather than a figure (row-title size).
+  bool get numberIsWord => !hasEntries;
+
+  /// Caption under the number.
+  String get caption {
+    if (!hasEntries) return 'Nothing logged yet';
+    return kcalLeft == null ? 'kcal today' : 'kcal left today';
+  }
+}
+
+/// Today's food entries + calorie target, lifted from the Fuel tab's own
+/// provider so both screens read the same numbers.
+final todayFuelProvider = Provider<AsyncValue<TodayFuel>>((ref) {
+  final today = KathmanduDay.dayKey(ref.watch(clockProvider)());
+  return ref.watch(fuelDayProvider(today)).whenData((day) {
+    final target = day.kcalTarget;
+    var left = target == null ? null : target - day.eatenKcal;
+    if (left != null && left < 0) left = 0;
+    return TodayFuel(
+      eatenKcal: day.eatenKcal,
+      kcalLeft: left,
+      hasEntries: day.entries.isNotEmpty,
+    );
+  });
+});
+
+/// Money spent today (expenses only), in integer paisa.
+class TodaySpend {
+  const TodaySpend(this.expensePaisa);
+
+  final int expensePaisa;
+}
+
+final todaySpendProvider = StreamProvider<TodaySpend>((ref) {
+  final today = KathmanduDay.dayKey(ref.watch(clockProvider)());
+  return ref
+      .watch(walletRepositoryProvider)
+      .watchTransactions(day: today, kind: 'expense')
+      .map((rows) {
+        var sum = 0;
+        for (final row in rows) {
+          sum += row.amountPaisa;
+        }
+        return TodaySpend(sum);
+      });
+});
 
 /// Today's hero numbers, streaks and strip. One stream, one rebuild.
 final todayHeroProvider = StreamProvider<TodayHero>((ref) {

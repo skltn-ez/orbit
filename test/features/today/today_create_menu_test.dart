@@ -211,6 +211,13 @@ void main() {
   testWidgets('the last habit row is not covered by the pill', (tester) async {
     await repo.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
     await pumpApp(tester);
+    // The screen is taller than the test viewport now; bring the row into it.
+    await tester.scrollUntilVisible(
+      find.byType(HabitTile).last,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
 
     // CreateMenu spans the whole screen (it owns the scrim); the pill itself
     // is the 58px box around the plus icon.

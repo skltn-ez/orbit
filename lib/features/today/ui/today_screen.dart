@@ -18,7 +18,9 @@ import '../../todos/ui/todo_sheet.dart';
 import '../../todos/ui/todos_section.dart';
 import '../../wallet/ui/transaction_sheet.dart';
 import '../providers/today_providers.dart';
+import 'today_glance.dart';
 import 'today_hero.dart';
+import 'today_next_up.dart';
 
 /// Today — one lilac hero, the areas at a glance, the habit rows and the
 /// to-dos. Lilac is the owner colour of Today.
@@ -103,6 +105,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   onAddHabit: () => context.push('/habit/new'),
                 ),
               ),
+              SizedBox(height: space.space3),
+
+              // ---- area glance (Fuel / Wallet) ----
+              const TodayGlanceRow(),
+
+              // ---- next up (hidden when the day is clear) ----
+              const TodayNextUpCard(),
               SizedBox(height: space.space4),
 
               // ---- habits ----

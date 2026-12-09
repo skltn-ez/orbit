@@ -4,9 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/features/fuel/data/fuel_repository.dart';
+import 'package:orbit/features/fuel/providers/fuel_providers.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/habits/engine/habit_engine.dart';
+import 'package:orbit/features/profile/data/profile_repository.dart';
 import 'package:orbit/features/today/providers/today_providers.dart';
+import 'package:orbit/features/wallet/data/wallet_repository.dart';
 
 /// Today's hero: counts, caption, best current streak and the 7-day strip.
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
@@ -109,6 +113,14 @@ void main() {
       await db.close();
     });
 
+    /// Reads the fuel block once the Fuel day stream has emitted.
+    Future<TodayFuel> fuelNow() async {
+      container.listen(todayFuelProvider, (_, _) {}, fireImmediately: true);
+      await container.read(fuelDayProvider(today).future);
+      await pumpEventQueue();
+      return container.read(todayFuelProvider).value!;
+    }
+
     test('reads active habits and their logs', () async {
       final a = await repo.createHabit(name: 'A', kind: 'check');
       await repo.createHabit(name: 'B', kind: 'check');
@@ -128,6 +140,82 @@ void main() {
       final hero = await container.read(todayHeroProvider.future);
       expect(hero.scheduled, 0);
       expect(hero.done, 0);
+    });
+
+    test('todayFuelProvider: unlogged is never a zero', () async {
+      final fuel = await fuelNow();
+      expect(fuel.hasEntries, isFalse);
+      expect(fuel.number, 'Log food');
+      expect(fuel.numberIsWord, isTrue);
+      expect(fuel.caption, 'Nothing logged yet');
+    });
+
+    test('todayFuelProvider: kcal left with a target', () async {
+      container.listen(todayFuelProvider, (_, _) {}, fireImmediately: true);
+      container.read(profileRepositoryProvider);
+      final profile = container.read(profileRepositoryProvider);
+      await profile.saveProfile(kcalTarget: 2000);
+      final fuelRepo = container.read(fuelRepositoryProvider);
+      await fuelRepo.addFoodEntry(
+        day: today,
+        meal: 'lunch',
+        name: 'Dal bhat',
+        kcal: 600,
+      );
+
+      await container.read(fuelDayProvider(today).future);
+      await pumpEventQueue();
+      final fuel = container.read(todayFuelProvider).value!;
+      expect(fuel.hasEntries, isTrue);
+      expect(fuel.kcalLeft, 1400);
+      expect(fuel.number, '1400');
+      expect(fuel.numberIsWord, isFalse);
+      expect(fuel.caption, 'kcal left today');
+    });
+
+    test('todayFuelProvider: eaten kcal without a target', () async {
+      container.listen(todayFuelProvider, (_, _) {}, fireImmediately: true);
+      final fuelRepo = container.read(fuelRepositoryProvider);
+      await fuelRepo.addFoodEntry(
+        day: today,
+        meal: 'snack',
+        name: 'Apple',
+        kcal: 95,
+      );
+
+      await container.read(fuelDayProvider(today).future);
+      await pumpEventQueue();
+      final fuel = container.read(todayFuelProvider).value!;
+      expect(fuel.kcalLeft, isNull);
+      expect(fuel.number, '95');
+      expect(fuel.caption, 'kcal today');
+    });
+
+    test('todaySpendProvider sums today\'s expenses only', () async {
+      final wallet = container.read(walletRepositoryProvider);
+      final category = (await wallet.watchCategories(kind: 'expense').first)
+          .first;
+      await wallet.addTransaction(
+        day: today,
+        amountPaisa: 125050,
+        kind: 'expense',
+        categoryId: category.id,
+      );
+      await wallet.addTransaction(
+        day: today,
+        amountPaisa: 5000,
+        kind: 'income',
+        categoryId: category.id,
+      );
+      await wallet.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 9999,
+        kind: 'expense',
+        categoryId: category.id,
+      );
+
+      final spend = await container.read(todaySpendProvider.future);
+      expect(spend.expensePaisa, 125050);
     });
   });
 }
