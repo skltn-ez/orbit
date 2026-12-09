@@ -13,6 +13,45 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Devin — ship/today-revamp
+
+- Task: review, fix and ship the Today revamp (`feat/today-revamp`,
+  Freepi) as v0.15.0 (0.15.0+23). Branch `ship/today-revamp` off
+  `origin/feat/today-revamp`; work only in `C:\dev\orbit`.
+- Changed (review fixes, small commits):
+  - `lib/core/utils/grouped_int.dart` (new): the shared comma-grouped
+    integer formatter. `TodayFuel.number` and the Fuel tab's `_fmt` both
+    use it — the Fuel glance now reads "1,500 kcal left today", not
+    "1500". Wallet already used `formatPaisa` (lakh grouping).
+  - `computeTodayHero`: a pending today renders `partial` on the 7-day
+    strip, never the empty/missed cell; past missed days stay empty and
+    unscheduled days keep the track colour. New unit test.
+  - `PlanNextUpCard` (Plan tab + Coach card) now reads
+    `planNowUpProvider`: a running block shows "Now · <name> until
+    HH:MM" instead of "Nothing left today". The now-unused
+    `nextUpProvider` is removed; its provider tests moved to
+    `planNowUpProvider` and the "moves on by itself" widget test now
+    covers running -> ended -> next.
+  - pubspec 0.15.0+23; DESIGN-SYSTEM.md notes `radius-row` (22) for
+    Today list cards/rows.
+- Commits: 77cc213, 9a056ab, e4ee883, this entry.
+- Checks: `scripts/check.ps1 -Install` all PASS — secrets scan, manifest
+  INTERNET, analyze clean, `flutter test` 572 passed / 1 skipped (live
+  OpenRouter), release APKs built, `adb install -r` on the phone.
+- Notes / assumptions / left undone: on-device check was look-only via a
+  uiautomator semantics dump (the model can't view screenshots): Today
+  showed the real data — hero "1 of 1 / all done" + "2 day streak",
+  "Morning Run · Done · 2 day streak", Fuel "1,500 kcal left today",
+  Wallet "Rs 3,500 spent today", To-dos "1", "Create new" — so `install
+  -r` preserved app data. The two dump files pulled to the phone were
+  deleted afterwards; nothing was created in the app. ASSUMPTIONS: the
+  mockup has no separate "failed" strip colour, so pending-today maps to
+  `partial` (the only in-progress state); mockup-derived geometry stays
+  as widget constants (radius 7 strip cell, 10 overdue chip, etc.) per
+  the existing convention — only radius 22 became a token. The phone
+  listed twice in `adb devices`; the install used the
+  `adb-RZ8W40GBDSA-9WxFDU._adb-tls-connect._tcp` serial.
+
 ## 2026-12-09 — Freepi — feat/today-revamp (follow-ups)
 
 - Task: two small follow-ups on the revamp — (A) Today rolls over to the
