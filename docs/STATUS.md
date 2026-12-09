@@ -4,6 +4,19 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Update-available banner — **done**, shipped as v0.17.0
+  (`0.17.0+25`) via `ship/update-banner` (merges
+  `feat/update-banner`): Orbit checks GitHub Releases of
+  skltn-ez/orbit (max once per 12 hours, on start and on resume; off in
+  Settings → About) and shows a card above the Today hero when a newer
+  version exists. `kAppVersion` is guarded by `check.ps1` against the
+  pubspec version. "Update" opens the arm64 APK (or the release page)
+  through the `orbit/open_url` channel, which allows only Orbit GitHub
+  URLs in Dart and Kotlin. No schema change, no new packages. Spec
+  DECISIONS #35. Review fixes on the way out: "Check now" now waits for
+  an in-flight check instead of reporting stale state, and the banner
+  buttons were compacted so the card fits 320 px at 1.3x text.
+  Next: Sira uses Orbit daily for 3-4 days, no new features.
 - Appearance (colour themes) — **done**, shipped as v0.16.0
   (`0.16.0+24`) via `ship/appearance` (merges `feat/appearance`):
   schema v6 `app_settings`, five presets + custom colours, contrast
@@ -107,7 +120,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.15.0`.
+- Last tag `v0.16.0`.
 
 ## Done
 

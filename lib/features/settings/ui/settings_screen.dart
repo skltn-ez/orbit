@@ -16,6 +16,7 @@ import '../../backup/data/backup_service.dart';
 import '../../backup/providers/backup_providers.dart';
 import '../../fuel/providers/fuel_providers.dart';
 import '../../fuel/ui/kcal_target_sheet.dart';
+import 'about_section.dart';
 
 /// Settings — reached from the gear on the Today tab only.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -176,6 +177,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             vertical: space.space4,
           ),
           children: [
+            const AboutSection(),
+            SizedBox(height: space.space4),
             OrbitCard(
               onTap: () => KcalTargetSheet.show(context),
               child: Row(

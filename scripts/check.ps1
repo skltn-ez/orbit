@@ -116,7 +116,37 @@ $ok = Invoke-Step 'main manifest INTERNET permission' {
 }
 if (-not $ok) { exit 1 }
 
-# 1. flutter analyze
+# 1. app version must match pubspec - kAppVersion (lib/core/app_version.dart)
+#    is the version the update check compares against; a stale constant
+#    makes the banner nag or stay silent. Pure ASCII on purpose.
+$ok = Invoke-Step 'app version matches pubspec' {
+  $pubspecVersion = $null
+  $kAppVersion = $null
+  foreach ($line in (Get-Content -Encoding UTF8 'pubspec.yaml')) {
+    if ($line -match '^version:\s*(\d+\.\d+\.\d+)') {
+      $pubspecVersion = $Matches[1]
+    }
+  }
+  $versionFile = Join-Path $repoRoot 'lib\core\app_version.dart'
+  foreach ($line in (Get-Content -Encoding UTF8 $versionFile)) {
+    if ($line -match "kAppVersion\s*=\s*'(\d+\.\d+\.\d+)'") {
+      $kAppVersion = $Matches[1]
+    }
+  }
+  if ($null -eq $pubspecVersion -or $null -eq $kAppVersion) {
+    Write-Host "  could not read pubspec version or kAppVersion" -ForegroundColor Red
+    $global:LASTEXITCODE = 1
+  } elseif ($pubspecVersion -ne $kAppVersion) {
+    Write-Host "  pubspec version $pubspecVersion differs from kAppVersion $kAppVersion - bump lib/core/app_version.dart" -ForegroundColor Red
+    $global:LASTEXITCODE = 1
+  } else {
+    Write-Host "  kAppVersion $kAppVersion matches pubspec"
+    $global:LASTEXITCODE = 0
+  }
+}
+if (-not $ok) { exit 1 }
+
+# 2. flutter analyze
 $ok = Invoke-Step 'flutter analyze' { flutter analyze }
 if (-not $ok) { exit 1 }
 

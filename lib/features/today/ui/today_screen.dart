@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
+import '../../../core/update/update_providers.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/create_menu.dart';
@@ -22,6 +23,7 @@ import '../providers/today_providers.dart';
 import 'today_glance.dart';
 import 'today_hero.dart';
 import 'today_next_up.dart';
+import 'update_banner.dart';
 
 /// Today — one lilac hero, the areas at a glance, the habit rows and the
 /// to-dos. Lilac is the owner colour of Today.
@@ -58,6 +60,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     // reads the clock at once, so a day that changed in the background is
     // picked up as soon as the app is back.
     ref.invalidate(nowTickProvider);
+    ref.read(updateProvider.notifier).checkIfDue();
   }
 
   @override
@@ -118,6 +121,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 ],
               ),
               SizedBox(height: space.space4),
+
+              // ---- update available (hidden unless a newer release) ----
+              const UpdateBanner(),
+              SizedBox(height: space.space3),
 
               // ---- lilac hero ----
               heroAsync.when(
