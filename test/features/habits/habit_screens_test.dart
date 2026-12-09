@@ -172,8 +172,8 @@ void main() {
     // Once in the hero streak, once on the done row caption.
     expect(find.textContaining('1 day streak'), findsWidgets);
 
-    // Tap again -> clears the log.
-    await tester.tap(find.text('1 day streak'));
+    // Tap again -> clears the log (the row caption is the last match).
+    await tester.tap(find.textContaining('1 day streak').last);
     await tester.pumpAndSettle();
     expect(find.text('0 of 1'), findsOneWidget);
     await disposeApp(tester);
