@@ -114,6 +114,47 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
   /// The default theme's colours, built from [OrbitPalette.blocks].
   static final OrbitColors dark = OrbitColors.fromPalette(OrbitPalette.blocks);
 
+  /// Value equality: `buildOrbitTheme` must not look like a new theme on
+  /// every build, or `AnimatedTheme` would animate on unrelated rebuilds.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OrbitColors &&
+          other.ground == ground &&
+          other.surface == surface &&
+          other.surfaceNav == surfaceNav &&
+          other.hairline == hairline &&
+          other.ink == ink &&
+          other.muted == muted &&
+          other.onBlock == onBlock &&
+          other.habit == habit &&
+          other.habitMid == habitMid &&
+          other.habitLow == habitLow &&
+          other.food == food &&
+          other.money == money &&
+          other.train == train &&
+          other.alert == alert &&
+          other.blockTrack == blockTrack;
+
+  @override
+  int get hashCode => Object.hash(
+    ground,
+    surface,
+    surfaceNav,
+    hairline,
+    ink,
+    muted,
+    onBlock,
+    habit,
+    habitMid,
+    habitLow,
+    food,
+    money,
+    train,
+    alert,
+    blockTrack,
+  );
+
   @override
   OrbitColors copyWith({
     Color? ground,

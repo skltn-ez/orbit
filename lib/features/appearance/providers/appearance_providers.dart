@@ -17,12 +17,19 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
 /// The chosen theme: a preset id plus the current custom palette. Missing or
 /// invalid values fall back to Blocks (the default look).
 class AppearanceState {
-  const AppearanceState({required this.presetId, required this.custom});
+  const AppearanceState({
+    required this.presetId,
+    required this.custom,
+    this.hasCustom = false,
+  });
 
   final String presetId;
 
   /// The custom palette, or Blocks when the user never made one.
   final OrbitPalette custom;
+
+  /// Whether `theme.custom` exists in settings.
+  final bool hasCustom;
 
   bool get isCustom => presetId == 'custom';
 
@@ -36,13 +43,18 @@ final appearanceProvider = StreamProvider<AppearanceState>((ref) {
   return repository.watchAll().map((values) {
     final rawPreset = values[themePresetKey];
     final rawCustom = values[themeCustomKey];
-    final custom = rawCustom == null
-        ? OrbitPalette.blocks
-        : OrbitPalette.fromJson(rawCustom) ?? OrbitPalette.blocks;
-    final presetId = rawPreset == 'custom' || OrbitPalette.byId(rawPreset ?? '') != null
+    final parsedCustom = rawCustom == null
+        ? null
+        : OrbitPalette.fromJson(rawCustom);
+    final presetId =
+        rawPreset == 'custom' || OrbitPalette.byId(rawPreset ?? '') != null
         ? rawPreset!
         : OrbitPalette.blocks.id;
-    return AppearanceState(presetId: presetId, custom: custom);
+    return AppearanceState(
+      presetId: presetId,
+      custom: parsedCustom ?? OrbitPalette.blocks,
+      hasCustom: parsedCustom != null,
+    );
   });
 });
 

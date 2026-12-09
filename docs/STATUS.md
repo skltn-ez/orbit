@@ -4,6 +4,14 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Appearance (colour themes) — **done on `feat/appearance`**, not merged.
+  Spec `docs/phase9/SPEC.md`; DECISIONS #34. Palette model with five
+  presets (Blocks unchanged, Catppuccin, Tokyo Night, Nord, Gruvbox) and a
+  custom theme built from eight picks; contrast-checked at 4.5:1. Schema
+  v6 adds `app_settings` (additive) so the theme travels in backups;
+  Settings → Appearance applies a theme immediately, and status/navigation
+  bar colours follow `ground`. Dark only. Next: Devin reviews and ships
+  as v0.16.0.
 - Today revamp (Blocks) — **done**, shipped as v0.15.0 (`0.15.0+23`)
   via `ship/today-revamp` (merges `feat/today-revamp`): lilac hero with
   the best current streak and a 7-day strip, Fuel/Wallet glance blocks,

@@ -1,0 +1,209 @@
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:orbit/app/orbit_app.dart';
+import 'package:orbit/app/router.dart';
+import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/theme/orbit_palette.dart';
+import 'package:orbit/core/time/clock.dart';
+
+import '../../helpers/orbit_test_harness.dart';
+
+/// Settings → Appearance (docs/phase9/SPEC.md).
+void main() {
+  setUp(useOrbitReducedMotion);
+
+  final fixedInstant = DateTime.utc(2026, 3, 11, 2, 15);
+
+  late AppDatabase db;
+  late GoRouter router;
+
+  setUp(() {
+    db = AppDatabase.test(NativeDatabase.memory());
+  });
+
+  Future<void> pumpAppearance(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    router = buildOrbitRouter();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedInstant),
+          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+        ],
+        child: OrbitApp(router: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    router.push('/settings/appearance');
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> disposeApp(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pump(Duration.zero);
+    await tester.runAsync(() => db.close());
+  }
+
+  Finder themeCards() => find.byWidgetPredicate(
+    (widget) =>
+        widget.key is ValueKey<String> &&
+        (widget.key! as ValueKey<String>).value.startsWith('theme-card-'),
+  );
+
+  testWidgets('shows five presets and the Custom card', (tester) async {
+    await pumpAppearance(tester);
+
+    expect(find.text('Appearance'), findsWidgets);
+    expect(find.text('Colour theme'), findsOneWidget);
+    expect(themeCards(), findsNWidgets(6));
+    for (final id in [
+      'blocks',
+      'catppuccin',
+      'tokyo-night',
+      'nord',
+      'gruvbox',
+      'custom',
+    ]) {
+      expect(find.byKey(Key('theme-card-$id')), findsOneWidget);
+    }
+    expect(find.text('Nord'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('tapping Nord changes the app ground colour', (tester) async {
+    await pumpAppearance(tester);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+      OrbitPalette.blocks.ground,
+    );
+
+    await tester.tap(find.byKey(const Key('theme-card-nord')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+      OrbitPalette.nord.ground,
+    );
+
+    // The choice is stored, so it survives a rebuild.
+    final row = await db.select(db.appSettings).get();
+    expect(
+      row.where((r) => r.key == 'theme.preset').single.value,
+      'nord',
+    );
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('custom Save is disabled when a pick fails contrast', (
+    tester,
+  ) async {
+    await pumpAppearance(tester);
+
+    await tester.tap(find.byKey(const Key('theme-card-custom')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your colours'), findsOneWidget);
+
+    // Background -> a near-white pick makes ink unreadable.
+    await tester.tap(find.byKey(const Key('custom-row-ground')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('hex-field')), '#F5F5F5');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('picker-apply')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Text on background would be hard to read'),
+      findsOneWidget,
+    );
+    final save = tester.widget<FilledButton>(
+      find.byKey(const Key('custom-save')),
+    );
+    expect(save.onPressed, isNull);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('the hex field rejects a bad value', (tester) async {
+    await pumpAppearance(tester);
+
+    await tester.tap(find.byKey(const Key('theme-card-custom')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('custom-row-habit')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('hex-field')), 'not-a-hex');
+    await tester.pumpAndSettle();
+    expect(find.text('Use six hex digits, like #C4B5FD'), findsOneWidget);
+    final apply = tester.widget<FilledButton>(
+      find.byKey(const Key('picker-apply')),
+    );
+    expect(apply.onPressed, isNull);
+
+    await tester.enterText(find.byKey(const Key('hex-field')), '#C4B5FD');
+    await tester.pumpAndSettle();
+    expect(find.text('Use six hex digits, like #C4B5FD'), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('picker-apply')))
+          .onPressed,
+      isNotNull,
+    );
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('Reset restores the preset copy and re-enables Save', (
+    tester,
+  ) async {
+    await pumpAppearance(tester);
+
+    await tester.tap(find.byKey(const Key('theme-card-custom')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('custom-row-ground')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('hex-field')), '#F5F5F5');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('picker-apply')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('custom-save')))
+          .onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.byKey(const Key('custom-reset')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const Key('custom-save')))
+          .onPressed,
+      isNotNull,
+    );
+    expect(
+      find.text('Text on background would be hard to read'),
+      findsNothing,
+    );
+
+    // Save the reset palette: it lands in settings and closes the sheet.
+    await tester.tap(find.byKey(const Key('custom-save')));
+    await tester.pumpAndSettle();
+    final custom = (await db.select(db.appSettings).get())
+        .where((r) => r.key == 'theme.custom')
+        .single;
+    expect(OrbitPalette.fromJson(custom.value)?.ground, OrbitPalette.blocks.ground);
+
+    await disposeApp(tester);
+  });
+}
