@@ -15,6 +15,7 @@ import '../../../core/widgets/appear_on_mount.dart';
 import '../data/habit_repository.dart';
 import '../providers/habit_providers.dart';
 import 'habit_log_sheet.dart';
+import 'habit_pause_sheet.dart';
 
 /// Habit detail: streaks, completion rates and a 12-week heatmap.
 /// Tapping a past heatmap cell opens the log sheet for that day.
@@ -81,6 +82,15 @@ class HabitDetailScreen extends ConsumerWidget {
                       onSelected: (value) async {
                         if (value == 'edit') {
                           await context.push('/habit/$habitId/edit');
+                        } else if (value == 'pause') {
+                          final today = KathmanduDay.dayKey(
+                            ref.read(clockProvider)(),
+                          );
+                          await HabitPauseSheet.show(
+                            context,
+                            habit: habit,
+                            today: today,
+                          );
                         } else if (value == 'archive') {
                           await _confirmArchive(context, ref, habit);
                         }
@@ -90,6 +100,13 @@ class HabitDetailScreen extends ConsumerWidget {
                           value: 'edit',
                           child: Text(
                             'Edit',
+                            style: text.body.copyWith(color: colors.ink),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'pause',
+                          child: Text(
+                            'Pause habit…',
                             style: text.body.copyWith(color: colors.ink),
                           ),
                         ),
@@ -105,6 +122,13 @@ class HabitDetailScreen extends ConsumerWidget {
                   ],
                 ),
                 SizedBox(height: space.space4),
+                if (habit.pausedFrom != null || habit.pausedUntil != null) ...[
+                  Text(
+                    _pauseNote(habit),
+                    style: text.caption.copyWith(color: colors.muted),
+                  ),
+                  SizedBox(height: space.space3),
+                ],
 
                 // Stats row
                 statsAsync.when(
@@ -118,10 +142,7 @@ class HabitDetailScreen extends ConsumerWidget {
                           label: 'Current',
                           value: '${stats.currentStreak}',
                         ),
-                        _Stat(
-                          label: 'Best',
-                          value: '${stats.bestStreak}',
-                        ),
+                        _Stat(label: 'Best', value: '${stats.bestStreak}'),
                         _Stat(
                           label: 'Strength',
                           value: stats.strength == null
@@ -162,9 +183,7 @@ class HabitDetailScreen extends ConsumerWidget {
                     loading: () => const SizedBox.shrink(),
                     error: (e, _) => const SizedBox.shrink(),
                     data: (logs) {
-                      final logByDay = {
-                        for (final l in logs) l.day: l,
-                      };
+                      final logByDay = {for (final l in logs) l.day: l};
                       final todayDay = KathmanduDay.dayKey(
                         ref.watch(clockProvider)(),
                       );
@@ -192,6 +211,14 @@ class HabitDetailScreen extends ConsumerWidget {
   static String _percent(double? fraction) {
     if (fraction == null) return '-';
     return '${(fraction * 100).round()}%';
+  }
+
+  static String _pauseNote(Habit habit) {
+    final from = habit.pausedFrom;
+    final until = habit.pausedUntil;
+    if (from != null && until != null) return 'Paused $from – $until';
+    if (from != null) return 'Paused from $from';
+    return until == null ? 'Paused' : 'Paused until $until';
   }
 
   Future<void> _confirmArchive(
@@ -277,10 +304,7 @@ class _Stat extends StatelessWidget {
                     style: style,
                   ),
           ),
-          Text(
-            label,
-            style: text.caption.copyWith(color: colors.muted),
-          ),
+          Text(label, style: text.caption.copyWith(color: colors.muted)),
         ],
       ),
     );
@@ -324,21 +348,21 @@ class _HeatmapGrid extends StatelessWidget {
     // Chunk cells into weeks of 7 (last chunk may be partial).
     final weeks = <List<HeatmapCell?>>[];
     for (var i = 0; i < cells.length; i += 7) {
-      final chunk = cells.sublist(i, i + 7 < cells.length ? i + 7 : cells.length);
+      final chunk = cells.sublist(
+        i,
+        i + 7 < cells.length ? i + 7 : cells.length,
+      );
       weeks.add(List<HeatmapCell?>.from(chunk));
     }
     // Pad last week to 7 with nulls for grid alignment.
     if (weeks.isNotEmpty && weeks.last.length < 7) {
-      weeks.last.addAll(
-        List.filled(7 - weeks.last.length, null),
-      );
+      weeks.last.addAll(List.filled(7 - weeks.last.length, null));
     }
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final gap = space.space1;
-        final cellSize =
-            (constraints.maxWidth - gap * (_weeks - 1)) / _weeks;
+        final cellSize = (constraints.maxWidth - gap * (_weeks - 1)) / _weeks;
         return Column(
           children: [
             for (var weekday = 0; weekday < 7; weekday++)
@@ -348,7 +372,9 @@ class _HeatmapGrid extends StatelessWidget {
                   children: [
                     for (var w = 0; w < _weeks; w++)
                       Padding(
-                        padding: EdgeInsets.only(right: w == _weeks - 1 ? 0 : gap),
+                        padding: EdgeInsets.only(
+                          right: w == _weeks - 1 ? 0 : gap,
+                        ),
                         child: _cell(
                           context,
                           colors,
@@ -394,11 +420,11 @@ class _HeatmapGrid extends StatelessWidget {
       key: ValueKey('heat-${cell?.day}'),
       onTap: tappable
           ? () => HabitLogSheet.show(
-                context,
-                habit: habit,
-                day: day,
-                existingLog: logByDay[day],
-              )
+              context,
+              habit: habit,
+              day: day,
+              existingLog: logByDay[day],
+            )
           : null,
       child: Container(
         width: size,

@@ -50,7 +50,7 @@ void main() {
   BackupService makeService() => BackupService(
     documentsDirectory: tempDir,
     databaseFileName: 'orbit.sqlite',
-    schemaVersion: 6,
+    schemaVersion: 7,
     nowMs: () => safetyStamp += 1000,
     reopenDatabase: () async {
       reopenCalls++;
@@ -237,7 +237,7 @@ void main() {
         if (await snap.exists()) await snap.delete();
       });
       // The snapshot passes the same validation a picked file would.
-      await validateBackupFile(snap.path, currentSchemaVersion: 6);
+      await validateBackupFile(snap.path, currentSchemaVersion: 7);
     });
 
     test('runBackupExport saves bytes, stamps last-backup, cleans temp',
@@ -340,7 +340,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 6);
+      expect((uv.data.values.first as num).toInt(), 7);
       // v2 rows survived.
       final habits = await migrated.select(migrated.habits).get();
       expect(habits.map((h) => h.name), contains('Old habit'));
@@ -403,7 +403,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 6);
+      expect((uv.data.values.first as num).toInt(), 7);
       // The v4 rows survived the swap + migration.
       expect(
         (await migrated.select(migrated.habits).get()).map((h) => h.name),
@@ -419,9 +419,9 @@ void main() {
       expect(await migrated.select(migrated.habitStepLogs).get(), isEmpty);
     });
 
-    test('v5-schema backup migrates to v6 and keeps its data', () async {
+    test('v5-schema backup migrates to v7 and keeps its data', () async {
       // A real v5 file: generated v5 schema + rows in the v5 tables, then
-      // VACUUM INTO. Restoring it must migrate to v6 and keep everything.
+      // VACUUM INTO. Restoring it must migrate to v7 and keep everything.
       final verifier = SchemaVerifier(generated.GeneratedHelper());
       final schema = await verifier.schemaAt(5);
       final v5File = File(p.join(tempDir.path, 'v5-backup.db'));
@@ -444,7 +444,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 6);
+      expect((uv.data.values.first as num).toInt(), 7);
       // The v5 rows survived the swap + migration.
       expect(
         (await migrated.select(migrated.habits).get()).map((h) => h.name),

@@ -4,6 +4,14 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Habit pause — **in progress** on `feat/habit-pause` (not shipped): schema v7
+  adds nullable `paused_from`/`paused_until` day keys on `habits`. A paused
+  day behaves like an unscheduled day — streaks survive travel/illness trips,
+  completion rates skip the window, heatmap cells stay empty, and Today shows
+  paused habits under a collapsed "Paused (n)" group with no check action.
+  Pause/resume lives on the habit detail screen ("Pause habit…"). Logs on
+  paused days are kept but earn nothing. DECISIONS #36.
+
 - Update-available banner — **done**, shipped as v0.17.0
   (`0.17.0+25`) via `ship/update-banner` (merges
   `feat/update-banner`): Orbit checks GitHub Releases of

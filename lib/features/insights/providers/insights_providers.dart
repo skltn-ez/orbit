@@ -105,6 +105,8 @@ HabitInfo _habitInfo(Habit habit, {bool hasSteps = false}) => HabitInfo(
   createdAtMs: habit.createdAt,
   archivedAtMs: habit.archivedAt,
   hasSteps: hasSteps,
+  pausedFrom: habit.pausedFrom,
+  pausedUntil: habit.pausedUntil,
 );
 
 FoodEntryInfo _foodInfo(FoodEntry entry) => FoodEntryInfo(
@@ -177,10 +179,7 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
         today: today,
         habits: [
           for (final habit in habitRows)
-            _habitInfo(
-              habit,
-              hasSteps: habitIdsWithSteps.contains(habit.id),
-            ),
+            _habitInfo(habit, hasSteps: habitIdsWithSteps.contains(habit.id)),
         ],
         habitNames: {for (final habit in habitRows) habit.id: habit.name},
         logsByHabit: logsByHabit,
@@ -224,10 +223,10 @@ final coachContextProvider = Provider<String?>((ref) {
 });
 
 /// [coachContextProvider] for an arbitrary period (the chat screen).
-final coachContextForPeriodProvider =
-    Provider.family<String?, InsightsPeriod>((ref, period) {
-      final snapshot = ref
-          .watch(insightsSnapshotForPeriodProvider(period))
-          .value;
-      return snapshot == null ? null : coachContext(snapshot);
-    });
+final coachContextForPeriodProvider = Provider.family<String?, InsightsPeriod>((
+  ref,
+  period,
+) {
+  final snapshot = ref.watch(insightsSnapshotForPeriodProvider(period)).value;
+  return snapshot == null ? null : coachContext(snapshot);
+});

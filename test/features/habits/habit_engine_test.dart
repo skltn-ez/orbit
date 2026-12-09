@@ -12,6 +12,8 @@ void main() {
     int mask = 127,
     int? createdAtMs,
     int? archivedAtMs,
+    String? pausedFrom,
+    String? pausedUntil,
   }) => HabitInfo(
     id: 1,
     kind: kind,
@@ -19,6 +21,8 @@ void main() {
     scheduleMask: mask,
     createdAtMs: createdAtMs,
     archivedAtMs: archivedAtMs,
+    pausedFrom: pausedFrom,
+    pausedUntil: pausedUntil,
   );
 
   // createdAtMs for 2026-03-01 00:00 UTC (well before the test week).
@@ -638,4 +642,98 @@ void main() {
       expect(weekdayOf('2026-03-15'), 7);
     });
   });
+
+  group('habit pause', () {
+    test('isPausedDay respects both bounds, inclusive', () {
+      final h = habit(pausedFrom: '2026-03-11', pausedUntil: '2026-03-13');
+      expect(isPausedDay(h, '2026-03-10'), isFalse);
+      expect(isPausedDay(h, '2026-03-11'), isTrue);
+      expect(isPausedDay(h, '2026-03-12'), isTrue);
+      expect(isPausedDay(h, '2026-03-13'), isTrue);
+      expect(isPausedDay(h, '2026-03-14'), isFalse);
+      expect(isPausedDay(habit(), '2026-03-12'), isFalse);
+    });
+
+    test('open-ended bounds', () {
+      final fromOnly = habit(pausedFrom: '2026-03-11');
+      expect(isPausedDay(fromOnly, '2026-03-20'), isTrue);
+      expect(isPausedDay(fromOnly, '2026-03-10'), isFalse);
+      final untilOnly = habit(pausedUntil: '2026-03-10');
+      expect(isPausedDay(untilOnly, '2026-03-01'), isTrue);
+      expect(isPausedDay(untilOnly, '2026-03-11'), isFalse);
+    });
+
+    test('a pause mid-streak preserves the streak', () {
+      final h = habit(
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-11',
+        pausedUntil: '2026-03-12',
+      );
+      final streaks = habitStreaks(
+        h,
+        logs(['2026-03-09', '2026-03-10', '2026-03-13', '2026-03-14']),
+        today,
+      );
+      expect(streaks.current, 4);
+      expect(streaks.best, 4);
+    });
+
+    test('missing after a pause still breaks the streak', () {
+      final h = habit(
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-11',
+        pausedUntil: '2026-03-12',
+      );
+      final streaks = habitStreaks(
+        h,
+        logs(['2026-03-09', '2026-03-10', '2026-03-14']),
+        today,
+      );
+      // 03-13 was scheduled, not paused, and missed: streak restarts at 1.
+      expect(streaks.current, 1);
+    });
+
+    test('paused days excluded from completion counts', () {
+      final h = habit(
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-11',
+        pausedUntil: '2026-03-12',
+      );
+      final allDays =
+          logs(['2026-03-09', '2026-03-10', '2026-03-13', '2026-03-14']);
+      final counts =
+          habitCompletionCounts(h, allDays, '2026-03-09', today, today);
+      // 6 days in range, 2 paused -> 4 scheduled, all 4 done.
+      expect(counts.scheduled, 4);
+      expect(counts.done, 4);
+      expect(completionRate(h, allDays, '2026-03-09', today, today), 1.0);
+    });
+
+    test('a log on a paused day earns nothing', () {
+      final h = habit(
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-11',
+        pausedUntil: '2026-03-12',
+      );
+      final withPausedLog = habitStreaks(
+        h,
+        logs(['2026-03-09', '2026-03-10', '2026-03-11', '2026-03-12']),
+        today,
+      );
+      expect(withPausedLog.current, 0);
+      expect(withPausedLog.best, 2);
+      final heat = habitHeatmap(
+        h,
+        logs(['2026-03-09', '2026-03-10', '2026-03-11']),
+        today,
+        weeks: 2,
+      );
+      final pausedCells = [
+        for (final c in heat)
+          if (c.day == '2026-03-11' || c.day == '2026-03-12') c.intensity,
+      ];
+      expect(pausedCells, [isNull, isNull]);
+    });
+  });
+
 }

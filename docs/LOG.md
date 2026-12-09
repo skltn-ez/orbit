@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-09 — Buffy (Freebuff) — feat/habit-pause
+
+- Task: add a pause for habits so Sira can pause for travel/illness without losing data or streaks.
+- Changed: schema v7 (`paused_from`/`paused_until` on habits, migration + dumps + v7 test); engine `isPausedDay` folded into `isScheduledDay`; repository `pauseHabit`/`resumeHabit`; pause fields threaded through habit/insights/today/log-sheet mappings; Today "Paused (n)" collapsed section (muted, no check); habit detail "Pause habit…" menu + pause sheet (from/until date pickers, resume now) + "Paused …" note; DECISIONS #36.
+- Commits: see git log (feat/habit-pause).
+- Checks: analyze clean · drift + engine + provider tests green · full test run before push (see report).
+- Notes / assumptions: paused days excluded from streaks/rates/heatmap/hero; logs on paused days kept but earn nothing; backup needs no change (columns ride along, v6 backups migrate on reopen). No version bump (Devin ships), no APK build.
+
 ## 2026-12-09 — Devin — ship/update-banner
 
 - Task: review, fix and ship the "Update available" banner

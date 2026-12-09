@@ -21,6 +21,8 @@ class HabitInfo {
     this.createdAtMs,
     this.archivedAtMs,
     this.hasSteps = false,
+    this.pausedFrom,
+    this.pausedUntil,
   });
 
   final int id;
@@ -46,6 +48,11 @@ class HabitInfo {
   /// ones that earn partial credit for completion %; a plain count habit keeps
   /// its all-or-nothing completion rate.
   final bool hasSteps;
+
+  /// Pause window as Kathmandu 'YYYY-MM-DD' day keys, both inclusive.
+  /// Null = not paused. A paused day never counts (DECISIONS #36).
+  final String? pausedFrom;
+  final String? pausedUntil;
 }
 
 /// One day's logged value for a habit.
@@ -148,10 +155,20 @@ double habitDayCredit(HabitInfo habit, int value) {
   return fraction > 1 ? 1 : fraction;
 }
 
+/// Is [dayKey] inside the habit pause window? Paused days do not count (DECISIONS #36).
+bool isPausedDay(HabitInfo habit, String dayKey) {
+  final from = habit.pausedFrom;
+  final until = habit.pausedUntil;
+  if (from == null && until == null) return false;
+  if (from != null && dayKey.compareTo(from) < 0) return false;
+  if (until != null && dayKey.compareTo(until) > 0) return false;
+  return true;
+}
+
 /// Is [dayKey] a scheduled day for [habit]?
 bool isScheduledDay(HabitInfo habit, String dayKey) {
   final bit = 1 << (weekdayOf(dayKey) - 1);
-  return (habit.scheduleMask & bit) != 0;
+  return (habit.scheduleMask & bit) != 0 && !isPausedDay(habit, dayKey);
 }
 
 /// First day the habit can count: earliest of its creation day and its
@@ -187,7 +204,9 @@ bool _countsDone(
 ) {
   if (dayKey.compareTo(todayDay) > 0) return false;
   if (startDay != null && dayKey.compareTo(startDay) < 0) return false;
-  if (!isScheduledDay(habit, dayKey)) return false;
+  if (!isScheduledDay(habit, dayKey) || isPausedDay(habit, dayKey)) {
+    return false;
+  }
   final value = logsByDay[dayKey];
   if (value == null) return false;
   return habitDayDone(habit, value);
@@ -298,13 +317,7 @@ double? completionRate(
   // Steps habits are credit-based: 2 of 4 today is half a day, and two half
   // days are worth one full day. Everything else stays all-or-nothing.
   if (habit.hasSteps) {
-    return _stepsCompletionRate(
-      habit,
-      logsByDay,
-      fromDay,
-      toDay,
-      todayDay,
-    );
+    return _stepsCompletionRate(habit, logsByDay, fromDay, toDay, todayDay);
   }
   final counts = habitCompletionCounts(
     habit,

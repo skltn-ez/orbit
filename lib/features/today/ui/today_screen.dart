@@ -40,6 +40,7 @@ class TodayScreen extends ConsumerStatefulWidget {
 class _TodayScreenState extends ConsumerState<TodayScreen>
     with WidgetsBindingObserver {
   bool _showUnscheduled = false;
+  bool _showPaused = false;
 
   @override
   void initState() {
@@ -74,10 +75,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     final heroAsync = ref.watch(todayHeroProvider);
     final boardAsync = ref.watch(todayHabitBoardProvider);
     final hasArchived =
-        ref
-            .watch(allHabitsProvider)
-            .value
-            ?.any((h) => h.archivedAt != null) ??
+        ref.watch(allHabitsProvider).value?.any((h) => h.archivedAt != null) ??
         false;
 
     return Stack(
@@ -169,6 +167,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 data: (board) {
                   if (board.scheduled.isEmpty &&
                       board.unscheduled.isEmpty &&
+                      board.paused.isEmpty &&
                       !hasArchived) {
                     return const SizedBox.shrink();
                   }
@@ -219,6 +218,46 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                               habit: habit,
                               day: today,
                               log: board.logsByHabit[habit.id],
+                            ),
+                      ],
+                      if (board.paused.isNotEmpty) ...[
+                        InkWell(
+                          onTap: () =>
+                              setState(() => _showPaused = !_showPaused),
+                          borderRadius: BorderRadius.circular(
+                            context.orbitRadius.radiusSm,
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: space.space2,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _showPaused
+                                      ? LucideIcons.chevronDown
+                                      : LucideIcons.chevronRight,
+                                  size: 18,
+                                  color: colors.muted,
+                                ),
+                                SizedBox(width: space.space2),
+                                Text(
+                                  'Paused (${board.paused.length})',
+                                  style: text.caption.copyWith(
+                                    color: colors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (_showPaused)
+                          for (final habit in board.paused)
+                            HabitTile(
+                              habit: habit,
+                              day: today,
+                              log: board.logsByHabit[habit.id],
+                              paused: true,
                             ),
                       ],
                     ],

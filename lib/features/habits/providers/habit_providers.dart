@@ -22,10 +22,13 @@ HabitInfo _toInfo(Habit habit, {bool hasSteps = false}) => HabitInfo(
   createdAtMs: habit.createdAt,
   archivedAtMs: habit.archivedAt,
   hasSteps: hasSteps,
+  pausedFrom: habit.pausedFrom,
+  pausedUntil: habit.pausedUntil,
 );
 
-Map<String, int> _logsByDay(List<HabitLog> logs) =>
-    {for (final log in logs) log.day: log.value};
+Map<String, int> _logsByDay(List<HabitLog> logs) => {
+  for (final log in logs) log.day: log.value,
+};
 
 Habit? _findHabit(List<Habit> habits, int id) {
   for (final habit in habits) {
@@ -82,13 +85,13 @@ Stream<R> _combineLatest<A, B, R>(
 
 /// All habits including archived (for detail/manage screens).
 final allHabitsProvider = StreamProvider<List<Habit>>(
-  (ref) => ref.watch(habitRepositoryProvider).watchHabits(includeArchived: true),
+  (ref) =>
+      ref.watch(habitRepositoryProvider).watchHabits(includeArchived: true),
 );
 
 /// All logs for one habit (for the detail screen's heatmap sheet lookups).
 final habitLogsProvider = StreamProvider.family<List<HabitLog>, int>(
-  (ref, habitId) =>
-      ref.watch(habitRepositoryProvider).watchHabitLogs(habitId),
+  (ref, habitId) => ref.watch(habitRepositoryProvider).watchHabitLogs(habitId),
 );
 
 /// Stats for one habit (works for archived habits too — their own stats
@@ -151,6 +154,7 @@ class TodayHabitBoard {
     required this.unscheduled,
     required this.logsByHabit,
     this.habitIdsWithSteps = const <int>{},
+    this.paused = const <Habit>[],
   });
 
   /// Active habits scheduled today, in sortOrder order.
@@ -158,6 +162,9 @@ class TodayHabitBoard {
 
   /// Active habits NOT scheduled today (collapsed section).
   final List<Habit> unscheduled;
+
+  /// Active habits paused today (collapsed section, DECISIONS #36).
+  final List<Habit> paused;
 
   /// Today's logs keyed by habit id.
   final Map<int, HabitLog> logsByHabit;
@@ -178,15 +185,23 @@ final todayHabitBoardProvider = StreamProvider<TodayHabitBoard>((ref) {
       final withSteps = {for (final step in steps) step.habitId};
       final scheduled = <Habit>[];
       final unscheduled = <Habit>[];
+      final paused = <Habit>[];
       for (final habit in habits) {
-        (isScheduledDay(_toInfo(habit), today) ? scheduled : unscheduled)
-            .add(habit);
+        final info = _toInfo(habit);
+        if (isPausedDay(info, today)) {
+          paused.add(habit);
+        } else if (isScheduledDay(info, today)) {
+          scheduled.add(habit);
+        } else {
+          unscheduled.add(habit);
+        }
       }
       return TodayHabitBoard(
         scheduled: scheduled,
         unscheduled: unscheduled,
         logsByHabit: {for (final log in logs) log.habitId: log},
         habitIdsWithSteps: withSteps,
+        paused: paused,
       );
     },
   );
@@ -203,33 +218,30 @@ class TodayHabitsSummary {
   final int done;
 }
 
-final todayHabitsSummaryProvider = StreamProvider<TodayHabitsSummary>((
-  ref,
-) {
+final todayHabitsSummaryProvider = StreamProvider<TodayHabitsSummary>((ref) {
   final repo = ref.watch(habitRepositoryProvider);
   final clock = ref.watch(clockProvider);
   final today = KathmanduDay.dayKey(clock());
-  return _combineLatest(
-    repo.watchHabits(),
-    repo.watchLogsForDay(today),
-    (habits, logs) {
-      final scheduled = [
-        for (final habit in habits)
-          if (isScheduledDay(_toInfo(habit), today)) habit,
-      ];
-      final doneIds = <int>{};
-      for (final log in logs) {
-        for (final habit in scheduled) {
-          if (habit.id == log.habitId &&
-              habitDayDone(_toInfo(habit), log.value)) {
-            doneIds.add(habit.id);
-          }
+  return _combineLatest(repo.watchHabits(), repo.watchLogsForDay(today), (
+    habits,
+    logs,
+  ) {
+    final scheduled = [
+      for (final habit in habits)
+        if (isScheduledDay(_toInfo(habit), today)) habit,
+    ];
+    final doneIds = <int>{};
+    for (final log in logs) {
+      for (final habit in scheduled) {
+        if (habit.id == log.habitId &&
+            habitDayDone(_toInfo(habit), log.value)) {
+          doneIds.add(habit.id);
         }
       }
-      return TodayHabitsSummary(
-        scheduled: scheduled.length,
-        done: doneIds.length,
-      );
-    },
-  );
+    }
+    return TodayHabitsSummary(
+      scheduled: scheduled.length,
+      done: doneIds.length,
+    );
+  });
 });

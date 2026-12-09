@@ -61,6 +61,8 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
     scheduleMask: _habit.scheduleMask,
     createdAtMs: _habit.createdAt,
     archivedAtMs: _habit.archivedAt,
+    pausedFrom: _habit.pausedFrom,
+    pausedUntil: _habit.pausedUntil,
   );
 
   /// Same "done" rule the Today tile's pop and stats use: today, scheduled,
