@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Coach</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#A1A1AA}a:hover{color:#F4F4F5}
+.sc::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #121214; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #F4F4F5; display: flex; flex-direction: column">
+<div style="padding: 40px 16px 10px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #1E1E22">
+<button aria-label="Back to Insights" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: #1E1E22; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+<div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1">Coach</h1><div style="display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #A1A1AA"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Numbers and names only</div></div>
+<button aria-label="What Coach sees" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: #1E1E22; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+<button onClick="{{newChat}}" aria-label="New chat" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: #1E1E22; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
+</div>
+<div class="sc" style="flex: 1; overflow-y: auto; scrollbar-width: none; padding: 16px 20px 12px">
+<sc-if value="{{noKey}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 80px 8px 24px; gap: 12px">
+<div style="width: 56px; height: 56px; border-radius: 12px; background: #1E1E22; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg></div>
+<h2 style="margin: 4px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.4px">Coach needs a key</h2>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #A1A1AA; max-width: 290px">Add your OpenRouter key in Settings. It stays in this phone's secure storage and is never backed up.</p>
+<button style="margin-top: 8px; height: 48px; padding: 0 20px; border-radius: 12px; border: 0; background: #F4F4F5; color: #141416; font-size: 14px; font-weight: 800; cursor: pointer">Open Coach settings</button>
+<span style="font-size: 12px; font-weight: 600; color: #8B8B93">Insights work fine without it.</span>
+</div>
+</sc-if>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 56px 8px 24px; gap: 12px">
+<div style="width: 56px; height: 56px; border-radius: 12px; background: #1E1E22; border: 1px solid #2A2A30; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></div>
+<h2 style="margin: 4px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.4px">Ask about your numbers</h2>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #A1A1AA; max-width: 290px">Coach reads counts, streaks and totals. Notes, food names and to-dos stay on this phone.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{starters}}" as="s" hint-placeholder-count="4"><button onClick="{{s.go}}" style="height: 52px; border-radius: 10px; border: 0; background: #1E1E22; color: #F4F4F5; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left">{{s.t}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B8B93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{chat}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="text-align: center; font-size: 11px; font-weight: 700; color: #8B8B93">Today 19:20</div>
+<div style="align-self: flex-end; max-width: 78%; background: #F4F4F5; color: #141416; padding: 10px 14px; border-radius: 12px 12px 4px 12px; font-size: 14px; font-weight: 600; line-height: 1.4">How was my week?</div>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.55; color: #E4E4E7">
+<p style="margin: 0"><b style="color: #F4F4F5">Habits held up, money slipped.</b> You did 23 of 28 habit days (82%), your best week this month.</p>
+<ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px">
+<li>Gym is on a <b style="color: #F4F4F5">4-day streak</b>. Reading missed Tue and Thu.</li>
+<li>Protein hit target on 3 of 7 days. Average 1,840 kcal.</li>
+<li>Wallet is <b style="color: #F4F4F5">Rs 3,370 over</b>, mostly Service (Rs 6,800).</li>
+</ul>
+</div>
+<div style="background: #1E1E22; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; font-weight: 800">Habits this week</span><span style="font-size: 12px; font-weight: 700; color: #A1A1AA">23 / 28</span></div>
+<sc-for list="{{habits}}" as="h" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 72px; font-size: 12px; font-weight: 700; color: #D4D4D8">{{h.n}}</span><div style="flex: 1; display: flex; gap: 4px"><sc-for list="{{h.d}}" as="c" hint-placeholder-count="7"><span style="flex: 1; height: 4px; border-radius: 2px; background: {{c.bg}}"></span></sc-for></div></div></sc-for>
+</div>
+<div style="background: #1E1E22; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 13px; font-weight: 800">December budget</span><span style="font-size: 11px; font-weight: 800; color: #141416; background: #FF8A7A; padding: 3px 8px; border-radius: 6px">Over</span></div>
+<div style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 22px; font-weight: 800">Rs 8,370</span><span style="font-size: 12px; font-weight: 600; color: #A1A1AA">of Rs 5,000</span></div>
+<div style="height: 6px; border-radius: 3px; background: #2A2A30; overflow: hidden"><div style="width: 100%; height: 100%; background: #FF8A7A"></div></div>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #E4E4E7"><b style="color: #F4F4F5">One thing to try:</b> move Reading to after Gym. Those are the days you already show up.</p>
+<div style="display: flex; gap: 6px"><button style="height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #2A2A30; background: transparent; color: #A1A1AA; font-size: 12px; font-weight: 700; cursor: pointer">Copy</button><button style="height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid #2A2A30; background: transparent; color: #A1A1AA; font-size: 12px; font-weight: 700; cursor: pointer">Retry</button></div>
+<sc-if value="{{offline}}" hint-placeholder-val="{{ false }}">
+<div style="align-self: flex-end; max-width: 78%; background: #F4F4F5; color: #141416; padding: 10px 14px; border-radius: 12px 12px 4px 12px; font-size: 14px; font-weight: 600; line-height: 1.4">What about my weight?</div>
+<div role="alert" style="display: flex; align-items: center; gap: 10px; background: #1E1E22; border-radius: 10px; padding: 10px 10px 10px 14px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF8A7A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.8M2 2l20 20"/></svg><div style="flex: 1"><div style="font-size: 13px; font-weight: 800">Couldn't reach Coach</div><div style="font-size: 12px; font-weight: 500; color: #A1A1AA; margin-top: 2px">You're offline. Your question is kept.</div></div><button style="height: 36px; padding: 0 12px; border-radius: 8px; border: 0; background: #F4F4F5; color: #141416; font-size: 12px; font-weight: 800; cursor: pointer">Retry</button></div>
+</sc-if>
+<sc-if value="{{asked}}" hint-placeholder-val="{{ false }}">
+<div style="align-self: flex-end; max-width: 78%; background: #F4F4F5; color: #141416; padding: 10px 14px; border-radius: 12px 12px 4px 12px; font-size: 14px; font-weight: 600; line-height: 1.4">{{q}}</div>
+<div aria-label="Coach is typing" style="display: flex; gap: 5px; padding: 4px 0"><span style="width: 7px; height: 7px; border-radius: 50%; background: #8B8B93"></span><span style="width: 7px; height: 7px; border-radius: 50%; background: #52525B"></span><span style="width: 7px; height: 7px; border-radius: 50%; background: #3F3F46"></span></div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+<div style="padding: 8px 0 24px; background: #121214; border-top: 1px solid #1E1E22">
+<sc-if value="{{chat}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 16px 10px">
+<sc-for list="{{follow}}" as="s" hint-placeholder-count="3"><button onClick="{{s.go}}" style="flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #2A2A30; background: #1E1E22; color: #D4D4D8; font-size: 12px; font-weight: 700; cursor: pointer">{{s.t}}</button></sc-for>
+</div>
+</sc-if>
+<div style="display: flex; gap: 8px; padding: 0 16px; align-items: flex-end">
+<label for="ask" style="position: absolute; left: -9999px">Ask Coach</label>
+<input id="ask" placeholder="Ask about habits, food or money" style="flex: 1; min-width: 0; height: 48px; border-radius: 12px; border: 1.5px solid #2A2A30; background: #1E1E22; color: #F4F4F5; padding: 0 14px; font-family: inherit; font-size: 14px; font-weight: 600; outline: none">
+<button onClick="{{send}}" aria-label="Send" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px; border: 0; background: #F4F4F5; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startEmpty":{"editor":"boolean","default":false},"mode":{"editor":"enum","default":"ok","options":["ok","nokey","offline"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { empty: !!p.startEmpty || p.mode === 'nokey', q: '' }; }
+  ask(t) { this.setState({ empty: false, q: this.state.empty ? '' : t }); }
+  renderVals() {
+    const g = ['#F4F4F5', '#F4F4F5', '#F4F4F5', '#F4F4F5', '#F4F4F5', '#F4F4F5', '#F4F4F5'];
+    const row = (n, s) => ({ n, d: s.split('').map((x) => ({ bg: x === '1' ? '#F4F4F5' : x === 'h' ? '#8B8B93' : '#2A2A30' })) });
+    return {
+      empty: this.state.empty && this.props.mode !== 'nokey', noKey: this.props.mode === 'nokey', offline: this.props.mode === 'offline' && !this.state.q, chat: !this.state.empty, asked: !!this.state.q, q: this.state.q,
+      newChat: () => this.setState({ empty: true, q: '' }),
+      send: () => this.ask('What about my weight?'),
+      starters: ['How was my week?', 'Why do I keep missing Reading?', 'Am I eating enough protein?', 'Where is my money going?'].map((t) => ({ t, go: () => this.ask(t) })),
+      follow: ['What about my weight?', 'Plan next week', 'Cut Service spend'].map((t) => ({ t, go: () => this.ask(t) })),
+      habits: [row('Gym', '1h01111'), row('Reading', '1010110'), row('Water', '1111111'), row('Steps', '11h1110')],
+    };
+  }
+}
+</script>
+</body>
+</html>

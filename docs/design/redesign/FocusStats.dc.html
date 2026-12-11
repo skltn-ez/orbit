@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Focus stats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#A1A1AA}a:hover{color:#F4F4F5}
+.sc::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #121214; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #F4F4F5">
+<div class="sc" style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 40px 16px 40px">
+<div style="display: flex; align-items: center; gap: 4px; margin: 0 -4px 14px"><button aria-label="Back" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><h1 style="flex: 1; margin: 0 0 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.6px">Focus stats</h1><button aria-label="History" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></svg></button></div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="6"><div style="background: #1E1E22; border-radius: 12px; padding: 12px 14px"><div style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px">{{t.v}}</div><div style="font-size: 12px; font-weight: 600; color: #A1A1AA; margin-top: 2px">{{t.l}}</div></div></sc-for>
+</div>
+<div style="background: #1E1E22; border-radius: 12px; padding: 12px 14px; margin-top: 8px; display: flex; align-items: center; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 8px; background: #26262B; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.5 1.3 2.8 2.5 2.8z"/></svg></span><span style="flex: 1; font-size: 14px; font-weight: 700; color: #D4D4D8">Focus streak</span><span style="font-size: 22px; font-weight: 800">3 days</span></div>
+<div style="background: #1E1E22; border-radius: 12px; padding: 14px; margin-top: 8px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 800">Focus time</span>
+<div role="group" style="display: flex; background: #26262B; border-radius: 8px; padding: 3px"><sc-for list="{{ranges}}" as="r" hint-placeholder-count="3"><button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="border: 0; cursor: pointer; padding: 0 10px; height: 28px; border-radius: 6px; font-size: 12px; font-weight: 800; background: {{r.bg}}; color: {{r.fg}}">{{r.label}}</button></sc-for></div></div>
+<div><div style="font-size: 26px; font-weight: 800; letter-spacing: -0.6px">{{total}}</div><div style="font-size: 12px; font-weight: 600; color: #A1A1AA">{{delta}}</div></div>
+<div style="display: flex; align-items: flex-end; gap: 6px; height: 130px; border-bottom: 1px dashed #2A2A30">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="7"><div style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end"><div style="height: {{b.h}}; background: {{b.bg}}; border-radius: 4px 4px 2px 2px"></div></div></sc-for>
+</div>
+<div style="display: flex; gap: 6px; margin-top: -6px"><sc-for list="{{bars}}" as="b" hint-placeholder-count="7"><span style="flex: 1; text-align: center; font-size: 11px; font-weight: 700; color: {{b.lc}}">{{b.l}}</span></sc-for></div>
+</div>
+<div style="background: #1E1E22; border-radius: 12px; padding: 14px; margin-top: 8px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 800">By habit</span>
+<sc-for list="{{byHabit}}" as="h" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 5px"><div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700"><span>{{h.n}}</span><span style="color: #A1A1AA">{{h.v}}</span></div><div style="height: 4px; border-radius: 2px; background: #26262B"><div style="height: 100%; width: {{h.w}}; border-radius: 2px; background: {{h.c}}"></div></div></div></sc-for>
+</div>
+<div style="background: #1E1E22; border-radius: 12px; padding: 14px; margin-top: 8px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 800">Focus activity</span>
+<div style="display: grid; grid-template-rows: repeat(7, 10px); grid-auto-flow: column; grid-auto-columns: 10px; gap: 3px; justify-content: end">
+<sc-for list="{{heat}}" as="c" hint-placeholder-count="20"><span style="border-radius: 2px; background: {{c}}"></span></sc-for>
+</div>
+<div style="display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #8B8B93">Less<span style="width: 10px; height: 10px; border-radius: 2px; background: #26262B"></span><span style="width: 10px; height: 10px; border-radius: 2px; background: #52525B"></span><span style="width: 10px; height: 10px; border-radius: 2px; background: #A1A1AA"></span><span style="width: 10px; height: 10px; border-radius: 2px; background: #F4F4F5"></span>More</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { rng: 'Week' }; }
+  renderVals() {
+    const s = this.state;
+    const W = { Week: { t: '4h 10m', d: '+35% vs last week', v: [40, 75, 0, 50, 25, 60, 0], l: ['S', 'M', 'T', 'W', 'T', 'F', 'S'], today: 5 },
+      Month: { t: '14h 20m', d: '+12% vs November', v: [180, 240, 310, 130], l: ['W1', 'W2', 'W3', 'W4'], today: 1 },
+      Year: { t: '61h', d: 'Since you started in Sep', v: [0, 0, 0, 0, 0, 0, 0, 0, 260, 900, 1400, 860], l: ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'], today: 11 } }[s.rng];
+    const mx = Math.max(...W.v, 1);
+    const shade = [ '#26262B', '#52525B', '#A1A1AA', '#F4F4F5' ];
+    const heat = []; for (let i = 0; i < 26 * 7; i++) { const x = (i * 37 + (i >> 3) * 11) % 13; heat.push(i > 26 * 7 - 6 ? '#1E1E22' : i < 70 ? '#26262B' : shade[x > 10 ? 3 : x > 7 ? 2 : x > 4 ? 1 : 0]); }
+    return {
+      tiles: [['45m', 'Today'], ['4h 10m', 'This week'], ['14h 20m', 'This month'], ['61h', 'Total'], ['9', 'Sessions this week'], ['28m', 'Average session']].map(([v, l]) => ({ v, l })),
+      ranges: ['Week', 'Month', 'Year'].map((r) => ({ label: r, on: s.rng === r, bg: s.rng === r ? '#F4F4F5' : 'transparent', fg: s.rng === r ? '#141416' : '#A1A1AA', pick: () => this.setState({ rng: r }) })),
+      total: W.t, delta: W.d,
+      bars: W.v.map((v, i) => ({ h: Math.max(4, Math.round(v / mx * 100)) + '%', bg: i === W.today ? '#F4F4F5' : v ? '#8B8B93' : '#26262B', l: W.l[i], lc: i === W.today ? '#F4F4F5' : '#8B8B93' })),
+      byHabit: [['Study', '2h 30m', '100%', '#F4F4F5'], ['Deep work', '1h 15m', '50%', '#A1A1AA'], ['Reading', '25m', '17%', '#8B8B93']].map(([n, v, w, c]) => ({ n, v, w, c })),
+      heat,
+    };
+  }
+}
+</script>
+</body>
+</html>
