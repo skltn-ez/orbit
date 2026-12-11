@@ -21,14 +21,13 @@ import '../../../features/shell/empty_tab_scaffold.dart';
 import '../../appearance/providers/appearance_providers.dart';
 import '../../fuel/ui/food_entry_sheet.dart';
 import '../../fuel/ui/weight_sheet.dart';
-import '../../habits/providers/habit_providers.dart';
-import '../../habits/ui/habit_tile.dart';
 import '../../plan/ui/plan_sheet_actions.dart';
 import '../../todos/ui/todo_sheet.dart';
 import '../../todos/ui/todos_section.dart';
 import '../../wallet/ui/transaction_sheet.dart';
 import '../providers/today_providers.dart';
 import 'today_glance.dart';
+import 'today_habits_section.dart';
 import 'today_hero.dart';
 import 'today_next_up.dart';
 import 'update_banner.dart';
@@ -59,9 +58,6 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen>
     with WidgetsBindingObserver {
-  bool _showUnscheduled = false;
-  bool _showPaused = false;
-
   @override
   void initState() {
     super.initState();
@@ -112,17 +108,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
     final space = context.orbitSpace;
-    // Tick-derived: date line, hero, strip, glance and to-dos all follow it,
+    // Tick-derived: date line, hero, glance and to-dos all follow it,
     // so crossing midnight updates the whole screen without a restart.
     final today = ref.watch(dayKeyProvider);
     final heroAsync = ref.watch(todayHeroProvider);
-    final boardAsync = ref.watch(todayHabitBoardProvider);
-    final hasArchived =
-        ref.watch(allHabitsProvider).value?.any((h) => h.archivedAt != null) ??
-        false;
     final menuLabelOpens = ref.watch(_menuLabelOpensProvider).value ?? 0;
 
     return Stack(
@@ -169,127 +159,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       SizedBox(height: space.space4),
 
                       // ---- habits ----
-                      Padding(
-                        padding: EdgeInsets.only(bottom: space.space2),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Habits',
-                                style: text.rowTitle.copyWith(
-                                  color: colors.ink,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            _ManageButton(),
-                          ],
-                        ),
-                      ),
-                      boardAsync.when(
-                        loading: () => const SizedBox.shrink(),
-                        error: (e, _) => Text('$e'),
-                        data: (board) {
-                          if (board.scheduled.isEmpty &&
-                              board.unscheduled.isEmpty &&
-                              board.paused.isEmpty &&
-                              !hasArchived) {
-                            return const SizedBox.shrink();
-                          }
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final habit in board.scheduled)
-                                HabitTile(
-                                  habit: habit,
-                                  day: today,
-                                  log: board.logsByHabit[habit.id],
-                                ),
-                              if (board.unscheduled.isNotEmpty) ...[
-                                InkWell(
-                                  onTap: () => setState(
-                                    () => _showUnscheduled = !_showUnscheduled,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    context.orbitRadius.radiusSm,
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: space.space2,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          _showUnscheduled
-                                              ? LucideIcons.chevronDown
-                                              : LucideIcons.chevronRight,
-                                          size: 18,
-                                          color: colors.muted,
-                                        ),
-                                        SizedBox(width: space.space2),
-                                        Text(
-                                          'Not scheduled today (${board.unscheduled.length})',
-                                          style: text.caption.copyWith(
-                                            color: colors.muted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                if (_showUnscheduled)
-                                  for (final habit in board.unscheduled)
-                                    HabitTile(
-                                      habit: habit,
-                                      day: today,
-                                      log: board.logsByHabit[habit.id],
-                                    ),
-                              ],
-                              if (board.paused.isNotEmpty) ...[
-                                InkWell(
-                                  onTap: () => setState(
-                                    () => _showPaused = !_showPaused,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    context.orbitRadius.radiusSm,
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: space.space2,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          _showPaused
-                                              ? LucideIcons.chevronDown
-                                              : LucideIcons.chevronRight,
-                                          size: 18,
-                                          color: colors.muted,
-                                        ),
-                                        SizedBox(width: space.space2),
-                                        Text(
-                                          'Paused (${board.paused.length})',
-                                          style: text.caption.copyWith(
-                                            color: colors.muted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                if (_showPaused)
-                                  for (final habit in board.paused)
-                                    HabitTile(
-                                      habit: habit,
-                                      day: today,
-                                      log: board.logsByHabit[habit.id],
-                                      paused: true,
-                                    ),
-                              ],
-                            ],
-                          );
-                        },
-                      ),
+                      const TodayHabitsSection(),
                       SizedBox(height: space.space6),
 
                       // ---- to-dos (docs/phase8/SPEC.md) ----
@@ -653,20 +523,6 @@ class _HeaderFade extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _ManageButton extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    return TextButton(
-      key: const Key('habits-manage'),
-      style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
-      onPressed: () => context.push('/habits/manage'),
-      child: Text('Manage', style: text.label.copyWith(color: colors.habit)),
     );
   }
 }

@@ -9,13 +9,13 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/habits/data/steps_repository.dart';
-import 'package:orbit/features/habits/ui/habit_tile.dart';
+import 'package:orbit/features/today/ui/today_habit_card.dart';
 import 'package:orbit/features/habits/ui/steps_sheet.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
-/// Steps habits in the UI: the "2/4" tile, the day checklist sheet and the
+/// Steps habits in the UI: the checklist card, the day checklist sheet and the
 /// transaction that keeps habit_logs.value in sync.
 void main() {
   setUp(useOrbitReducedMotion);
@@ -71,7 +71,7 @@ void main() {
 
   /// Scrolls the row's action button into view, then taps it.
   Future<void> tapHabitAction(WidgetTester tester, int id) async {
-    final action = find.byKey(Key('habit-action-$id'));
+    final action = find.byKey(Key('habit-card-tick-$id'));
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();
     await tester.tap(action);
@@ -90,14 +90,11 @@ void main() {
     return habitId;
   }
 
-  testWidgets('the tile shows 0/4 and opens the checklist sheet', (
-    tester,
-  ) async {
+  testWidgets('the card opens the checklist sheet', (tester) async {
     final habitId = await seedStepsHabit();
     await pumpApp(tester);
 
-    expect(find.text('0 / 4 steps'), findsOneWidget);
-    expect(find.byType(HabitTile), findsOneWidget);
+    expect(find.byType(TodayHabitCard), findsOneWidget);
 
     await tapHabitAction(tester, habitId);
 
@@ -111,9 +108,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('checking two steps shows 2/4 on the tile and in habit_logs', (
-    tester,
-  ) async {
+  testWidgets('checking two steps writes 2 to habit_logs', (tester) async {
     final habitId = await seedStepsHabit();
     await pumpApp(tester);
     await tapHabitAction(tester, habitId);
@@ -125,15 +120,16 @@ void main() {
     expect(find.text('2 of 4 steps'), findsOneWidget);
 
     // One habit log for today with value 2 (written in the same transaction).
-    final logs = await (db.select(db.habitLogs)
-          ..where((t) => t.habitId.equals(habitId)))
-        .get();
+    final logs = await (db.select(
+      db.habitLogs,
+    )..where((t) => t.habitId.equals(habitId))).get();
     expect(logs.single.day, today);
     expect(logs.single.value, 2);
 
     await tester.tap(find.text('Close'));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 4 steps'), findsOneWidget);
+    // 2 of 4 is not done: the card stays pending.
+    expect(find.byType(TodayHabitCard), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -148,9 +144,9 @@ void main() {
     await tester.tap(find.text('Step 1'));
     await tester.pumpAndSettle();
 
-    final logs = await (db.select(db.habitLogs)
-          ..where((t) => t.habitId.equals(habitId)))
-        .get();
+    final logs = await (db.select(
+      db.habitLogs,
+    )..where((t) => t.habitId.equals(habitId))).get();
     expect(logs, isEmpty);
     expect(find.text('0 of 2 steps'), findsOneWidget);
 
@@ -224,10 +220,11 @@ void main() {
     expect(habit.name, 'Morning routine');
     expect(habit.kind, 'count');
     expect(habit.target, 3);
-    expect(
-      (await steps.getSteps(habit.id)).map((s) => s.title),
-      ['Water', 'Stretch', 'Meds'],
-    );
+    expect((await steps.getSteps(habit.id)).map((s) => s.title), [
+      'Water',
+      'Stretch',
+      'Meds',
+    ]);
     expect(find.text('Morning routine'), findsOneWidget);
 
     await disposeApp(tester);

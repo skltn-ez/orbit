@@ -12,7 +12,7 @@ import 'package:orbit/core/widgets/add_fab.dart';
 import 'package:orbit/core/widgets/create_menu.dart';
 import 'package:orbit/features/fuel/ui/food_entry_sheet.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
-import 'package:orbit/features/habits/ui/habit_tile.dart';
+import 'package:orbit/features/today/ui/today_habit_card.dart';
 import 'package:orbit/features/plan/ui/plan_item_sheet.dart';
 import 'package:orbit/features/wallet/ui/transaction_sheet.dart';
 
@@ -289,12 +289,12 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('the last habit row is not covered by the FAB', (tester) async {
+  testWidgets('the last habit card is not covered by the FAB', (tester) async {
     await repo.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
     await pumpApp(tester);
     // The screen is taller than the test viewport now; bring the row into it.
     await tester.scrollUntilVisible(
-      find.byType(HabitTile).last,
+      find.byType(TodayHabitCard).last,
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -309,11 +309,11 @@ void main() {
       ),
     );
     final fabTop = plus.center.dy - AddFab.size / 2;
-    final lastRow = tester.getRect(find.byType(HabitTile).last);
+    final lastRow = tester.getRect(find.byType(TodayHabitCard).last);
     expect(
       fabTop,
       greaterThanOrEqualTo(lastRow.bottom),
-      reason: 'the FAB must not cover the last habit row',
+      reason: 'the FAB must not cover the last habit card',
     );
 
     await disposeApp(tester);

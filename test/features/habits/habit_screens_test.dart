@@ -79,9 +79,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Scrolls the row's action button into view, then taps it.
+  /// Scrolls the card's tick button into view, then taps it.
   Future<void> tapHabitAction(WidgetTester tester, int id) async {
-    final action = find.byKey(Key('habit-action-$id'));
+    final action = find.byKey(Key('habit-card-tick-$id'));
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();
     await tester.tap(action);
@@ -117,7 +117,9 @@ void main() {
     scheduleMask: mask,
   );
 
-  testWidgets('empty state offers Add your first habit in the hero', (tester) async {
+  testWidgets('empty state offers Add your first habit in the hero', (
+    tester,
+  ) async {
     await pumpApp(tester);
     expect(find.text('Welcome to Orbit'), findsOneWidget);
     expect(find.text('Add your first habit'), findsOneWidget);
@@ -140,16 +142,14 @@ void main() {
     await tester.pump();
     expect(saveButton().onPressed, isNotNull);
 
-    await tester.ensureVisible(
-      find.widgetWithText(FilledButton, 'Add habit'),
-    );
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Add habit'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Add habit'));
     await tester.pumpAndSettle();
 
     expect(find.text('Meditate'), findsOneWidget);
     expect(find.text('0 of 1'), findsOneWidget);
-    expect(find.text('Tap to check off'), findsOneWidget);
+    expect(find.text('No streak yet · Daily'), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -204,7 +204,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('count habit: tap +1, long-press sets exact value', (
+  testWidgets('count habit: tick opens sheet, exact value saved', (
     tester,
   ) async {
     final id = await seedHabit(
@@ -215,36 +215,35 @@ void main() {
     );
     await pumpApp(tester);
 
-    expect(find.text('0 / 8 glasses'), findsOneWidget);
-    // The ring opens the log sheet (no hidden +1 any more).
+    expect(find.text('Water'), findsOneWidget);
+    // The tick opens the log sheet (the card shows no hidden +1).
     await tapHabitAction(tester, id);
     await tester.enterText(find.byType(TextField).last, '1');
     await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 8 glasses'), findsOneWidget);
+    var logs = await (db.select(
+      db.habitLogs,
+    )..where((t) => t.habitId.equals(id))).get();
+    expect(logs.single.value, 1);
 
-    // Long-press opens the sheet; set an above-target value.
-    await tester.longPress(find.text('1 / 8 glasses'));
-    await tester.pumpAndSettle();
+    // Reopen the sheet via the tick and set an above-target value.
+    await tapHabitAction(tester, id);
     expect(find.text('Save'), findsOneWidget);
-    await tester.enterText(
-      find.byType(TextField).last,
-      '10',
-    );
+    await tester.enterText(find.byType(TextField).last, '10');
     await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    // Above-target values are shown as real values (a done day adds the
-    // streak to the caption).
-    expect(find.textContaining('10 / 8 glasses'), findsOneWidget);
+    // Above-target values are stored as real values.
+    logs = await (db.select(
+      db.habitLogs,
+    )..where((t) => t.habitId.equals(id))).get();
+    expect(logs.single.value, 10);
     await disposeApp(tester);
   });
 
-  testWidgets('duration habit: tap opens sheet, enter minutes', (
-    tester,
-  ) async {
+  testWidgets('duration habit: tap opens sheet, enter minutes', (tester) async {
     final id = await seedHabit(
       name: 'Read',
       kind: 'duration',
@@ -261,7 +260,10 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('45 / 30 min'), findsOneWidget);
+    final logs = await (db.select(
+      db.habitLogs,
+    )..where((t) => t.habitId.equals(id))).get();
+    expect(logs.single.value, 45);
     await disposeApp(tester);
   });
 
@@ -329,7 +331,10 @@ void main() {
     expect(find.textContaining('of 1'), findsNothing);
 
     // Manage again -> Archived section -> Unarchive.
-    await Scrollable.ensureVisible(tester.element(find.text('Manage')), alignment: 0.5);
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Manage')),
+      alignment: 0.5,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Manage'));
     await tester.pumpAndSettle();
@@ -403,7 +408,11 @@ void main() {
         3,
         11,
       ).subtract(Duration(days: age)).toIso8601String().substring(0, 10);
-      final value = switch (age) { 1 => 4, 3 => 0, _ => 8 };
+      final value = switch (age) {
+        1 => 4,
+        3 => 0,
+        _ => 8,
+      };
       await repo.upsertHabitLog(habitId: id, day: day, value: value);
     }
     await pumpApp(tester);
@@ -465,15 +474,15 @@ void main() {
     expect(find.text('Travel'), findsOneWidget);
     expect(find.text('Paused'), findsOneWidget);
 
-    // The paused tile has no check action and announces "Paused".
+    // The paused card's tick has no action and announces "Paused".
     final action = tester.widget<InkWell>(
-      find.byKey(Key('habit-action-$id')),
+      find.byKey(Key('habit-card-tick-$id')),
     );
     expect(action.onTap, isNull);
     final semantics = tester.widget<Semantics>(
       find
           .ancestor(
-            of: find.byKey(Key('habit-action-$id')),
+            of: find.byKey(Key('habit-card-tick-$id')),
             matching: find.byType(Semantics),
           )
           .first,
@@ -506,8 +515,9 @@ void main() {
     await tester.tap(find.byKey(const Key('pause-save')));
     await tester.pumpAndSettle();
 
-    var habit = await (db.select(db.habits)..where((t) => t.id.equals(id)))
-        .getSingle();
+    var habit = await (db.select(
+      db.habits,
+    )..where((t) => t.id.equals(id))).getSingle();
     expect(habit.pausedFrom, '2026-03-11');
     expect(habit.pausedUntil, isNull);
     // The detail header now shows the pause note.
@@ -522,8 +532,9 @@ void main() {
     await tester.tap(find.byKey(const Key('pause-resume')));
     await tester.pumpAndSettle();
 
-    habit = await (db.select(db.habits)..where((t) => t.id.equals(id)))
-        .getSingle();
+    habit = await (db.select(
+      db.habits,
+    )..where((t) => t.id.equals(id))).getSingle();
     expect(habit.pausedFrom, isNull);
     expect(habit.pausedUntil, isNull);
     expect(find.textContaining('Paused from'), findsNothing);

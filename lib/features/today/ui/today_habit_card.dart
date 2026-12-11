@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/pop_on_change.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/dash_strip.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
@@ -19,8 +20,8 @@ import '../providers/today_habit_strip_providers.dart';
 /// One habit card on Today: icon tile, name, streak and schedule, a 48 dp
 /// tick button on the right, and the dash strip under the row.
 ///
-/// The tick does what [HabitTile] does: a check habit toggles, a count or
-/// duration habit opens the log sheet, a steps habit opens the steps sheet.
+/// The tick toggles a check habit, opens the log sheet for a count or
+/// duration habit, and opens the steps sheet for a steps habit.
 /// Paused habits show no action (DECISIONS #36).
 class TodayHabitCard extends ConsumerWidget {
   const TodayHabitCard({
@@ -150,121 +151,130 @@ class TodayHabitCard extends ConsumerWidget {
 
     final tickEnabled = !paused && !stepsPending;
 
-    return Container(
-      decoration: ShapeDecoration(
-        color: colors.surface,
-        shape: orbitShape(radius.card),
-      ),
-      padding: EdgeInsets.all(space.space4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: iconTileSize,
-                height: iconTileSize,
-                decoration: ShapeDecoration(
-                  color: colors.surface2,
-                  shape: orbitShape(radius.iconTile),
+    return PopOnChange(
+      trigger: done,
+      child: Container(
+        decoration: ShapeDecoration(
+          color: colors.surface,
+          shape: orbitShape(radius.card),
+        ),
+        padding: EdgeInsets.all(space.space4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: iconTileSize,
+                  height: iconTileSize,
+                  decoration: ShapeDecoration(
+                    color: colors.surface2,
+                    shape: orbitShape(radius.iconTile),
+                  ),
+                  child: Icon(
+                    habitCardIcon(habit.icon),
+                    size: iconSize,
+                    color: paused ? colors.muted : colors.ink,
+                  ),
                 ),
-                child: Icon(
-                  habitCardIcon(habit.icon),
-                  size: iconSize,
-                  color: paused ? colors.muted : colors.ink,
-                ),
-              ),
-              SizedBox(width: space.space3),
-              Expanded(
-                child: InkWell(
-                  key: Key('habit-card-open-${habit.id}'),
-                  onTap: () => context.push('/habit/${habit.id}'),
-                  borderRadius: BorderRadius.circular(radius.iconTile),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: TodayHabitCard.tickSize,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          habit.name,
-                          style: text.cardTitle.copyWith(
-                            color: paused ? colors.muted : colors.ink,
+                SizedBox(width: space.space3),
+                Expanded(
+                  child: InkWell(
+                    key: Key('habit-card-open-${habit.id}'),
+                    onTap: () => context.push('/habit/${habit.id}'),
+                    borderRadius: BorderRadius.circular(radius.iconTile),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: TodayHabitCard.tickSize,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            habit.name,
+                            style: text.cardTitle.copyWith(
+                              color: paused ? colors.muted : colors.ink,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        SizedBox(height: space.space1),
-                        Row(
-                          children: [
-                            if (paused)
-                              Expanded(
-                                child: Text(
-                                  'Paused',
-                                  style: text.caption.copyWith(
-                                    color: colors.muted,
+                          SizedBox(height: space.space1),
+                          Row(
+                            children: [
+                              if (paused)
+                                Expanded(
+                                  child: Text(
+                                    'Paused',
+                                    style: text.caption.copyWith(
+                                      color: colors.muted,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                )
+                              else ...[
+                                Icon(
+                                  LucideIcons.flame,
+                                  size: flameSize,
+                                  color: streak > 0
+                                      ? colors.done
+                                      : colors.muted,
                                 ),
-                              )
-                            else ...[
-                              Icon(
-                                LucideIcons.flame,
-                                size: flameSize,
-                                color: streak > 0 ? colors.done : colors.muted,
-                              ),
-                              SizedBox(width: space.space1),
-                              Flexible(
-                                child: Text(
-                                  '${_streakText(streak)} · '
-                                  '${scheduleText(habit.scheduleMask)}',
-                                  style: text.caption.copyWith(
-                                    color: colors.muted,
+                                SizedBox(width: space.space1),
+                                Flexible(
+                                  child: Text(
+                                    '${_streakText(streak)} · '
+                                    '${scheduleText(habit.scheduleMask)}',
+                                    style: text.caption.copyWith(
+                                      color: colors.muted,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
+                              ],
                             ],
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              SizedBox(width: space.space3),
-              _TickButton(
-                habitId: habit.id,
-                done: done,
-                hasSteps: hasSteps,
-                enabled: tickEnabled,
-                paused: paused,
-                onTap: tickEnabled
-                    ? () =>
-                          _onTick(context, ref, done: done, hasSteps: hasSteps)
-                    : null,
+                SizedBox(width: space.space3),
+                _TickButton(
+                  habitId: habit.id,
+                  done: done,
+                  hasSteps: hasSteps,
+                  enabled: tickEnabled,
+                  paused: paused,
+                  onTap: tickEnabled
+                      ? () => _onTick(
+                          context,
+                          ref,
+                          done: done,
+                          hasSteps: hasSteps,
+                        )
+                      : null,
+                ),
+              ],
+            ),
+            if (row != null) ...[
+              SizedBox(height: space.space3),
+              DashStrip(
+                states: row!.states,
+                todayIndex: row!.todayIndex,
+                // Taps only in Week view, and only on days the rule allows.
+                onTapIndex: row!.view == HabitStripView.week ? onDashTap : null,
+                tappable: row!.tappable,
               ),
             ],
-          ),
-          if (row != null) ...[
-            SizedBox(height: space.space3),
-            DashStrip(
-              states: row!.states,
-              todayIndex: row!.todayIndex,
-              // Taps only in Week view, and only on days the rule allows.
-              onTapIndex: row!.view == HabitStripView.week ? onDashTap : null,
-              tappable: row!.tappable,
-            ),
+            if (openDay != null) ...[
+              SizedBox(height: space.space2),
+              _DayRow(habit: habit, day: openDay!, onClose: onCloseDay),
+            ],
           ],
-          if (openDay != null) ...[
-            SizedBox(height: space.space2),
-            _DayRow(habit: habit, day: openDay!, onClose: onCloseDay),
-          ],
-        ],
+        ),
       ),
     );
   }
