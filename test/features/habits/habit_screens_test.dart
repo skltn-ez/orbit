@@ -437,11 +437,20 @@ void main() {
     expect(find.text('Travel'), findsOneWidget);
     expect(find.text('Paused'), findsOneWidget);
 
-    // The paused tile has no check action.
+    // The paused tile has no check action and announces "Paused".
     final action = tester.widget<InkWell>(
       find.byKey(Key('habit-action-$id')),
     );
     expect(action.onTap, isNull);
+    final semantics = tester.widget<Semantics>(
+      find
+          .ancestor(
+            of: find.byKey(Key('habit-action-$id')),
+            matching: find.byType(Semantics),
+          )
+          .first,
+    );
+    expect(semantics.properties.label, 'Paused');
     await disposeApp(tester);
   });
 

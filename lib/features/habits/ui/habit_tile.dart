@@ -207,6 +207,7 @@ class HabitTile extends ConsumerWidget {
                       ringWidth: ringWidth,
                       done: doneBlock,
                       hasSteps: hasSteps,
+                      semanticLabel: paused ? 'Paused' : null,
                       onTap: paused || stepsPending
                           ? null
                           : () => _onAction(
@@ -269,6 +270,7 @@ class _ActionButton extends StatelessWidget {
     required this.done,
     required this.hasSteps,
     required this.onTap,
+    this.semanticLabel,
   });
 
   final int habitId;
@@ -280,6 +282,10 @@ class _ActionButton extends StatelessWidget {
 
   /// Steps habits always open the checklist sheet.
   final bool hasSteps;
+
+  /// Overrides the a11y label (paused rows announce "Paused", not an
+  /// action they cannot perform).
+  final String? semanticLabel;
 
   final VoidCallback? onTap;
 
@@ -295,7 +301,9 @@ class _ActionButton extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: done ? 'Undo' : (hasSteps ? 'Open checklist' : 'Complete'),
+      label:
+          semanticLabel ??
+          (done ? 'Undo' : (hasSteps ? 'Open checklist' : 'Complete')),
       child: Material(
         color: done ? colors.onBlock : colors.surface,
         shape: CircleBorder(
