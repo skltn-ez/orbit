@@ -12,6 +12,7 @@ void main() {
     int mask = 127,
     int? createdAtMs,
     int? archivedAtMs,
+    bool hasSteps = false,
     String? pausedFrom,
     String? pausedUntil,
   }) => HabitInfo(
@@ -21,6 +22,7 @@ void main() {
     scheduleMask: mask,
     createdAtMs: createdAtMs,
     archivedAtMs: archivedAtMs,
+    hasSteps: hasSteps,
     pausedFrom: pausedFrom,
     pausedUntil: pausedUntil,
   );
@@ -733,6 +735,168 @@ void main() {
           if (c.day == '2026-03-11' || c.day == '2026-03-12') c.intensity,
       ];
       expect(pausedCells, [isNull, isNull]);
+    });
+
+    test('isPausedDay/isScheduledDay table', () {
+      // (pausedFrom, pausedUntil, day, expectedPaused, expectedScheduled)
+      const cases = [
+        // No pause: schedule rules alone.
+        (null, null, '2026-03-09', false, true), // Mon, mask 127
+        (null, null, '2026-03-14', false, true), // Sat
+        // Bounded pause covers its days whatever the mask says.
+        ('2026-03-10', '2026-03-12', '2026-03-09', false, true),
+        ('2026-03-10', '2026-03-12', '2026-03-10', true, false),
+        ('2026-03-10', '2026-03-12', '2026-03-12', true, false),
+        ('2026-03-10', '2026-03-12', '2026-03-13', false, true),
+        // Open-ended on either side.
+        ('2026-03-13', null, '2026-03-20', true, false),
+        ('2026-03-13', null, '2026-03-12', false, true),
+        (null, '2026-03-10', '2026-03-01', true, false),
+        (null, '2026-03-10', '2026-03-11', false, true),
+        // Pause in the future changes nothing yet.
+        ('2026-03-16', '2026-03-20', '2026-03-14', false, true),
+        // Pause ending today / yesterday.
+        ('2026-03-10', '2026-03-14', '2026-03-14', true, false),
+        ('2026-03-10', '2026-03-13', '2026-03-14', false, true),
+      ];
+      for (final (from, until, day, paused, scheduled) in cases) {
+        final h = habit(pausedFrom: from, pausedUntil: until);
+        expect(
+          isPausedDay(h, day),
+          paused,
+          reason: 'isPausedDay($from..$until, $day)',
+        );
+        expect(
+          isScheduledDay(h, day),
+          scheduled,
+          reason: 'isScheduledDay($from..$until, $day)',
+        );
+      }
+    });
+
+    test('paused days are excluded from strength', () {
+      // Habit starts 03-09 so the window holds only the test days.
+      final startMs = DateTime.utc(2026, 3, 9).millisecondsSinceEpoch;
+      final h = habit(
+        createdAtMs: startMs,
+        pausedFrom: '2026-03-11',
+        pausedUntil: '2026-03-13',
+      );
+      // Done every scheduled day except the three paused ones (no logs
+      // there at all — a pause must not punish the misses).
+      final strength = habitStrength(
+        h,
+        logs(['2026-03-09', '2026-03-10', '2026-03-14']),
+        today,
+      );
+      expect(strength, 100);
+      // Same logs without the pause: the missed days drag strength down.
+      final unpaused = habitStrength(
+        habit(createdAtMs: startMs),
+        logs(['2026-03-09', '2026-03-10', '2026-03-14']),
+        today,
+      );
+      expect(unpaused, lessThan(100));
+    });
+
+    test('a pause covering every scheduled day leaves stats empty', () {
+      final h = habit(
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-01',
+        pausedUntil: '2026-03-31',
+      );
+      final stats = computeHabitStats(h, logs(['2026-03-10']), today);
+      expect(stats.todayScheduled, isFalse);
+      expect(stats.todayDone, isFalse);
+      expect(stats.strength, isNull);
+      expect(stats.completion7d, isNull);
+      expect(stats.currentStreak, 0);
+      expect(stats.bestStreak, 0);
+    });
+
+    test('pause ending today keeps the streak anchored on yesterday', () {
+      final h = habit(
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-12',
+        pausedUntil: today, // pause runs through today
+      );
+      final stats = computeHabitStats(
+        h,
+        logs(['2026-03-09', '2026-03-10', '2026-03-11']),
+        today,
+      );
+      expect(stats.todayScheduled, isFalse);
+      expect(stats.currentStreak, 3);
+    });
+
+    test('a future pause does not change today', () {
+      final h = habit(
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-16',
+        pausedUntil: '2026-03-20',
+      );
+      final stats = computeHabitStats(h, logs([today]), today);
+      expect(stats.todayScheduled, isTrue);
+      expect(stats.todayDone, isTrue);
+      expect(stats.currentStreak, greaterThan(0));
+    });
+
+    test('steps habits skip paused days in their credit rate', () {
+      final h = habit(
+        kind: 'count',
+        target: 4,
+        hasSteps: true,
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-11',
+        pausedUntil: '2026-03-12',
+      );
+      // Half credit on a paused day must not enter the rate at all.
+      final rate = completionRate(
+        h,
+        {
+          '2026-03-09': 4, // full
+          '2026-03-10': 4, // full
+          '2026-03-11': 1, // paused: would be 0.25 credit
+          '2026-03-13': 4, // full
+        },
+        '2026-03-09',
+        today,
+        today,
+      );
+      expect(rate, 1.0);
+    });
+
+    test('pause composes with a non-daily schedule', () {
+      // Mon/Wed/Fri only; pause covers Mon-Wed of the test week.
+      final h = habit(
+        mask: 1 | 4 | 16,
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-09',
+        pausedUntil: '2026-03-11',
+      );
+      // Mon 09 and Wed 11 are paused; Fri 13 is the only scheduled day.
+      expect(isScheduledDay(h, '2026-03-09'), isFalse);
+      expect(isScheduledDay(h, '2026-03-11'), isFalse);
+      expect(isScheduledDay(h, '2026-03-13'), isTrue);
+      final streaks = habitStreaks(h, logs(['2026-03-13']), today);
+      expect(streaks.current, 1);
+      expect(streaks.best, 1);
+    });
+
+    test('open-ended pause swallows today and everything after', () {
+      final h = habit(
+        createdAtMs: createdMs,
+        pausedFrom: '2026-03-10', // no until
+      );
+      final stats = computeHabitStats(
+        h,
+        logs(['2026-03-09', '2026-03-10', '2026-03-11']),
+        today,
+      );
+      expect(stats.todayScheduled, isFalse);
+      // Only 03-09 (before the pause) can count.
+      expect(stats.currentStreak, 1);
+      expect(stats.bestStreak, 1);
     });
   });
 
