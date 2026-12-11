@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/dash_strip.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../habits/providers/habit_providers.dart';
@@ -27,6 +28,9 @@ class TodayHabitCard extends ConsumerWidget {
     this.row,
     this.log,
     this.paused = false,
+    this.openDay,
+    this.onDashTap,
+    this.onCloseDay,
     super.key,
   });
 
@@ -43,6 +47,16 @@ class TodayHabitCard extends ConsumerWidget {
 
   /// Paused today: muted, no tick.
   final bool paused;
+
+  /// The dash whose inline day row is open (Week view only), or null.
+  final HabitStripDay? openDay;
+
+  /// Tapping a dash (Week view). The section decides whether it opens,
+  /// closes or switches the inline row.
+  final ValueChanged<int>? onDashTap;
+
+  /// Closes the inline day row.
+  final VoidCallback? onCloseDay;
 
   /// Icon tile edge.
   static const double iconTileSize = 40;
@@ -212,7 +226,17 @@ class TodayHabitCard extends ConsumerWidget {
           ),
           if (row != null) ...[
             SizedBox(height: space.space3),
-            DashStrip(states: row!.states, todayIndex: row!.todayIndex),
+            DashStrip(
+              states: row!.states,
+              todayIndex: row!.todayIndex,
+              // Taps only in Week view, and only on days the rule allows.
+              onTapIndex: row!.view == HabitStripView.week ? onDashTap : null,
+              tappable: row!.tappable,
+            ),
+          ],
+          if (openDay != null) ...[
+            SizedBox(height: space.space2),
+            _DayRow(habit: habit, day: openDay!, onClose: onCloseDay),
           ],
         ],
       ),
@@ -221,6 +245,147 @@ class TodayHabitCard extends ConsumerWidget {
 
   static String _streakText(int streak) =>
       streak > 0 ? '$streak day streak' : 'No streak yet';
+}
+
+/// The inline row under a card for one tapped day (Week view): "Tue 8 Dec ·
+/// Done" with Mark done or Undo, and a close button.
+///
+/// Mark done writes the day's full value (check = 1, count/duration = target).
+/// Undo deletes that day's log row. A steps habit opens the steps sheet for
+/// the day instead, so its checklist rows stay in step with the count.
+class _DayRow extends ConsumerWidget {
+  const _DayRow({
+    required this.habit,
+    required this.day,
+    required this.onClose,
+  });
+
+  final Habit habit;
+  final HabitStripDay day;
+  final VoidCallback? onClose;
+
+  static const List<String> _weekdays = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
+  static const List<String> _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  /// "Tue 8 Dec" for a Kathmandu 'YYYY-MM-DD' key.
+  static String _dayLabel(String dayKey) {
+    final wall = KathmanduDay.fromDayKey(dayKey);
+    if (wall == null) return dayKey;
+    return '${_weekdays[wall.weekday - 1]} ${wall.day} '
+        '${_months[wall.month - 1]}';
+  }
+
+  bool get _done => day.state == DashState.done;
+
+  String get _statusText {
+    switch (day.state) {
+      case DashState.done:
+        return 'Done';
+      case DashState.partial:
+        final target = habit.target;
+        return target == null
+            ? 'Partial ${day.value}'
+            : 'Partial ${day.value}/$target';
+      case DashState.empty:
+      case DashState.muted:
+        return 'Not done';
+    }
+  }
+
+  Future<void> _onAction(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool hasSteps,
+  }) async {
+    if (hasSteps) {
+      await StepsSheet.show(context, habit: habit, day: day.day);
+      return;
+    }
+    final repo = ref.read(habitRepositoryProvider);
+    if (_done) {
+      final logId = day.logId;
+      if (logId != null) await repo.deleteHabitLog(logId);
+      return;
+    }
+    await repo.upsertHabitLog(
+      habitId: habit.id,
+      day: day.day,
+      value: habit.kind == 'check' ? 1 : (habit.target ?? 1),
+    );
+    await HapticFeedback.lightImpact();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final hasSteps =
+        ref.watch(habitIdsWithStepsProvider).value?.contains(habit.id) ?? false;
+
+    return Material(
+      color: colors.surface2,
+      shape: orbitShape(radius.chip),
+      child: Padding(
+        padding: EdgeInsets.only(left: space.space4, right: space.space1),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${_dayLabel(day.day)} · $_statusText',
+                style: text.bodyStrong.copyWith(color: colors.ink),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            TextButton(
+              key: Key('habit-day-action-${habit.id}'),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(
+                  TodayHabitCard.tickSize,
+                  TodayHabitCard.tickSize,
+                ),
+              ),
+              onPressed: () => _onAction(context, ref, hasSteps: hasSteps),
+              child: Text(
+                _done ? 'Undo' : 'Mark done',
+                style: text.label.copyWith(color: colors.ink),
+              ),
+            ),
+            IconButton(
+              key: Key('habit-day-close-${habit.id}'),
+              tooltip: 'Close',
+              onPressed: onClose,
+              icon: Icon(LucideIcons.x, size: 18, color: colors.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// The round tick on the right of a habit card (48 dp).
