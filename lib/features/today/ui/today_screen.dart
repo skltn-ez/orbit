@@ -156,11 +156,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
 
                       // ---- next up (hidden when the day is clear) ----
                       const TodayNextUpCard(),
-                      SizedBox(height: space.space4),
+                      SizedBox(height: space.space3),
 
                       // ---- habits ----
                       const TodayHabitsSection(),
-                      SizedBox(height: space.space6),
+                      SizedBox(height: space.space3),
 
                       // ---- to-dos (docs/phase8/SPEC.md) ----
                       TodosSection(today: today),

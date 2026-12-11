@@ -134,8 +134,10 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ---- header ----
+            // Top margin 14 from the previous section: the screen's 10 px
+            // gap plus this 4 px.
             Padding(
-              padding: EdgeInsets.only(bottom: space.space2),
+              padding: EdgeInsets.only(top: space.space1, bottom: space.space2),
               child: Row(
                 children: [
                   Expanded(
