@@ -11,6 +11,27 @@ Reference screens: https://claude.ai/artifact/HeaKsMqcgwrDjhkkuD8fJK
 4. **Dark only (v1).** Ground `ground`, cards `surface`. Text on blocks is always `on-block`, never white.
 5. **Calm motion.** 200–250 ms, standard ease; selection pills slide; nothing bounces. Respect reduce-motion (instant).
 
+## Mono
+Mono is the default theme: near-black greys and white, no area colours — every block role (`habit`/`food`/`money`/`train`) is `ink`, so ownership is carried by layout and labels, not hue. The Blocks/Catppuccin/Tokyo Night/Nord/Gruvbox presets keep their area colours; new colour roles (`surface2`, `line`, `sheet`, `sheetEdge`, `navEdge`, `text2`, `text3`, `disabled`, `accent`, `onAccent`, `done`, `donePartial`) exist on every palette and are derived for non-Mono themes.
+
+| Role | Mono value | Use |
+| --- | --- | --- |
+| `ground` | #121214 | App background |
+| `surface` | #1E1E22 | Cards, tiles, inputs — no border |
+| `surface2` | #26262B | Inner tiles, segmented track, chips |
+| `line` | #2A2A30 | Separators, input borders |
+| `sheet` / `sheetEdge` | #17171A / #26262B | Bottom-sheet fill / 1px top border |
+| `navEdge` | #26262B | Floating nav pill border |
+| `ink` / `muted` / `text2` / `text3` | #F4F4F5 / #A1A1AA / #A1A1AA / #8B8B93 | Primary / secondary / tertiary text |
+| `disabled` | #52525B | Disabled controls |
+| `accent` / `onAccent` | #F4F4F5 / #141416 | FAB, selected segments, primary buttons |
+| `done` / `donePartial` | #F4F4F5 / 45% alpha | See the done-colour rule below |
+| `alert` | #FF8A7A | Over budget, over target, destructive — nothing else |
+
+**Done colour** is the one user setting (`theme.doneColour`: white/mint/amber/sky; absent = the theme's own default). It recolours `done`/`donePartial` ONLY, and `done` is allowed in exactly four places: done ticks, done strip cells, rings, and the streak flame. It never appears as a block, card or decoration colour.
+
+**Corners** (`theme.corners`): `tight` (default) uses the redesign radii (card 10, fab 12, sheet-top 16, nav-pill 28, nav-item 22…); `soft` multiplies those new tokens by 1.6. Shapes are squircles (`RoundedSuperellipseBorder`) via `orbitShape()`/`orbitSheetShape()`, never hand-built `BorderRadius` in features. Shared widgets keep ≥48dp tap targets even when the visual is smaller.
+
 ## Foundations
 - **Type:** Plus Jakarta Sans (Google Fonts) only. Screen titles `screen-title` (800), hero numbers `hero-number`, row titles `row-title`, body `body`, labels `label` (700), captions `caption`. Never below 11px.
 - **Spacing:** screen padding `space-5` (20px); sections `space-4` apart; blocks and cards `space-3` apart; card padding `space-4`.
