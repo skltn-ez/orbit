@@ -68,7 +68,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               OrbitNavBarReserve.inset +
               OrbitNavBarReserve.gap,
           child: AddFab(
-            color: colors.money,
+            color: colors.accent,
             label: 'Add transaction',
             onPressed: () => TransactionSheet.show(
               context,
@@ -128,7 +128,7 @@ class _WalletBody extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     'Wallet',
-                    style: text.screenTitle.copyWith(color: colors.ink),
+                    style: text.tabTitle.copyWith(color: colors.ink),
                   ),
                 ),
                 PopupMenuButton<String>(
@@ -162,7 +162,7 @@ class _WalletBody extends ConsumerWidget {
                   child: Center(
                     child: Text(
                       monthLabel(month),
-                      style: text.rowTitle.copyWith(color: colors.ink),
+                      style: text.cardTitle.copyWith(color: colors.ink),
                     ),
                   ),
                 ),
@@ -170,7 +170,7 @@ class _WalletBody extends ConsumerWidget {
                   key: const Key('month-next'),
                   icon: Icon(
                     LucideIcons.chevronRight,
-                    color: onNext == null ? colors.hairline : colors.ink,
+                    color: onNext == null ? colors.disabled : colors.ink,
                   ),
                   onPressed: onNext,
                 ),
@@ -191,17 +191,17 @@ class _WalletBody extends ConsumerWidget {
               isCurrent: isCurrent,
               todayDayKey: today,
             ),
-            SizedBox(height: space.space4),
+            SizedBox(height: space.space3),
 
             // ---- where it went ----
             if (m.totals.expense > 0 && m.expenseBreakdown.isNotEmpty) ...[
               WalletBreakdownCard(month: m, catById: catById),
-              SizedBox(height: space.space4),
+              SizedBox(height: space.space3),
             ],
 
             // ---- budget card ----
             WalletBudgetCard(month: m, catById: catById),
-            SizedBox(height: space.space4),
+            SizedBox(height: space.space3),
 
             // ---- transactions ----
             if (m.transactions.isEmpty)
