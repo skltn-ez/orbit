@@ -103,14 +103,18 @@ class TodayHeroCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    hero.bestStreak > 0
-                        ? '${hero.done} of ${hero.scheduled} · '
-                              'streak now ${hero.bestStreak} days'
-                        : '${hero.done} of ${hero.scheduled}',
+                    '${hero.done} of ${hero.scheduled}',
                     style: text.label.copyWith(color: colors.onAccent),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (hero.bestStreak > 0)
+                    Text(
+                      'streak now ${hero.bestStreak} days',
+                      style: text.label.copyWith(color: colors.onAccent),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                 ],
               ),
             ),

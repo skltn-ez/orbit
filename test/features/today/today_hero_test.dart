@@ -76,7 +76,8 @@ void main() {
     );
 
     expect(find.text('All done'), findsOneWidget);
-    expect(find.text('3 of 3 · streak now 2 days'), findsOneWidget);
+    expect(find.text('3 of 3'), findsOneWidget);
+    expect(find.text('streak now 2 days'), findsOneWidget);
 
     final card = tester.widget<Container>(find.byKey(const Key('today-hero')));
     final decoration = card.decoration! as ShapeDecoration;
