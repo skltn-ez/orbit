@@ -77,8 +77,10 @@ Settings → **Restore from backup**:
    - every table present at schema v2 exists (`app_meta`, `habits`,
      `habit_logs`, `profile`, `weight_entries`, `food_entries`,
      `money_categories`, `transactions`, `monthly_budgets`). Tables
-     added later (`category_budgets`, `plan_items`, `plan_events`)
-     are created by the normal migration on reopen.
+     added later (`category_budgets`, `plan_items`, `plan_events`,
+     `todos`, `habit_steps`, `habit_step_logs`, `app_settings`, and —
+     for `user_version >= 8` only — `notes`, `focus_sessions`) are
+     created by the normal migration on reopen.
    Any failure → clear snackbar, live data untouched.
 4. **Safety copy first**: `VACUUM INTO` the *current* database to
    `documents/safety/orbit-before-restore-<timestamp>.db`, then prune
