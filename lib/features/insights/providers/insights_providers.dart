@@ -40,6 +40,20 @@ final insightsPeriodProvider = StateProvider<InsightsPeriod>(
   (ref) => InsightsPeriod.week,
 );
 
+/// The habit the Insights filter chips show: an active habit's id and name.
+typedef InsightsHabitChoice = ({int id, String name});
+
+/// The active habits behind the filter chips, in the habit list's order.
+final insightsHabitChoicesProvider = StreamProvider<List<InsightsHabitChoice>>(
+  (ref) => ref.watch(habitRepositoryProvider).watchHabits().map(
+    (rows) => [for (final habit in rows) (id: habit.id, name: habit.name)],
+  ),
+);
+
+/// The chip the heatmap and stats show. Null is "All" (the default); an id is
+/// one habit. Filtering happens in memory, so it never touches the database.
+final insightsHabitFilterProvider = StateProvider<int?>((ref) => null);
+
 /// The instant the tab treats as "now": from [nowTickProvider], so the day
 /// key rolls over at midnight while the app stays open (falling back to the
 /// clock on the first frame, before the tick has emitted). Same pattern as

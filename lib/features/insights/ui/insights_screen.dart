@@ -57,6 +57,8 @@ class InsightsScreen extends ConsumerWidget {
               ],
             ),
             SizedBox(height: space.space3),
+            const _HabitFilterChips(),
+            SizedBox(height: space.space3),
             SegmentedSelector(
               key: const Key('insights-period'),
               segments: const [
@@ -141,6 +143,103 @@ class _CoachRow extends StatelessWidget {
                 size: 18,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Habit filter: "All" plus one chip per active habit. The selected chip is
+/// inverted (accent fill). A filter whose habit was archived falls back to All.
+class _HabitFilterChips extends ConsumerWidget {
+  const _HabitFilterChips();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final space = context.orbitSpace;
+    final habits = ref.watch(insightsHabitChoicesProvider).value ?? const [];
+    final selected = ref.watch(insightsHabitFilterProvider);
+    final active = habits.any((habit) => habit.id == selected)
+        ? selected
+        : null;
+
+    void select(int? id) =>
+        ref.read(insightsHabitFilterProvider.notifier).state = id;
+
+    return SizedBox(
+      height: space.space6 * 2,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: habits.length + 1,
+        separatorBuilder: (_, _) => SizedBox(width: space.space2),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return _FilterChip(
+              chipKey: const Key('insights-chip-all'),
+              label: 'All',
+              selected: active == null,
+              onTap: () => select(null),
+            );
+          }
+          final habit = habits[index - 1];
+          return _FilterChip(
+            chipKey: Key('insights-chip-${habit.id}'),
+            label: habit.name,
+            selected: active == habit.id,
+            onTap: () => select(habit.id),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.chipKey,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Key chipKey;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final shape = orbitShape(radius.chip);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Center(
+        child: Material(
+          key: chipKey,
+          color: selected ? colors.accent : colors.surface,
+          shape: shape,
+          child: InkWell(
+            customBorder: shape,
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: space.space4,
+                vertical: space.space2,
+              ),
+              child: Text(
+                label,
+                style: text.label.copyWith(
+                  color: selected ? colors.onAccent : colors.muted,
+                ),
+              ),
+            ),
           ),
         ),
       ),
