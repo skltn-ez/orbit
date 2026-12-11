@@ -82,7 +82,30 @@ void main() {
     final decoration = card.decoration! as ShapeDecoration;
     final context = tester.element(find.byKey(const Key('today-hero')));
     expect(decoration.color, context.orbitColors.done);
+    final title = tester.widget<Text>(find.text('All done'));
+    expect(title.style?.color, context.orbitColors.onAccent);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no overflow at 320 px with a 1.3 text scale in every state', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    const states = [
+      TodayHero(scheduled: 3, done: 0, bestStreak: 0, days: days),
+      TodayHero(scheduled: 3, done: 2, bestStreak: 12, days: days),
+      TodayHero(scheduled: 3, done: 3, bestStreak: 120, days: days),
+      TodayHero(scheduled: 0, done: 0, bestStreak: 0, days: days),
+    ];
+    for (final hero in states) {
+      await pumpHero(tester, hero);
+      expect(tester.takeException(), isNull, reason: '$hero');
+    }
   });
 
   testWidgets('empty state offers Add your first habit', (tester) async {
