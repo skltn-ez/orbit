@@ -7,9 +7,11 @@ import '../../../core/widgets/orbit_card.dart';
 import '../providers/plan_providers.dart';
 import 'plan_exam_card.dart';
 import 'plan_format.dart';
+import 'plan_next_up.dart';
 
-/// Day view (the default Plan segment): the selected day's occurrences in
-/// time order, overlap markers, and the upcoming-exams strip.
+/// Day view (the default Plan segment): the Next up hero for today, then the
+/// selected day's occurrences in time order, overlap markers, and the
+/// upcoming-exams strip.
 class PlanDayView extends ConsumerWidget {
   const PlanDayView({
     required this.day,
@@ -38,39 +40,51 @@ class PlanDayView extends ConsumerWidget {
       error: (e, _) => Center(
         child: Text('$e', style: text.body.copyWith(color: colors.muted)),
       ),
-      data: (plan) => ListView(
-        padding: EdgeInsets.only(bottom: space.space4),
+      data: (plan) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (plan.occurrences.isEmpty)
-            _EmptyDay(onAdd: onAdd)
-          else
-            for (final occurrence in plan.occurrences) ...[
-              _OccurrenceRow(
-                occurrence: occurrence,
-                conflicted: plan.conflictsOf(occurrence),
-                onTap: () => onEdit(occurrence),
-              ),
-              SizedBox(height: space.space2),
-            ],
-          if (exams.isNotEmpty) ...[
+          if (day == today) ...[
+            const PlanNextUpHero(),
             SizedBox(height: space.space3),
-            Text(
-              'Upcoming exams',
-              style: text.caption.copyWith(color: colors.muted),
-            ),
-            SizedBox(height: space.space2),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final exam in exams) ...[
-                    PlanExamCard(exam: exam),
-                    SizedBox(width: space.space2),
-                  ],
-                ],
-              ),
-            ),
           ],
+          Expanded(
+            child: ListView(
+              key: const Key('plan-day-list'),
+              padding: EdgeInsets.only(bottom: space.space4),
+              children: [
+                if (plan.occurrences.isEmpty)
+                  _EmptyDay(onAdd: onAdd)
+                else
+                  for (final occurrence in plan.occurrences) ...[
+                    _OccurrenceRow(
+                      occurrence: occurrence,
+                      conflicted: plan.conflictsOf(occurrence),
+                      onTap: () => onEdit(occurrence),
+                    ),
+                    SizedBox(height: space.space2),
+                  ],
+                if (exams.isNotEmpty) ...[
+                  SizedBox(height: space.space3),
+                  Text(
+                    'Upcoming exams',
+                    style: text.caption.copyWith(color: colors.muted),
+                  ),
+                  SizedBox(height: space.space2),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final exam in exams) ...[
+                          PlanExamCard(exam: exam),
+                          SizedBox(width: space.space2),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );

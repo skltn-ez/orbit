@@ -44,9 +44,7 @@ void main() {
     overrides: overrides(),
     child: MaterialApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(alwaysUse24HourFormat: true),
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
         child: child!,
       ),
       home: Scaffold(body: home),
@@ -69,6 +67,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(() => db.close());
   }
+
+  /// Text inside the Day timeline. The Next up hero above it repeats the next
+  /// block's name and time, so timeline rows are found through their list.
+  Finder inTimeline(String text) => find.descendant(
+    of: find.byKey(const Key('plan-day-list')),
+    matching: find.text(text),
+  );
 
   Future<void> openSheet(WidgetTester tester) async {
     await tester.tap(find.byIcon(LucideIcons.plus));
@@ -167,18 +172,18 @@ void main() {
       await tapSave(tester);
 
       // Wednesday (today): shown.
-      expect(find.text('DBMS'), findsOneWidget);
+      expect(inTimeline('DBMS'), findsOneWidget);
       expect(find.text('Room 204'), findsOneWidget);
       expect(find.text('09:00 – 10:00'), findsOneWidget);
       expect(find.text('Class'), findsOneWidget);
 
       // Thursday: not shown.
       await tapNextDay(tester);
-      expect(find.text('DBMS'), findsNothing);
+      expect(inTimeline('DBMS'), findsNothing);
 
       // Friday: shown again.
       await tapNextDay(tester);
-      expect(find.text('DBMS'), findsOneWidget);
+      expect(inTimeline('DBMS'), findsOneWidget);
 
       await disposeApp(tester);
     });
@@ -197,7 +202,7 @@ void main() {
 
       await tapSave(tester);
 
-      expect(find.text('08:30 – 10:15'), findsOneWidget);
+      expect(inTimeline('08:30 – 10:15'), findsOneWidget);
       final rows = await plan.getItems();
       expect(rows.single.startMinute, 8 * 60 + 30);
       expect(rows.single.endMinute, 10 * 60 + 15);
@@ -221,7 +226,7 @@ void main() {
       await tapSave(tester);
 
       // The day row and the exam strip card both carry the name.
-      expect(find.text('Database exam'), findsNWidgets(2));
+      expect(inTimeline('Database exam'), findsNWidgets(2));
       expect(find.text('Upcoming exams'), findsOneWidget);
       // The strip card says "today · 09:00".
       expect(find.text('today · 09:00'), findsOneWidget);
@@ -245,14 +250,14 @@ void main() {
         validUntil: today,
       );
       await pumpPlan(tester);
-      expect(find.text('Semester class'), findsOneWidget);
+      expect(inTimeline('Semester class'), findsOneWidget);
 
       await tapNextDay(tester);
-      expect(find.text('Semester class'), findsNothing);
+      expect(inTimeline('Semester class'), findsNothing);
       await tapPrevDay(tester);
-      expect(find.text('Semester class'), findsOneWidget);
+      expect(inTimeline('Semester class'), findsOneWidget);
       await tapPrevDay(tester);
-      expect(find.text('Semester class'), findsNothing);
+      expect(inTimeline('Semester class'), findsNothing);
 
       await disposeApp(tester);
     });
@@ -277,7 +282,7 @@ void main() {
       await tester.enterText(find.byKey(const Key('plan-name')), 'Overlap');
       await tapSave(tester);
 
-      expect(find.text('Overlap'), findsOneWidget);
+      expect(inTimeline('Overlap'), findsOneWidget);
       // Both rows now carry the warning marker.
       expect(find.byKey(const Key('plan-conflict-marker')), findsNWidgets(2));
       await disposeApp(tester);
@@ -298,7 +303,7 @@ void main() {
 
       await tester.enterText(find.byKey(const Key('plan-name')), 'Touching');
       await tapSave(tester);
-      expect(find.text('Touching'), findsOneWidget);
+      expect(inTimeline('Touching'), findsOneWidget);
       expect(find.byKey(const Key('plan-conflict-marker')), findsNothing);
       await disposeApp(tester);
     });
@@ -310,10 +315,7 @@ void main() {
       await openSheet(tester);
       await tapSave(tester);
 
-      expect(
-        find.text('Give it a name (max 40 characters).'),
-        findsOneWidget,
-      );
+      expect(find.text('Give it a name (max 40 characters).'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -345,15 +347,15 @@ void main() {
       );
       await pumpPlan(tester);
 
-      await tester.tap(find.text('DBMS'));
+      await tester.tap(inTimeline('DBMS'));
       await tester.pumpAndSettle();
       expect(find.text('Edit entry'), findsOneWidget);
 
       await tester.enterText(find.byKey(const Key('plan-name')), 'DBMS II');
       await tapSave(tester);
 
-      expect(find.text('DBMS II'), findsOneWidget);
-      expect(find.text('DBMS'), findsNothing);
+      expect(inTimeline('DBMS II'), findsOneWidget);
+      expect(inTimeline('DBMS'), findsNothing);
       await disposeApp(tester);
     });
 
@@ -369,17 +371,17 @@ void main() {
       );
       await pumpPlan(tester);
 
-      await tester.tap(find.text('DBMS'));
+      await tester.tap(inTimeline('DBMS'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('plan-delete')));
       await tester.pumpAndSettle();
 
-      expect(find.text('DBMS'), findsNothing);
+      expect(inTimeline('DBMS'), findsNothing);
       expect(find.text('DBMS removed'), findsOneWidget);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(find.text('DBMS'), findsOneWidget);
+      expect(inTimeline('DBMS'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -395,15 +397,15 @@ void main() {
       );
       await pumpPlan(tester);
 
-      await tester.tap(find.text('Dentist'));
+      await tester.tap(inTimeline('Dentist'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('plan-delete')));
       await tester.pumpAndSettle();
-      expect(find.text('Dentist'), findsNothing);
+      expect(inTimeline('Dentist'), findsNothing);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(find.text('Dentist'), findsOneWidget);
+      expect(inTimeline('Dentist'), findsOneWidget);
       await disposeApp(tester);
     });
   });
@@ -435,9 +437,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('date steppers walk days and Today jumps back', (
-      tester,
-    ) async {
+    testWidgets('date steppers walk days and Today jumps back', (tester) async {
       await pumpPlan(tester);
       expect(find.text('Today'), findsWidgets);
       // No Today jump button while already on today.
@@ -509,23 +509,31 @@ void main() {
       );
       // No pumpAndSettle: the minute tick never settles. Pump a few frames
       // until the first drift emission reaches the card.
-      final assembly = find.text('Next up · Assembly 09:00');
+      final hero = find.byKey(const Key('plan-next-up'));
+      Finder inHero(String text) =>
+          find.descendant(of: hero, matching: find.text(text));
+      final assembly = inHero('Assembly');
       for (var i = 0; i < 20 && assembly.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(assembly, findsOneWidget);
+      expect(inHero('Next up'), findsOneWidget);
+      expect(inHero('09:00 – 09:30'), findsOneWidget);
 
       // 09:05 NPT — Assembly is running; the card keeps it as "Now".
       now = DateTime.utc(2026, 3, 11, 3, 20);
       await tester.pump(const Duration(minutes: 1));
       await tester.pump(const Duration(minutes: 1));
-      expect(find.text('Now · Assembly until 09:30'), findsOneWidget);
+      expect(inHero('Now'), findsOneWidget);
+      expect(inHero('Assembly'), findsOneWidget);
 
       // 09:35 NPT — Assembly has ended; Gym is next.
       now = DateTime.utc(2026, 3, 11, 3, 50);
       await tester.pump(const Duration(minutes: 1));
       await tester.pump(const Duration(minutes: 1));
-      expect(find.text('Next up · Gym 18:15'), findsOneWidget);
+      expect(inHero('Next up'), findsOneWidget);
+      expect(inHero('Gym'), findsOneWidget);
+      expect(inHero('18:15 – 19:15'), findsOneWidget);
 
       // Unmount first so the provider disposes and cancels the tick timer,
       // then close the database (DECISIONS #21).

@@ -142,3 +142,43 @@ String planMonthYear(String day) {
 
 /// "7" for '2026-12-07' (no leading zero).
 String planDayNumber(String day) => int.parse(day.substring(8)).toString();
+
+/// "1 item" / "3 items" / "" for an empty day (the count is blank then).
+String planItemCount(int count) => switch (count) {
+  0 => '',
+  1 => '1 item',
+  _ => '$count items',
+};
+
+/// "2h 55m" / "45m" / "2h" — time left for the countdown ring.
+String planRemaining(int minutes) {
+  final hours = minutes ~/ 60;
+  final mins = minutes % 60;
+  if (hours == 0) return '${mins}m';
+  return mins == 0 ? '${hours}h' : '${hours}h ${mins}m';
+}
+
+/// How a block reads against the current minute on its own day.
+enum PlanItemState { past, live, upcoming }
+
+/// Past = ended (every block on an earlier day); live = running now (today
+/// only); upcoming = the rest. Day keys compare as text (YYYY-MM-DD).
+PlanItemState planItemState(
+  PlanOccurrence occurrence, {
+  required String today,
+  required int nowMinute,
+}) {
+  final order = occurrence.day.compareTo(today);
+  if (order < 0) return PlanItemState.past;
+  if (order > 0) return PlanItemState.upcoming;
+  if (occurrence.endMinute <= nowMinute) return PlanItemState.past;
+  if (occurrence.startMinute <= nowMinute) return PlanItemState.live;
+  return PlanItemState.upcoming;
+}
+
+/// Index where the NOW line goes in [occurrences] (in start order): before
+/// the first block that starts after [nowMinute], or at the end.
+int planNowSlot(List<PlanOccurrence> occurrences, int nowMinute) {
+  final index = occurrences.indexWhere((o) => o.startMinute > nowMinute);
+  return index < 0 ? occurrences.length : index;
+}

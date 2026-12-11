@@ -9,7 +9,6 @@ import '../../../core/widgets/segmented_selector.dart';
 import '../../shell/empty_tab_scaffold.dart';
 import '../providers/plan_providers.dart';
 import 'plan_format.dart';
-import 'plan_next_up.dart';
 import 'plan_sheet_actions.dart';
 import 'plan_week_view.dart';
 import 'plan_day_view.dart';
@@ -154,10 +153,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                     style: text.rowTitle.copyWith(color: colors.ink),
                   ),
                 ),
-                if (isToday) ...[
-                  SizedBox(height: space.space2),
-                  const PlanNextUpCard(),
-                ],
                 SizedBox(height: space.space3),
                 Expanded(
                   child: PageView(
