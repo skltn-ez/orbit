@@ -45,6 +45,7 @@ void main() {
     expect(find.text('30%'), findsOneWidget);
     expect(find.text('10%'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('renders empty and all-zero segments with centerLabel', (
@@ -59,6 +60,7 @@ void main() {
     expect(find.text('Rs 0'), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);
     expect(tester.takeException(), isNull);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
 
     await tester.pumpWidget(
       _wrap(
@@ -74,6 +76,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rs 0'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('settles immediately when animations are disabled', (
@@ -124,5 +127,6 @@ void main() {
     expect(find.text('Rs 2K'), findsOneWidget);
     expect(find.text('50%'), findsNWidgets(2));
     expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

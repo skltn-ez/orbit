@@ -37,6 +37,7 @@ void main() {
 
     expect(fillWidth(tester), closeTo(25, 0.5));
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('disabled animations follow a value change without a ticker', (
@@ -61,6 +62,7 @@ void main() {
 
     expect(fillWidth(tester), closeTo(60, 0.5));
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('slides to the new value over 250 ms', (tester) async {
@@ -89,6 +91,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 160));
     expect(fillWidth(tester), closeTo(100, 0.5));
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('clamps out-of-range values', (tester) async {
@@ -97,6 +100,7 @@ void main() {
 
     await tester.pumpWidget(orbitTestFrame(child: bar(-0.5)));
     expect(fillWidth(tester), closeTo(0, 0.5));
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('uses the design bar thickness', (tester) async {
@@ -105,5 +109,6 @@ void main() {
       tester.getSize(find.byType(AnimatedProgressBar)).height,
       AnimatedProgressBar.thickness,
     );
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

@@ -3,9 +3,9 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../theme/orbit_theme.dart';
 
-/// Orbit's single primary action: a 58px rounded square (`radius-md`) in the
-/// current area's colour with an `on-block` plus icon. Icon-only, so it
-/// always carries an accessibility label.
+/// Orbit's single primary action: a 58px rounded square (`fab` radius
+/// squircle) in the current area's colour with an `on-block` plus icon.
+/// Icon-only, so it always carries an accessibility label.
 ///
 /// Position it above the nav bar: 20px from the right edge.
 class AddFab extends StatelessWidget {
@@ -31,15 +31,18 @@ class AddFab extends StatelessWidget {
     final colors = context.orbitColors;
     final radius = context.orbitRadius;
 
+    final shape = orbitShape(radius.fab);
+
     return Semantics(
       button: true,
       label: label,
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(radius.radiusMd),
+          customBorder: shape,
           child: SizedBox(
             width: size,
             height: size,

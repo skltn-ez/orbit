@@ -46,6 +46,7 @@ void main() {
       find.byType(SegmentedSelector),
     );
     expect(selector.selectedIndex, 1);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('tapping a segment animates to that page', (tester) async {
@@ -72,5 +73,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('page-b'), findsOneWidget);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

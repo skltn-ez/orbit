@@ -47,6 +47,7 @@ void main() {
     expect(find.text('row'), findsOneWidget);
     expect(find.byType(Opacity), findsNothing);
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('enabled animations start hidden and 8 px low, then settle', (
@@ -69,6 +70,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 160));
     expect(opacityOf(tester), 1);
     expect(offsetY(tester), closeTo(0, 0.001));
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('a rebuild with the same state does not replay the entrance', (
@@ -97,6 +99,7 @@ void main() {
     expect(find.text('row 2'), findsOneWidget);
     expect(opacityOf(tester), 1);
     expect(offsetY(tester), closeTo(0, 0.001));
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('a newly keyed row animates while existing rows stay settled', (
@@ -156,5 +159,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 260));
     expect(opacityOfKey('c'), 1);
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

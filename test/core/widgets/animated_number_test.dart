@@ -21,6 +21,7 @@ void main() {
 
     expect(find.text('7 kcal'), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('disabled animations never leave a ticker running on change', (
@@ -44,6 +45,7 @@ void main() {
 
     expect(find.text('12'), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('counts up through the tween, then settles on the value', (
@@ -79,6 +81,7 @@ void main() {
     // One more frame lets the completed controller drop its tick.
     await tester.pump(const Duration(milliseconds: 1));
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('a rebuild with the same value does not restart the tween', (
@@ -104,6 +107,7 @@ void main() {
 
     expect(find.text('5'), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('formats tweened paisa with the NPR formatter', (tester) async {
@@ -119,6 +123,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Rs 1,25,000.50'), findsOneWidget);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }
 

@@ -32,5 +32,6 @@ void main() {
 
     await tester.tap(find.byType(AddFab));
     expect(tapped, 1);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

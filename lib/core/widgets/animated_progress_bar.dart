@@ -54,7 +54,7 @@ class AnimatedProgressBar extends StatelessWidget {
             builder: (context, animated, _) => _bar(context, animated),
           );
 
-    return ClipRRect(
+    return ClipRSuperellipse(
       borderRadius: BorderRadius.circular(radius),
       child: SizedBox(height: thickness, width: double.infinity, child: bar),
     );
