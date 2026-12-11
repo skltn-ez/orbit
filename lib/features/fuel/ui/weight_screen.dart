@@ -174,7 +174,8 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
                       else ...[
                         WeightChart(points: series, movingAverage: ma),
                         SizedBox(height: space.space2),
-                        Row(
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             _LegendSwatch(color: colors.ink),
                             SizedBox(width: space.space1),
@@ -193,11 +194,12 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
                         ),
                         SizedBox(height: space.space2),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Low ${mm.minGrams == null ? '-' : formatWeightKg(mm.minGrams!)} kg',
-                              style: text.caption.copyWith(color: colors.text2),
+                            Expanded(
+                              child: Text(
+                                'Low ${mm.minGrams == null ? '-' : formatWeightKg(mm.minGrams!)} kg',
+                                style: text.caption.copyWith(color: colors.text2),
+                              ),
                             ),
                             Text(
                               'High ${mm.maxGrams == null ? '-' : formatWeightKg(mm.maxGrams!)} kg',

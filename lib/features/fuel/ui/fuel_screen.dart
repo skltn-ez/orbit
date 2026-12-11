@@ -261,15 +261,17 @@ class _KcalCard extends StatelessWidget {
                           style: text.heroNumber.copyWith(color: colors.ink),
                         ),
                         if (target != null)
-                          Padding(
-                            padding: EdgeInsets.only(
-                              bottom: space.space1,
-                              left: space.space1,
-                            ),
-                            child: Text(
-                              '/ ${_fmt(target)} kcal',
-                              style: text.bodyStrong.copyWith(
-                                color: colors.text2,
+                          Flexible(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                bottom: space.space1,
+                                left: space.space1,
+                              ),
+                              child: Text(
+                                '/ ${_fmt(target)} kcal',
+                                style: text.bodyStrong.copyWith(
+                                  color: colors.text2,
+                                ),
                               ),
                             ),
                           ),
@@ -707,6 +709,7 @@ class _AddMealRow extends StatelessWidget {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     return Semantics(
+      container: true,
       button: true,
       label: label,
       child: InkWell(
