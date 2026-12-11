@@ -8,6 +8,7 @@ import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/core/widgets/add_fab.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/fuel/ui/fuel_screen.dart';
@@ -67,7 +68,13 @@ void main() {
   }
 
   Future<void> openAddSheet(WidgetTester tester) async {
-    await tester.tap(find.byIcon(LucideIcons.plus));
+    // The FAB's plus; the meal Add rows carry their own plus icons.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AddFab),
+        matching: find.byIcon(LucideIcons.plus),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Add food'), findsOneWidget);
   }
@@ -83,15 +90,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Meal cards sit below the fold and the list builds lazily: scroll so
+  /// the meal rows are built. Scrolling also drops the hero from the tree.
+  Future<void> revealMeals(WidgetTester tester) async {
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+  }
+
   group('kcal card', () {
     testWidgets('empty day + no-target prompt', (tester) async {
       await pumpFuel(tester);
-      expect(find.text('No food logged for this day.'), findsOneWidget);
       expect(
         find.text('Set a daily calorie target to see what is left.'),
         findsOneWidget,
       );
       expect(find.text('Set target'), findsOneWidget);
+      await revealMeals(tester);
+      expect(find.text('No food logged for this day.'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -102,9 +117,10 @@ void main() {
       await openAddSheet(tester);
       await fillAndSave(tester, name: 'Poha', kcal: '350');
 
-      expect(find.text('Poha'), findsOneWidget);
-      expect(find.text('350 kcal'), findsOneWidget);
       expect(find.text('1,650 kcal left'), findsOneWidget);
+      await revealMeals(tester);
+      expect(find.text('Poha'), findsOneWidget);
+      expect(find.text('350 kcal'), findsOneWidget); // meal total
       await disposeApp(tester);
     });
 
@@ -142,6 +158,7 @@ void main() {
       await pumpFuel(tester);
       await openAddSheet(tester);
       await fillAndSave(tester, name: 'Chips', kcal: '300');
+      await revealMeals(tester);
       expect(find.text('Chips'), findsOneWidget);
 
       // The hero is taller now: bring the row above the nav bar first.
@@ -168,11 +185,16 @@ void main() {
       await tester.tap(find.byKey(const Key('day-prev')));
       await tester.pumpAndSettle();
       expect(find.text('Tuesday, 10 Mar'), findsOneWidget);
+      await revealMeals(tester);
       expect(find.text('No food logged for this day.'), findsOneWidget);
+      // Back to the top so the header arrows are built again.
+      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('day-next')));
       await tester.pumpAndSettle();
       expect(find.text('Wednesday, 11 Mar'), findsOneWidget);
+      await revealMeals(tester);
       expect(find.text('Poha'), findsOneWidget);
       await disposeApp(tester);
     });

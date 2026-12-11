@@ -161,30 +161,6 @@ class _FuelBody extends ConsumerWidget {
             ),
             SizedBox(height: space.space4),
 
-            // ---- entries ----
-            if (day.entries.isEmpty)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: space.space6),
-                child: Center(
-                  child: Text(
-                    'No food logged for this day.',
-                    style: text.body.copyWith(color: colors.muted),
-                  ),
-                ),
-              )
-            else ...[
-              for (final e in day.entries) ...[
-                // Keyed by id: a row that is new to the list fades in once;
-                // edits and rebuilds keep the same State and stay still.
-                AppearOnMount(
-                  key: ValueKey('food-${e.id}'),
-                  child: _FoodRow(entry: e, day: selectedDay),
-                ),
-                SizedBox(height: space.space2),
-              ],
-            ],
-            SizedBox(height: space.space4),
-
             // ---- weight card ----
             _WeightCard(
               selectedDay: selectedDay,
@@ -193,6 +169,30 @@ class _FuelBody extends ConsumerWidget {
               dashboard: weightAsync.value,
             ),
             SizedBox(height: space.space2),
+            // ---- meals ----
+            Text('Meals', style: text.section.copyWith(color: colors.ink)),
+            SizedBox(height: space.space2),
+            if (day.entries.isEmpty)
+              Padding(
+                padding: EdgeInsets.only(bottom: space.space2),
+                child: Text(
+                  'No food logged for this day.',
+                  style: text.body.copyWith(color: colors.muted),
+                ),
+              ),
+            for (final meal in _meals) ...[
+              _MealCard(
+                meal: meal,
+                entries: [
+                  for (final e in day.entries)
+                    if (e.meal == meal) e,
+                ],
+                day: selectedDay,
+              ),
+              SizedBox(height: space.space2),
+            ],
+            SizedBox(height: space.space2),
+
           ],
         );
       },
@@ -620,6 +620,156 @@ class _MacroTile extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
+// Meal cards: one card per meal, its food rows, and a dashed Add row
+// ---------------------------------------------------------------------------
+
+const _meals = ['breakfast', 'lunch', 'snack', 'dinner'];
+
+/// Dash and gap lengths for the Add row border (no token exists).
+const _dashLength = 4.0;
+const _dashGap = 3.0;
+
+class _MealCard extends StatelessWidget {
+  const _MealCard({
+    required this.meal,
+    required this.entries,
+    required this.day,
+  });
+
+  final String meal;
+  final List<FoodEntry> entries;
+  final String day;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final total = entries.fold<int>(0, (sum, e) => sum + e.kcal);
+    final label = meal[0].toUpperCase() + meal.substring(1);
+
+    return OrbitCard(
+      borderRadius: radius.card,
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space4,
+        vertical: space.space4,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: text.bodyM.copyWith(
+                    color: colors.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (entries.isNotEmpty)
+                Text(
+                  '${formatGroupedInt(total)} kcal',
+                  style: text.labelS.copyWith(color: colors.text2),
+                ),
+            ],
+          ),
+          for (final e in entries)
+            AppearOnMount(
+              key: ValueKey('food-${e.id}'),
+              child: _FoodRow(entry: e, day: day),
+            ),
+          SizedBox(height: space.space2),
+          _AddMealRow(
+            label: 'Add $meal',
+            onTap: () => FoodEntrySheet.show(context, day: day),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dashed "Add" row at the foot of each meal card. 48 px hit area, the
+/// dashed outline drawn inside it.
+class _AddMealRow extends StatelessWidget {
+  const _AddMealRow({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(radius.chip),
+        child: SizedBox(
+          height: 48,
+          child: CustomPaint(
+            painter: _DashedBorderPainter(
+              color: colors.line,
+              radius: radius.chip,
+            ),
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.plus, size: 14, color: colors.text2),
+                  SizedBox(width: space.space2),
+                  Text(
+                    label,
+                    style: text.label.copyWith(color: colors.text2),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(0.5, 0.5, size.width - 1, size.height - 1);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        final end = (d + _dashLength).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(d, end), paint);
+        d += _dashLength + _dashGap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) =>
+      old.color != color || old.radius != radius;
+}
+
+// ---------------------------------------------------------------------------
 // Food entry row
 // ---------------------------------------------------------------------------
 
@@ -634,7 +784,6 @@ class _FoodRow extends ConsumerWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
 
     final macros = <String>[
       if (entry.proteinG != null) 'P ${_trim(entry.proteinG!)}g',
@@ -642,49 +791,53 @@ class _FoodRow extends ConsumerWidget {
       if (entry.fatG != null) 'F ${_trim(entry.fatG!)}g',
     ];
 
-    return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(radius.radiusMd),
-      child: InkWell(
-        onTap: () => FoodEntrySheet.show(context, day: day, existing: entry),
-        borderRadius: BorderRadius.circular(radius.radiusMd),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space4,
-            vertical: space.space3,
-          ),
-          child: Row(
-            children: [
-              Expanded(
+    return Container(
+      margin: EdgeInsets.only(top: space.space3),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: colors.surface2)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () => FoodEntrySheet.show(context, day: day, existing: entry),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: space.space1),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       entry.name,
-                      style: text.rowTitle.copyWith(color: colors.ink),
+                      style: text.body.copyWith(
+                        color: colors.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    SizedBox(height: 2),
-                    Text(
-                      [
-                        entry.meal[0].toUpperCase() + entry.meal.substring(1),
-                        if (macros.isNotEmpty) macros.join(' · '),
-                      ].join(' · '),
-                      style: text.caption.copyWith(color: colors.muted),
-                    ),
+                    if (macros.isNotEmpty)
+                      Text(
+                        macros.join(' · '),
+                        style: text.small.copyWith(
+                          color: colors.text2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                   ],
                 ),
               ),
-              Text(
-                '${entry.kcal} kcal',
-                style: text.body.copyWith(color: colors.food),
-              ),
-              IconButton(
-                icon: Icon(LucideIcons.trash2, color: colors.alert, size: 18),
-                onPressed: () => _delete(context, ref),
-              ),
-            ],
+            ),
           ),
-        ),
+          Text(
+            '${entry.kcal}',
+            style: text.bodyM.copyWith(
+              color: colors.ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          IconButton(
+            icon: Icon(LucideIcons.trash2, color: colors.alert, size: 18),
+            onPressed: () => _delete(context, ref),
+          ),
+        ],
       ),
     );
   }
