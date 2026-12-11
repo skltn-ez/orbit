@@ -32,7 +32,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -47,8 +47,10 @@ class AppDatabase extends _$AppDatabase {
         for (final e in entities.whereType<TableInfo>()) {
           // app_meta exists since v1; category_budgets is created by the
           // v3 step below, the plan tables by the v4 step and the to-do /
-          // step tables by the v5 step and app_settings by the v6 step, so
-          // a v1->v6 upgrade doesn't create them twice.
+          // step tables by the v5 step, app_settings by the v6 step and the
+          // habits table by the v7 step (its two pause columns arrive with
+          // the table, not as a later addColumn), so a v1->v7 upgrade
+          // doesn't create them twice.
           if (e.actualTableName != appMeta.actualTableName &&
               e.actualTableName != categoryBudgets.actualTableName &&
               e.actualTableName != planItems.actualTableName &&
@@ -56,7 +58,8 @@ class AppDatabase extends _$AppDatabase {
               e.actualTableName != todos.actualTableName &&
               e.actualTableName != habitSteps.actualTableName &&
               e.actualTableName != habitStepLogs.actualTableName &&
-              e.actualTableName != appSettings.actualTableName) {
+              e.actualTableName != appSettings.actualTableName &&
+              e.actualTableName != habits.actualTableName) {
             await m.createTable(e);
           }
         }
@@ -72,6 +75,12 @@ class AppDatabase extends _$AppDatabase {
           if (identical(e, idxHabitStepLogsHabitDay)) continue;
           await m.create(e);
         }
+        // Habits are created here in their v2 shape (no pause columns);
+        // the v7 step below adds paused_from/paused_until when the target
+        // version asks for them, so a v1->v2 upgrade stops at v2 shape.
+        await m.database.customStatement(
+          "CREATE TABLE \"habits\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL, \"icon\" TEXT NULL, \"kind\" TEXT NOT NULL, \"target\" INTEGER NULL, \"unit\" TEXT NULL, \"schedule_mask\" INTEGER NOT NULL DEFAULT 127, \"sort_order\" INTEGER NOT NULL DEFAULT 0, \"created_at\" INTEGER NOT NULL, \"archived_at\" INTEGER NULL, CHECK (kind IN ('check', 'count', 'duration')))",
+        );
         await _seedDefaultMoneyCategories();
       }
       if (from < 3 && to >= 3) {
@@ -102,6 +111,12 @@ class AppDatabase extends _$AppDatabase {
         // v6 adds app_settings (additive only — the Appearance theme lives
         // here so a backup carries it).
         await m.createTable(appSettings);
+      }
+      if (from < 7 && to >= 7) {
+        // v7 adds the habit pause window (two nullable day keys; existing
+        // rows stay unpaused).
+        await m.addColumn(habits, habits.pausedFrom);
+        await m.addColumn(habits, habits.pausedUntil);
       }
     },
     beforeOpen: (details) async {

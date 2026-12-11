@@ -26,6 +26,11 @@ class Habits extends Table {
   IntColumn get createdAt => integer()();
   IntColumn get archivedAt => integer().nullable()();
 
+  /// Pause window as Kathmandu 'YYYY-MM-DD' day keys (both inclusive), or
+  /// null. Added in schema v7; a paused day does not count in the engine.
+  TextColumn get pausedFrom => text().nullable()();
+  TextColumn get pausedUntil => text().nullable()();
+
   @override
   List<String> get customConstraints => [
     "CHECK (kind IN ('check', 'count', 'duration'))",

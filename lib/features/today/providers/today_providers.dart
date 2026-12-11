@@ -23,11 +23,7 @@ enum HeroDayState {
 
 /// One strip cell: the day key, its 2-letter weekday label and its fill.
 class HeroDay {
-  const HeroDay({
-    required this.day,
-    required this.label,
-    required this.state,
-  });
+  const HeroDay({required this.day, required this.label, required this.state});
 
   /// 'YYYY-MM-DD' in Kathmandu time.
   final String day;
@@ -117,7 +113,13 @@ TodayHero computeTodayHero({
         state = HeroDayState.partial;
       }
     }
-    days.add(HeroDay(day: day, label: _shortWeekdays[weekdayOf(day) - 1], state: state));
+    days.add(
+      HeroDay(
+        day: day,
+        label: _shortWeekdays[weekdayOf(day) - 1],
+        state: state,
+      ),
+    );
   }
 
   return TodayHero(
@@ -225,6 +227,8 @@ final todayHeroProvider = StreamProvider<TodayHero>((ref) {
               createdAtMs: habit.createdAt,
               archivedAtMs: habit.archivedAt,
               hasSteps: withSteps.contains(habit.id),
+              pausedFrom: habit.pausedFrom,
+              pausedUntil: habit.pausedUntil,
             ),
         ],
         logsByHabit: logsByHabit,

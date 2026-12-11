@@ -140,6 +140,29 @@ void main() {
     expect(emissions.last.done, 2);
   });
 
+  test('paused habits leave the board and the summary', () async {
+    final pausedId = await addHabit(name: 'Travel');
+    final activeId = await addHabit(name: 'Read');
+    await repo.pauseHabit(pausedId, '2026-03-10', '2026-03-20');
+    await repo.upsertHabitLog(habitId: activeId, day: today, value: 1);
+
+    final summary = await container.read(todayHabitsSummaryProvider.future);
+    expect(summary.scheduled, 1);
+    expect(summary.done, 1);
+
+    final board = await container.read(todayHabitBoardProvider.future);
+    expect(board.scheduled.map((h) => h.id), [activeId]);
+    expect(board.paused.map((h) => h.id), [pausedId]);
+    expect(board.unscheduled, isEmpty);
+
+    // Resuming puts it back on the board.
+    await repo.resumeHabit(pausedId);
+    await pumpEventQueue();
+    final board2 = await container.read(todayHabitBoardProvider.future);
+    expect(board2.paused, isEmpty);
+    expect(board2.scheduled.map((h) => h.id), contains(pausedId));
+  });
+
   test('todayHabitsSummaryProvider respects schedule masks', () async {
     // Habit scheduled Mon/Wed/Fri only; today is Wednesday -> scheduled.
     final wed = await addHabit(name: 'MWF', mask: 1 | 4 | 16);

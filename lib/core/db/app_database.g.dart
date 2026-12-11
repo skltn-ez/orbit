@@ -319,6 +319,28 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _pausedFromMeta = const VerificationMeta(
+    'pausedFrom',
+  );
+  @override
+  late final GeneratedColumn<String> pausedFrom = GeneratedColumn<String>(
+    'paused_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pausedUntilMeta = const VerificationMeta(
+    'pausedUntil',
+  );
+  @override
+  late final GeneratedColumn<String> pausedUntil = GeneratedColumn<String>(
+    'paused_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -331,6 +353,8 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     sortOrder,
     createdAt,
     archivedAt,
+    pausedFrom,
+    pausedUntil,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -410,6 +434,21 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
       );
     }
+    if (data.containsKey('paused_from')) {
+      context.handle(
+        _pausedFromMeta,
+        pausedFrom.isAcceptableOrUnknown(data['paused_from']!, _pausedFromMeta),
+      );
+    }
+    if (data.containsKey('paused_until')) {
+      context.handle(
+        _pausedUntilMeta,
+        pausedUntil.isAcceptableOrUnknown(
+          data['paused_until']!,
+          _pausedUntilMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -459,6 +498,14 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         DriftSqlType.int,
         data['${effectivePrefix}archived_at'],
       ),
+      pausedFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paused_from'],
+      ),
+      pausedUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}paused_until'],
+      ),
     );
   }
 
@@ -479,6 +526,11 @@ class Habit extends DataClass implements Insertable<Habit> {
   final int sortOrder;
   final int createdAt;
   final int? archivedAt;
+
+  /// Pause window as Kathmandu 'YYYY-MM-DD' day keys (both inclusive), or
+  /// null. Added in schema v7; a paused day does not count in the engine.
+  final String? pausedFrom;
+  final String? pausedUntil;
   const Habit({
     required this.id,
     required this.name,
@@ -490,6 +542,8 @@ class Habit extends DataClass implements Insertable<Habit> {
     required this.sortOrder,
     required this.createdAt,
     this.archivedAt,
+    this.pausedFrom,
+    this.pausedUntil,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -512,6 +566,12 @@ class Habit extends DataClass implements Insertable<Habit> {
     if (!nullToAbsent || archivedAt != null) {
       map['archived_at'] = Variable<int>(archivedAt);
     }
+    if (!nullToAbsent || pausedFrom != null) {
+      map['paused_from'] = Variable<String>(pausedFrom);
+    }
+    if (!nullToAbsent || pausedUntil != null) {
+      map['paused_until'] = Variable<String>(pausedUntil);
+    }
     return map;
   }
 
@@ -531,6 +591,12 @@ class Habit extends DataClass implements Insertable<Habit> {
       archivedAt: archivedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(archivedAt),
+      pausedFrom: pausedFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedFrom),
+      pausedUntil: pausedUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pausedUntil),
     );
   }
 
@@ -550,6 +616,8 @@ class Habit extends DataClass implements Insertable<Habit> {
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       archivedAt: serializer.fromJson<int?>(json['archivedAt']),
+      pausedFrom: serializer.fromJson<String?>(json['pausedFrom']),
+      pausedUntil: serializer.fromJson<String?>(json['pausedUntil']),
     );
   }
   @override
@@ -566,6 +634,8 @@ class Habit extends DataClass implements Insertable<Habit> {
       'sortOrder': serializer.toJson<int>(sortOrder),
       'createdAt': serializer.toJson<int>(createdAt),
       'archivedAt': serializer.toJson<int?>(archivedAt),
+      'pausedFrom': serializer.toJson<String?>(pausedFrom),
+      'pausedUntil': serializer.toJson<String?>(pausedUntil),
     };
   }
 
@@ -580,6 +650,8 @@ class Habit extends DataClass implements Insertable<Habit> {
     int? sortOrder,
     int? createdAt,
     Value<int?> archivedAt = const Value.absent(),
+    Value<String?> pausedFrom = const Value.absent(),
+    Value<String?> pausedUntil = const Value.absent(),
   }) => Habit(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -591,6 +663,8 @@ class Habit extends DataClass implements Insertable<Habit> {
     sortOrder: sortOrder ?? this.sortOrder,
     createdAt: createdAt ?? this.createdAt,
     archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
+    pausedFrom: pausedFrom.present ? pausedFrom.value : this.pausedFrom,
+    pausedUntil: pausedUntil.present ? pausedUntil.value : this.pausedUntil,
   );
   Habit copyWithCompanion(HabitsCompanion data) {
     return Habit(
@@ -608,6 +682,12 @@ class Habit extends DataClass implements Insertable<Habit> {
       archivedAt: data.archivedAt.present
           ? data.archivedAt.value
           : this.archivedAt,
+      pausedFrom: data.pausedFrom.present
+          ? data.pausedFrom.value
+          : this.pausedFrom,
+      pausedUntil: data.pausedUntil.present
+          ? data.pausedUntil.value
+          : this.pausedUntil,
     );
   }
 
@@ -623,7 +703,9 @@ class Habit extends DataClass implements Insertable<Habit> {
           ..write('scheduleMask: $scheduleMask, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
-          ..write('archivedAt: $archivedAt')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('pausedFrom: $pausedFrom, ')
+          ..write('pausedUntil: $pausedUntil')
           ..write(')'))
         .toString();
   }
@@ -640,6 +722,8 @@ class Habit extends DataClass implements Insertable<Habit> {
     sortOrder,
     createdAt,
     archivedAt,
+    pausedFrom,
+    pausedUntil,
   );
   @override
   bool operator ==(Object other) =>
@@ -654,7 +738,9 @@ class Habit extends DataClass implements Insertable<Habit> {
           other.scheduleMask == this.scheduleMask &&
           other.sortOrder == this.sortOrder &&
           other.createdAt == this.createdAt &&
-          other.archivedAt == this.archivedAt);
+          other.archivedAt == this.archivedAt &&
+          other.pausedFrom == this.pausedFrom &&
+          other.pausedUntil == this.pausedUntil);
 }
 
 class HabitsCompanion extends UpdateCompanion<Habit> {
@@ -668,6 +754,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
   final Value<int> sortOrder;
   final Value<int> createdAt;
   final Value<int?> archivedAt;
+  final Value<String?> pausedFrom;
+  final Value<String?> pausedUntil;
   const HabitsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
@@ -679,6 +767,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.sortOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.pausedFrom = const Value.absent(),
+    this.pausedUntil = const Value.absent(),
   });
   HabitsCompanion.insert({
     this.id = const Value.absent(),
@@ -691,6 +781,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.sortOrder = const Value.absent(),
     required int createdAt,
     this.archivedAt = const Value.absent(),
+    this.pausedFrom = const Value.absent(),
+    this.pausedUntil = const Value.absent(),
   }) : name = Value(name),
        kind = Value(kind),
        createdAt = Value(createdAt);
@@ -705,6 +797,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Expression<int>? sortOrder,
     Expression<int>? createdAt,
     Expression<int>? archivedAt,
+    Expression<String>? pausedFrom,
+    Expression<String>? pausedUntil,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -717,6 +811,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       if (sortOrder != null) 'sort_order': sortOrder,
       if (createdAt != null) 'created_at': createdAt,
       if (archivedAt != null) 'archived_at': archivedAt,
+      if (pausedFrom != null) 'paused_from': pausedFrom,
+      if (pausedUntil != null) 'paused_until': pausedUntil,
     });
   }
 
@@ -731,6 +827,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Value<int>? sortOrder,
     Value<int>? createdAt,
     Value<int?>? archivedAt,
+    Value<String?>? pausedFrom,
+    Value<String?>? pausedUntil,
   }) {
     return HabitsCompanion(
       id: id ?? this.id,
@@ -743,6 +841,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt ?? this.createdAt,
       archivedAt: archivedAt ?? this.archivedAt,
+      pausedFrom: pausedFrom ?? this.pausedFrom,
+      pausedUntil: pausedUntil ?? this.pausedUntil,
     );
   }
 
@@ -779,6 +879,12 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     if (archivedAt.present) {
       map['archived_at'] = Variable<int>(archivedAt.value);
     }
+    if (pausedFrom.present) {
+      map['paused_from'] = Variable<String>(pausedFrom.value);
+    }
+    if (pausedUntil.present) {
+      map['paused_until'] = Variable<String>(pausedUntil.value);
+    }
     return map;
   }
 
@@ -794,7 +900,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
           ..write('scheduleMask: $scheduleMask, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
-          ..write('archivedAt: $archivedAt')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('pausedFrom: $pausedFrom, ')
+          ..write('pausedUntil: $pausedUntil')
           ..write(')'))
         .toString();
   }
@@ -6670,6 +6778,8 @@ typedef $$HabitsTableCreateCompanionBuilder =
       Value<int> sortOrder,
       required int createdAt,
       Value<int?> archivedAt,
+      Value<String?> pausedFrom,
+      Value<String?> pausedUntil,
     });
 typedef $$HabitsTableUpdateCompanionBuilder =
     HabitsCompanion Function({
@@ -6683,6 +6793,8 @@ typedef $$HabitsTableUpdateCompanionBuilder =
       Value<int> sortOrder,
       Value<int> createdAt,
       Value<int?> archivedAt,
+      Value<String?> pausedFrom,
+      Value<String?> pausedUntil,
     });
 
 final class $$HabitsTableReferences
@@ -6800,6 +6912,16 @@ class $$HabitsTableFilterComposer
 
   ColumnFilters<int> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pausedFrom => $composableBuilder(
+    column: $table.pausedFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pausedUntil => $composableBuilder(
+    column: $table.pausedUntil,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6937,6 +7059,16 @@ class $$HabitsTableOrderingComposer
     column: $table.archivedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get pausedFrom => $composableBuilder(
+    column: $table.pausedFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pausedUntil => $composableBuilder(
+    column: $table.pausedUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$HabitsTableAnnotationComposer
@@ -6979,6 +7111,16 @@ class $$HabitsTableAnnotationComposer
 
   GeneratedColumn<int> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pausedFrom => $composableBuilder(
+    column: $table.pausedFrom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pausedUntil => $composableBuilder(
+    column: $table.pausedUntil,
     builder: (column) => column,
   );
 
@@ -7100,6 +7242,8 @@ class $$HabitsTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int?> archivedAt = const Value.absent(),
+                Value<String?> pausedFrom = const Value.absent(),
+                Value<String?> pausedUntil = const Value.absent(),
               }) => HabitsCompanion(
                 id: id,
                 name: name,
@@ -7111,6 +7255,8 @@ class $$HabitsTableTableManager
                 sortOrder: sortOrder,
                 createdAt: createdAt,
                 archivedAt: archivedAt,
+                pausedFrom: pausedFrom,
+                pausedUntil: pausedUntil,
               ),
           createCompanionCallback:
               ({
@@ -7124,6 +7270,8 @@ class $$HabitsTableTableManager
                 Value<int> sortOrder = const Value.absent(),
                 required int createdAt,
                 Value<int?> archivedAt = const Value.absent(),
+                Value<String?> pausedFrom = const Value.absent(),
+                Value<String?> pausedUntil = const Value.absent(),
               }) => HabitsCompanion.insert(
                 id: id,
                 name: name,
@@ -7135,6 +7283,8 @@ class $$HabitsTableTableManager
                 sortOrder: sortOrder,
                 createdAt: createdAt,
                 archivedAt: archivedAt,
+                pausedFrom: pausedFrom,
+                pausedUntil: pausedUntil,
               ),
           withReferenceMapper: (p0) => p0
               .map(

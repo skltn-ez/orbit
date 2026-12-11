@@ -50,7 +50,7 @@ void main() {
   BackupService makeService() => BackupService(
     documentsDirectory: tempDir,
     databaseFileName: 'orbit.sqlite',
-    schemaVersion: 6,
+    schemaVersion: 7,
     nowMs: () => safetyStamp += 1000,
     reopenDatabase: () async {
       reopenCalls++;
@@ -237,7 +237,7 @@ void main() {
         if (await snap.exists()) await snap.delete();
       });
       // The snapshot passes the same validation a picked file would.
-      await validateBackupFile(snap.path, currentSchemaVersion: 6);
+      await validateBackupFile(snap.path, currentSchemaVersion: 7);
     });
 
     test('runBackupExport saves bytes, stamps last-backup, cleans temp',
@@ -340,7 +340,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 6);
+      expect((uv.data.values.first as num).toInt(), 7);
       // v2 rows survived.
       final habits = await migrated.select(migrated.habits).get();
       expect(habits.map((h) => h.name), contains('Old habit'));
@@ -403,7 +403,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 6);
+      expect((uv.data.values.first as num).toInt(), 7);
       // The v4 rows survived the swap + migration.
       expect(
         (await migrated.select(migrated.habits).get()).map((h) => h.name),
@@ -419,9 +419,9 @@ void main() {
       expect(await migrated.select(migrated.habitStepLogs).get(), isEmpty);
     });
 
-    test('v5-schema backup migrates to v6 and keeps its data', () async {
+    test('v5-schema backup migrates to v7 and keeps its data', () async {
       // A real v5 file: generated v5 schema + rows in the v5 tables, then
-      // VACUUM INTO. Restoring it must migrate to v6 and keep everything.
+      // VACUUM INTO. Restoring it must migrate to v7 and keep everything.
       final verifier = SchemaVerifier(generated.GeneratedHelper());
       final schema = await verifier.schemaAt(5);
       final v5File = File(p.join(tempDir.path, 'v5-backup.db'));
@@ -444,7 +444,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 6);
+      expect((uv.data.values.first as num).toInt(), 7);
       // The v5 rows survived the swap + migration.
       expect(
         (await migrated.select(migrated.habits).get()).map((h) => h.name),
@@ -468,6 +468,77 @@ void main() {
         (await migrated.select(migrated.appSettings).getSingle()).value,
         'gruvbox',
       );
+    });
+
+    test('v6-schema backup migrates to v7 and keeps its data', () async {
+      // A real v6 file: generated v6 schema + rows in every v6 table the
+      // pause change touches, then VACUUM INTO. Restoring it must validate,
+      // migrate to v7 and keep every row with the pause columns null.
+      final verifier = SchemaVerifier(generated.GeneratedHelper());
+      final schema = await verifier.schemaAt(6);
+      final v6File = File(p.join(tempDir.path, 'v6-backup.db'));
+      final raw = schema.rawDatabase;
+      raw.execute(
+        "INSERT INTO habits (name, kind, schedule_mask, sort_order, "
+        "created_at) VALUES ('Old habit', 'check', 127, 0, 1600000000000)",
+      );
+      raw.execute(
+        "INSERT INTO habit_logs (habit_id, day, value, created_at) "
+        "VALUES (1, '2026-03-10', 1, 1600000000000)",
+      );
+      raw.execute(
+        "INSERT INTO todos (title, created_at, sort_order) "
+        "VALUES ('Old todo', 1600000000000, 0)",
+      );
+      raw.execute(
+        "INSERT INTO habit_steps (habit_id, title, sort_order) "
+        "VALUES (1, 'Old step', 0)",
+      );
+      raw.execute(
+        "INSERT INTO habit_step_logs (step_id, habit_id, day, created_at) "
+        "VALUES (1, 1, '2026-03-10', 1600000000000)",
+      );
+      raw.execute(
+        "INSERT INTO app_settings (key, value) "
+        "VALUES ('theme.preset', 'catppuccin')",
+      );
+      raw.execute("VACUUM INTO '${v6File.path.replaceAll("'", "''")}'");
+      schema.close();
+
+      await seedAll(db);
+      await makeService().restoreFromFile(backupFile: v6File, db: db);
+      final migrated = reopened!;
+
+      final uv = await migrated
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect((uv.data.values.first as num).toInt(), 7);
+      // The v6 rows survived the swap + migration.
+      final habits = await migrated.select(migrated.habits).get();
+      expect(habits.map((h) => h.name), contains('Old habit'));
+      expect(
+        (await migrated.select(migrated.habitLogs).get()).map((l) => l.day),
+        contains('2026-03-10'),
+      );
+      expect(
+        (await migrated.select(migrated.todos).get()).map((t) => t.title),
+        contains('Old todo'),
+      );
+      expect(
+        (await migrated.select(migrated.habitSteps).get())
+            .map((s) => s.title),
+        contains('Old step'),
+      );
+      expect(await migrated.select(migrated.habitStepLogs).get(), isNotEmpty);
+      expect(
+        (await migrated.select(migrated.appSettings).getSingle()).value,
+        'catppuccin',
+      );
+      // The v7 columns exist and every restored habit is unpaused.
+      for (final habit in habits) {
+        expect(habit.pausedFrom, isNull);
+        expect(habit.pausedUntil, isNull);
+      }
     });
 
     test('rejects a file claiming v6 without app_settings', () async {

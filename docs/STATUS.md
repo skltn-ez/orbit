@@ -4,6 +4,22 @@ Update this file at the end of every session. Newest state on top.
 
 ## Current phase & branch
 
+- Habit pause — **done**, shipped as v0.18.0 (`0.18.0+26`) via
+  `ship/habit-pause` (merges `feat/habit-pause`): schema v7 adds nullable
+  `paused_from`/`paused_until` day keys on `habits` (additive migration
+  only). A paused day behaves like an unscheduled day — streaks survive
+  travel/illness trips, completion rates/strength/heatmap skip the
+  window, and Today shows paused habits under a collapsed muted
+  "Paused (n)" group with no check action. Pause/resume lives on the
+  habit detail screen ("Pause habit…" sheet with from/until pickers,
+  open-ended bounds, resume now). Logs on paused days are kept but earn
+  nothing. DECISIONS #36. Review fixes on the way out: regenerated the
+  v7 schema verification file (wrong codegen artifact), fuller v6
+  migration + v6-backup-restore tests, engine edge-case tests (strength,
+  steps habits, future/end-today pauses, non-daily schedules), widget
+  tests for the Paused section and pause sheet, lucide icon in the
+  sheet. Next: Sira uses Orbit daily for 3-4 days, no new features.
+
 - Update-available banner — **done**, shipped as v0.17.0
   (`0.17.0+25`) via `ship/update-banner` (merges
   `feat/update-banner`): Orbit checks GitHub Releases of
@@ -120,7 +136,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.16.0`.
+- Last tag `v0.18.0`.
 
 ## Done
 

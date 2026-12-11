@@ -33,12 +33,16 @@ class HabitTile extends ConsumerWidget {
     required this.habit,
     required this.day,
     this.log,
+    this.paused = false,
     super.key,
   });
 
   final Habit habit;
   final String day;
   final HabitLog? log;
+
+  /// Paused today: shown muted under "Paused", no check action (#36).
+  final bool paused;
 
   /// Vertical row padding from the approved mockup.
   static const double rowPadding = 14;
@@ -94,12 +98,7 @@ class HabitTile extends ConsumerWidget {
       return;
     }
     // Count and duration: the sheet sets an exact value.
-    await HabitLogSheet.show(
-      context,
-      habit: habit,
-      day: day,
-      existingLog: log,
-    );
+    await HabitLogSheet.show(context, habit: habit, day: day, existingLog: log);
   }
 
   void _openDetail(BuildContext context) => context.push('/habit/${habit.id}');
@@ -120,15 +119,18 @@ class HabitTile extends ConsumerWidget {
     final stepsPending = !stepsState.hasValue;
     final target = habit.target ?? 0;
     final checkedToday = log?.value ?? 0;
-    final doneBlock = done || (hasSteps && target > 0 && checkedToday >= target);
+    final doneBlock =
+        !paused && (done || (hasSteps && target > 0 && checkedToday >= target));
 
-    final caption = _caption(
-      done: doneBlock,
-      hasSteps: hasSteps,
-      streak: streak,
-      checkedToday: checkedToday,
-      target: target,
-    );
+    final caption = paused
+        ? 'Paused'
+        : _caption(
+            done: doneBlock,
+            hasSteps: hasSteps,
+            streak: streak,
+            checkedToday: checkedToday,
+            target: target,
+          );
 
     return PopOnChange(
       trigger: done,
@@ -145,7 +147,7 @@ class HabitTile extends ConsumerWidget {
             type: MaterialType.transparency,
             child: InkWell(
               onTap: () => _openDetail(context),
-              onLongPress: stepsPending
+              onLongPress: paused || stepsPending
                   ? null
                   : () => hasSteps
                         ? StepsSheet.show(context, habit: habit, day: day)
@@ -182,9 +184,7 @@ class HabitTile extends ConsumerWidget {
                           Text(
                             caption,
                             style: text.caption.copyWith(
-                              color: doneBlock
-                                  ? colors.onBlock
-                                  : colors.muted,
+                              color: doneBlock ? colors.onBlock : colors.muted,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -207,7 +207,8 @@ class HabitTile extends ConsumerWidget {
                       ringWidth: ringWidth,
                       done: doneBlock,
                       hasSteps: hasSteps,
-                      onTap: stepsPending
+                      semanticLabel: paused ? 'Paused' : null,
+                      onTap: paused || stepsPending
                           ? null
                           : () => _onAction(
                               context,
@@ -269,6 +270,7 @@ class _ActionButton extends StatelessWidget {
     required this.done,
     required this.hasSteps,
     required this.onTap,
+    this.semanticLabel,
   });
 
   final int habitId;
@@ -280,6 +282,10 @@ class _ActionButton extends StatelessWidget {
 
   /// Steps habits always open the checklist sheet.
   final bool hasSteps;
+
+  /// Overrides the a11y label (paused rows announce "Paused", not an
+  /// action they cannot perform).
+  final String? semanticLabel;
 
   final VoidCallback? onTap;
 
@@ -295,7 +301,9 @@ class _ActionButton extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: done ? 'Undo' : (hasSteps ? 'Open checklist' : 'Complete'),
+      label:
+          semanticLabel ??
+          (done ? 'Undo' : (hasSteps ? 'Open checklist' : 'Complete')),
       child: Material(
         color: done ? colors.onBlock : colors.surface,
         shape: CircleBorder(

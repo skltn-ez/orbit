@@ -133,6 +133,28 @@ class HabitRepository {
     );
   }
 
+  /// Pause [id] between [fromDay] and [untilDay] (inclusive day keys).
+  /// A null bound means open-ended on that side. Logs on paused days stay
+  /// but earn nothing (DECISIONS #36).
+  Future<void> pauseHabit(int id, String? fromDay, String? untilDay) {
+    return (_db.update(_db.habits)..where((t) => t.id.equals(id))).write(
+      HabitsCompanion(
+        pausedFrom: Value<String?>(fromDay),
+        pausedUntil: Value<String?>(untilDay),
+      ),
+    );
+  }
+
+  /// Resume [id] now: the pause window is cleared entirely.
+  Future<void> resumeHabit(int id) {
+    return (_db.update(_db.habits)..where((t) => t.id.equals(id))).write(
+      const HabitsCompanion(
+        pausedFrom: Value<String?>(null),
+        pausedUntil: Value<String?>(null),
+      ),
+    );
+  }
+
   /// Hard delete — habit_logs rows cascade.
   Future<void> deleteHabit(int id) {
     return (_db.delete(_db.habits)..where((t) => t.id.equals(id))).go();

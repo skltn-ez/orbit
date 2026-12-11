@@ -13,6 +13,53 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-11 — Devin — ship/habit-pause
+
+- Task: review, fix and ship `feat/habit-pause` (cf0180e, schema v7) as
+  v0.18.0 (0.18.0+26). Branch `ship/habit-pause` off
+  `origin/feat/habit-pause` (based on v0.17.0 / 3bd5b98).
+- Changed (review fixes, small commits):
+  - `test/drift/generated/schema.dart/schema_v7.dart` held the full
+    `DatabaseAtV7` codegen instead of the schema-verification TableInfo
+    form; regenerated via `drift_dev schema generate` (make-migrations
+    output was already reproducible).
+  - `test/drift/v7_migration_test.dart` now seeds a real v6 dataset
+    (two habits incl. a steps habit, logs, step logs, to-do, both
+    app_settings rows) and proves every row survives with
+    `paused_*` null.
+  - `test/features/backup/backup_test.dart` gained a real v6 backup
+    restore test (validate -> migrate to user_version 7 -> rows kept,
+    unpaused).
+  - `test/features/habits/habit_engine_test.dart` gained a table-driven
+    `isPausedDay`/`isScheduledDay` case list plus strength exclusion,
+    full-window pause, pause ending today, future pause, steps-habit
+    credit and pause over a non-daily schedule.
+  - `test/features/habits/habit_screens_test.dart` gained widget tests
+    for the collapsed "Paused (n)" section and the pause sheet
+    (save window + resume).
+  - `habit_pause_sheet.dart`: Material `Icons.close` -> `LucideIcons.x`
+    (lucide-only convention).
+  - `habit_tile.dart`: a paused row's action announced "Complete" to
+    screen readers while its tap was dead; it now announces "Paused".
+  - Version bump 0.18.0+26; update-checker fixtures moved to 0.19.0 as
+    the "newer release" (the dismissed-until-newer test now uses 0.20.0).
+- Commits: see git log (ship/habit-pause).
+- Checks: analyze clean - 673 tests passed, 1 skipped - check.ps1
+  (analyze + tests + release build + adb install -r) OVERALL PASS.
+- Notes / assumptions: coachContext sends aggregates only, so no pause
+  dates leave the phone (nothing new is sent). Paused days behave like
+  unscheduled days per DECISIONS #36; logs kept but earn nothing. The
+  pause sheet's date picker anchors on the injected today; an
+  other-timezone device still records the picked calendar date.
+
+## 2026-12-09 — Buffy (Freebuff) — feat/habit-pause
+
+- Task: add a pause for habits so Sira can pause for travel/illness without losing data or streaks.
+- Changed: schema v7 (`paused_from`/`paused_until` on habits, migration + dumps + v7 test); engine `isPausedDay` folded into `isScheduledDay`; repository `pauseHabit`/`resumeHabit`; pause fields threaded through habit/insights/today/log-sheet mappings; Today "Paused (n)" collapsed section (muted, no check); habit detail "Pause habit…" menu + pause sheet (from/until date pickers, resume now) + "Paused …" note; DECISIONS #36.
+- Commits: see git log (feat/habit-pause).
+- Checks: analyze clean · drift + engine + provider tests green · full test run before push (see report).
+- Notes / assumptions: paused days excluded from streaks/rates/heatmap/hero; logs on paused days kept but earn nothing; backup needs no change (columns ride along, v6 backups migrate on reopen). No version bump (Devin ships), no APK build.
+
 ## 2026-12-09 — Devin — ship/update-banner
 
 - Task: review, fix and ship the "Update available" banner
