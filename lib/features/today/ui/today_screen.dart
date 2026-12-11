@@ -87,14 +87,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     );
   }
 
-  /// Mirrors the scroll offset into [orbitTodayScrollOffset] and flips
-  /// [orbitCollapse] past [orbitCollapseThreshold]. Only the outer list
-  /// reports (`depth == 0`).
+  /// Flips [orbitCollapse] past [orbitCollapseThreshold]. Only the outer
+  /// list reports (`depth == 0`).
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0) return false;
-    final pixels = notification.metrics.pixels;
-    orbitTodayScrollOffset.value = pixels;
-    final collapsed = pixels > orbitCollapseThreshold ? 1.0 : 0.0;
+    final collapsed = notification.metrics.pixels > orbitCollapseThreshold
+        ? 1.0
+        : 0.0;
     if (orbitCollapse.value != collapsed) {
       orbitCollapse.value = collapsed;
     }

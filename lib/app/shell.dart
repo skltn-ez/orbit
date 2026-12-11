@@ -11,12 +11,15 @@ import 'shell_state.dart';
 /// While the nav bar is dragged, [orbitTabPreview] holds the highlighted
 /// slot so the branch container can show that tab live; the real
 /// `goBranch` navigation only happens on release (or tap).
-class OrbitShell extends StatelessWidget {
+class OrbitShell extends StatefulWidget {
   const OrbitShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
   static const double _navInset = 16;
+
+  @override
+  State<OrbitShell> createState() => _OrbitShellState();
 
   /// Container for the branch navigators. Uses the drag-preview index when
   /// one is active so the body previews the tab under the finger.
@@ -35,9 +38,20 @@ class OrbitShell extends StatelessWidget {
       },
     );
   }
+}
+
+class _OrbitShellState extends State<OrbitShell> {
+  @override
+  void initState() {
+    super.initState();
+    // Fresh shell = fresh collapse state (the notifier is app-lifetime, so
+    // a new app instance must not inherit a collapsed header).
+    orbitCollapse.value = 0;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final navigationShell = widget.navigationShell;
     // Hide the floating nav bar while the keyboard is open: with
     // resizeToAvoidBottomInset the body shrinks, and without this guard
     // the bar would ride up and sit on top of the keyboard.
@@ -49,9 +63,9 @@ class OrbitShell extends StatelessWidget {
           Positioned.fill(child: navigationShell),
           if (!keyboardOpen)
             Positioned(
-              left: _navInset,
-              right: _navInset,
-              bottom: _navInset,
+              left: OrbitShell._navInset,
+              right: OrbitShell._navInset,
+              bottom: OrbitShell._navInset,
               child: OrbitNavBar(
                 // Always the committed index — the nav bar tracks the
                 // drag-preview slot internally and reports it via callbacks.
@@ -72,14 +86,9 @@ class OrbitShell extends StatelessWidget {
     );
   }
 
-  /// Commits a tab switch: resets the scroll-collapse driver (restoring it
-  /// when Today is still scrolled past the threshold) and navigates.
+  /// Commits a tab switch: resets the scroll-collapse driver and navigates.
   static void _commitTab(StatefulNavigationShell shell, int index) {
-    orbitCollapse.value =
-        index == OrbitTab.today.index &&
-            orbitTodayScrollOffset.value > orbitCollapseThreshold
-        ? 1
-        : 0;
+    orbitCollapse.value = 0;
     shell.goBranch(index, initialLocation: index == shell.currentIndex);
   }
 }
