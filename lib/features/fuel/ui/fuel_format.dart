@@ -38,3 +38,11 @@ String fuelLongDateLabel(String day) {
 String fuelGramsLabel(double grams) => grams == grams.roundToDouble()
     ? grams.toInt().toString()
     : grams.toStringAsFixed(1);
+
+/// Signed kg change for display: "+0.4 kg", "−0.4 kg" (U+2212), "0.0 kg".
+String fuelSignedKgLabel(int grams) {
+  final kg = grams / 1000;
+  if (kg.abs() < 0.05) return '0.0 kg';
+  final sign = kg > 0 ? '+' : '−';
+  return '$sign${kg.abs().toStringAsFixed(1)} kg';
+}

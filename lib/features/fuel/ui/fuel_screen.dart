@@ -17,7 +17,6 @@ import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../data/fuel_repository.dart';
 import '../providers/fuel_providers.dart';
-import '../engine/fuel_engine.dart';
 import 'food_entry_sheet.dart';
 import 'fuel_format.dart';
 import 'kcal_target_sheet.dart';
@@ -719,7 +718,7 @@ class _FoodRow extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Weight card
+// Weight card: latest weight, weekly delta, sparkline; tap opens history
 // ---------------------------------------------------------------------------
 
 class _WeightCard extends ConsumerWidget {
@@ -740,102 +739,78 @@ class _WeightCard extends ConsumerWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final radius = context.orbitRadius;
     final isToday = selectedDay == today;
     final dash = dashboard;
 
     return OrbitCard(
+      borderRadius: radius.card,
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space4,
+        vertical: space.space4,
+      ),
       onTap: () => context.push('/fuel/weight'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Weight',
-                  style: text.caption.copyWith(color: colors.muted),
-                ),
-              ),
-              Icon(
-                LucideIcons.chevronRight,
-                color: colors.muted,
-                size: 18,
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Weight', style: text.label.copyWith(color: colors.text2)),
+                SizedBox(height: space.space1 / 2),
+                if (isToday && dash?.latest != null) ...[
+                  Text(
+                    '${formatWeightKg(dash!.latest!.weightGrams)} kg',
+                    style: text.section.copyWith(color: colors.ink),
+                  ),
+                  SizedBox(height: space.space1 / 2),
+                  Text(
+                    dash.change7dGrams == null
+                        ? 'Weigh in daily for a trend.'
+                        : '${fuelSignedKgLabel(dash.change7dGrams!)} this week',
+                    style: text.caption.copyWith(color: colors.text2),
+                  ),
+                ] else if (isToday)
+                  TextButton(
+                    onPressed: () =>
+                        WeightSheet.show(context, day: selectedDay),
+                    child: Text(
+                      'Log weight',
+                      style: text.body.copyWith(color: colors.ink),
+                    ),
+                  )
+                else ...[
+                  Text(
+                    dayWeightGrams == null
+                        ? 'No weigh-in this day.'
+                        : '${formatWeightKg(dayWeightGrams!)} kg',
+                    style: text.section.copyWith(color: colors.ink),
+                  ),
+                  TextButton(
+                    onPressed: () => WeightSheet.show(
+                      context,
+                      day: selectedDay,
+                      existingGrams: dayWeightGrams,
+                    ),
+                    child: Text(
+                      dayWeightGrams == null ? 'Log weight' : 'Edit weight',
+                      style: text.caption.copyWith(color: colors.ink),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-          SizedBox(height: space.space2),
-          if (isToday) ...[
-            if (dash?.latest == null)
-              TextButton(
-                onPressed: () =>
-                    WeightSheet.show(context, day: selectedDay),
-                child: Text(
-                  'Log weight',
-                  style: text.body.copyWith(color: colors.food),
-                ),
-              )
-            else ...[
-              Text(
-                '${formatWeightKg(dash!.latest!.weightGrams)} kg',
-                style: text.heroNumber.copyWith(color: colors.ink),
-              ),
-              SizedBox(height: space.space1),
-              Text(
-                _changeCaption(dash),
-                style: text.caption.copyWith(color: colors.muted),
-              ),
-            ],
-            if (dash != null && dash.series30d.isNotEmpty) ...[
-              SizedBox(height: space.space3),
-              WeightChart(
-                points: dash.series30d,
-                movingAverage: movingAverageGrams(dash.series30d),
-                height: 64,
-              ),
-            ],
-          ] else ...[
-            if (dayWeightGrams == null)
-              Text(
-                'No weigh-in this day.',
-                style: text.body.copyWith(color: colors.muted),
-              )
-            else
-              Text(
-                '${formatWeightKg(dayWeightGrams!)} kg',
-                style: text.heroNumber.copyWith(color: colors.ink),
-              ),
-            SizedBox(height: space.space2),
-            TextButton(
-              onPressed: () => WeightSheet.show(
-                context,
-                day: selectedDay,
-                existingGrams: dayWeightGrams,
-              ),
-              child: Text(
-                dayWeightGrams == null ? 'Log weight' : 'Edit weight',
-                style: text.body.copyWith(color: colors.food),
-              ),
+          if (isToday && dash != null && dash.series30d.length > 1) ...[
+            SizedBox(width: space.space3),
+            Expanded(
+              child: WeightSparkline(points: dash.series30d),
             ),
           ],
+          SizedBox(width: space.space2),
+          Icon(LucideIcons.chevronRight, color: colors.text2, size: 16),
         ],
       ),
     );
-  }
-
-  String _changeCaption(WeightDashboard d) {
-    final parts = <String>[
-      if (d.change7dGrams != null)
-        '${_sign(d.change7dGrams!)} vs 7d ago',
-      if (d.change30dGrams != null)
-        '${_sign(d.change30dGrams!)} vs 30d ago',
-    ];
-    if (parts.isEmpty) return 'Weigh in daily for a trend.';
-    return parts.join(' · ');
-  }
-
-  static String _sign(int grams) {
-    final kg = grams / 1000;
-    final sign = kg > 0 ? '+' : '';
-    return '$sign${kg.toStringAsFixed(1)} kg';
   }
 }

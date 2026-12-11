@@ -132,3 +132,73 @@ class _WeightChartPainter extends CustomPainter {
       old.movingAverage != movingAverage ||
       old.lineColor != lineColor;
 }
+
+/// Tiny trend line for the Fuel weight card: one stroke in `accent`, no
+/// axes. Points are spread evenly across the width, ascending by day.
+class WeightSparkline extends StatelessWidget {
+  const WeightSparkline({required this.points, this.height = 44, super.key});
+
+  final List<WeightPoint> points;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _SparklinePainter(points: points, color: colors.accent),
+      ),
+    );
+  }
+}
+
+class _SparklinePainter extends CustomPainter {
+  _SparklinePainter({required this.points, required this.color});
+
+  final List<WeightPoint> points;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.length < 2) return;
+    var minG = points.first.weightGrams;
+    var maxG = points.first.weightGrams;
+    for (final p in points) {
+      if (p.weightGrams < minG) minG = p.weightGrams;
+      if (p.weightGrams > maxG) maxG = p.weightGrams;
+    }
+    // Flat series sits mid-height instead of dividing by zero.
+    final range = maxG == minG ? 1 : maxG - minG;
+
+    const inset = 2.0; // keeps round caps inside the box
+    final innerW = size.width - inset * 2;
+    final innerH = size.height - inset * 2;
+    final path = Path();
+    for (var i = 0; i < points.length; i++) {
+      final x = inset + i / (points.length - 1) * innerW;
+      final y = maxG == minG
+          ? size.height / 2
+          : inset + innerH - (points[i].weightGrams - minG) / range * innerH;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SparklinePainter old) =>
+      old.points != points || old.color != color;
+}
