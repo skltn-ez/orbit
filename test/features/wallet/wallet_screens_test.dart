@@ -378,8 +378,12 @@ void main() {
 
         expect(find.text('50% vs Feb'), findsOneWidget);
         final chipText = tester.widget<Text>(find.text('50% vs Feb'));
-        // Never coloured alert even when spending increased.
-        expect(chipText.style?.color, OrbitColors.dark.onBlock);
+        // Never coloured alert even when spending increased. Mono hero is a
+        // flat surface, so its on-block text is ink (not the dark onBlock).
+        expect(
+          chipText.style?.color,
+          OrbitColors.dark.onBlockFill(OrbitColors.dark.money),
+        );
         expect(
           find.descendant(
             of: find.byType(WalletSummaryCard),

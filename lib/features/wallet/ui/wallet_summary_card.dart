@@ -86,7 +86,7 @@ class WalletSummaryCard extends StatelessWidget {
           width: double.infinity,
           padding: EdgeInsets.all(pad),
           decoration: BoxDecoration(
-            color: colors.money,
+            color: colors.blockFill(colors.money),
             borderRadius: BorderRadius.circular(radius.radiusLg),
           ),
           child: Column(
@@ -94,7 +94,9 @@ class WalletSummaryCard extends StatelessWidget {
             children: [
               Text(
                 caption,
-                style: text.label.copyWith(color: colors.onBlock),
+                style: text.label.copyWith(
+                  color: colors.onBlockFill(colors.money),
+                ),
               ),
               SizedBox(height: compact ? space.space1 : space.space2),
               FittedBox(
@@ -104,14 +106,16 @@ class WalletSummaryCard extends StatelessWidget {
                   value: month.totals.expense,
                   format: (v) => formatPaisa(v.round()),
                   style: (compact ? text.blockNumber : text.heroNumber)
-                      .copyWith(color: colors.onBlock),
+                      .copyWith(color: colors.onBlockFill(colors.money)),
                 ),
               ),
               if (budgetLine != null) ...[
                 SizedBox(height: space.space1),
                 Text(
                   budgetLine,
-                  style: text.caption.copyWith(color: colors.onBlock),
+                  style: text.caption.copyWith(
+                    color: colors.onBlockFill(colors.money),
+                  ),
                 ),
               ],
               if (deltaRatio != null) ...[
@@ -125,9 +129,11 @@ class WalletSummaryCard extends StatelessWidget {
               SpendChart(
                 days: month.dailySpend,
                 height: compact ? 48 : 68,
-                barColor: colors.onBlock.withValues(alpha: 0.35),
+                barColor: colors
+                    .onBlockFill(colors.money)
+                    .withValues(alpha: 0.35),
                 highlightIndex: highlightIndex,
-                highlightColor: colors.onBlock,
+                highlightColor: colors.onBlockFill(colors.money),
                 gridColor: colors.blockTrack,
               ),
             ],
@@ -213,11 +219,13 @@ class _ComparisonPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: colors.onBlock),
+          Icon(icon, size: 13, color: colors.onBlockFill(colors.money)),
           SizedBox(width: space.space1),
           Text(
             '$pct% vs $previousMonthLabel',
-            style: text.caption.copyWith(color: colors.onBlock),
+            style: text.caption.copyWith(
+              color: colors.onBlockFill(colors.money),
+            ),
           ),
         ],
       ),

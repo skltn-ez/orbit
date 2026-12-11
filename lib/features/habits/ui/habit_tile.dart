@@ -140,7 +140,7 @@ class HabitTile extends ConsumerWidget {
           duration: OrbitMotion.of(context),
           curve: OrbitMotion.curve,
           decoration: BoxDecoration(
-            color: doneBlock ? colors.habit : colors.surface,
+            color: doneBlock ? colors.blockFill(colors.habit) : colors.surface,
             borderRadius: BorderRadius.circular(radius.radiusRow),
           ),
           child: Material(
@@ -175,7 +175,9 @@ class HabitTile extends ConsumerWidget {
                           Text(
                             habit.name,
                             style: text.rowTitle.copyWith(
-                              color: doneBlock ? colors.onBlock : colors.ink,
+                              color: doneBlock
+                                  ? colors.onBlockFill(colors.habit)
+                                  : colors.ink,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -184,7 +186,9 @@ class HabitTile extends ConsumerWidget {
                           Text(
                             caption,
                             style: text.caption.copyWith(
-                              color: doneBlock ? colors.onBlock : colors.muted,
+                              color: doneBlock
+                                  ? colors.onBlockFill(colors.habit)
+                                  : colors.muted,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

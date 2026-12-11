@@ -7,8 +7,9 @@ import 'animated_progress_bar.dart';
 /// Orbit "Blocks" colour card: a coloured block (`radius-lg`) with a label
 /// row on top, a big number at the bottom and an optional caption.
 ///
-/// All text and icons on a block are always `on-block`. Area colour is
-/// passed in by the caller — never duplicated inside features.
+/// All text and icons on a block are always `on-block` (Mono: `ink` on a
+/// flat surface, `onAccent` on alert). Area colour is passed in by the
+/// caller — never duplicated inside features.
 class Block extends StatelessWidget {
   const Block({
     required this.color,
@@ -57,12 +58,15 @@ class Block extends StatelessWidget {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     final value = numberValue;
+    // Mono paints area blocks as flat surface cards with ink text; other
+    // themes keep the area colour and onBlock.
+    final on = colors.onBlockFill(color);
 
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(space.space4),
       decoration: ShapeDecoration(
-        color: color,
+        color: colors.blockFill(color),
         shape: orbitShape(radius.radiusLg),
       ),
       child: Column(
@@ -73,13 +77,13 @@ class Block extends StatelessWidget {
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 18, color: colors.onBlock),
+                  Icon(icon, size: 18, color: on),
                   SizedBox(width: space.space1),
                 ],
                 Expanded(
                   child: Text(
                     label!,
-                    style: text.label.copyWith(color: colors.onBlock),
+                    style: text.label.copyWith(color: on),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -91,18 +95,15 @@ class Block extends StatelessWidget {
             AnimatedNumber(
               value: value,
               format: numberFormat ?? (v) => '${v.round()}',
-              style: text.blockNumber.copyWith(color: colors.onBlock),
+              style: text.blockNumber.copyWith(color: on),
             )
           else
-            Text(
-              number!,
-              style: text.blockNumber.copyWith(color: colors.onBlock),
-            ),
+            Text(number!, style: text.blockNumber.copyWith(color: on)),
           if (caption != null) ...[
             SizedBox(height: space.space1),
             Text(
               caption!,
-              style: text.caption.copyWith(color: colors.onBlock),
+              style: text.caption.copyWith(color: on),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -111,8 +112,10 @@ class Block extends StatelessWidget {
             SizedBox(height: space.space3),
             AnimatedProgressBar(
               value: progress!,
-              color: colors.onBlock,
-              trackColor: colors.blockTrack,
+              color: on,
+              // on at 18% == blockTrack for coloured blocks; stays visible
+              // on Mono's flat surface blocks too.
+              trackColor: on.withValues(alpha: 0.18),
               borderRadius: radius.radiusSm,
             ),
           ],
