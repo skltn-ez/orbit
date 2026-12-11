@@ -202,9 +202,15 @@ class _BreakdownTile extends StatelessWidget {
             ),
           ),
           SizedBox(width: space.space2),
-          Text(
-            formatPaisa(bucket.amountPaisa),
-            style: text.bodyStrong.copyWith(color: colors.ink),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                formatPaisa(bucket.amountPaisa),
+                style: text.bodyStrong.copyWith(color: colors.ink),
+              ),
+            ),
           ),
           SizedBox(width: space.space2),
           Text(

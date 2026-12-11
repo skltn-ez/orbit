@@ -231,9 +231,15 @@ class _WalletBody extends ConsumerWidget {
                           style: text.label.copyWith(color: colors.text2),
                         ),
                       ),
-                      Text(
-                        walletDayTotalLabel(entry.value),
-                        style: text.label.copyWith(color: colors.text2),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            walletDayTotalLabel(entry.value),
+                            style: text.label.copyWith(color: colors.text2),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -325,11 +331,17 @@ class _TransactionRow extends ConsumerWidget {
                 ),
               ),
               SizedBox(width: space.space2),
-              Text(
-                isIncome
-                    ? '+${formatPaisa(txn.amountPaisa)}'
-                    : '−${formatPaisa(txn.amountPaisa)}',
-                style: text.rowTitle.copyWith(color: colors.ink),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    isIncome
+                        ? '+${formatPaisa(txn.amountPaisa)}'
+                        : '−${formatPaisa(txn.amountPaisa)}',
+                    style: text.rowTitle.copyWith(color: colors.ink),
+                  ),
+                ),
               ),
             ],
           ),

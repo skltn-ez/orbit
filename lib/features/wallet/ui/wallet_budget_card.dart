@@ -134,21 +134,27 @@ class _UsageRow extends StatelessWidget {
               ),
             ),
             SizedBox(width: space.space2),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: space.space3,
-                vertical: space.space1,
-              ),
-              decoration: BoxDecoration(
-                color: isOver
-                    ? colors.alert.withValues(alpha: 0.14)
-                    : colors.surface2,
-                borderRadius: BorderRadius.circular(radius.chip),
-              ),
-              child: Text(
-                pillText,
-                style: text.labelS.copyWith(
-                  color: isOver ? colors.alert : colors.ink,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: space.space3,
+                    vertical: space.space1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isOver
+                        ? colors.alert.withValues(alpha: 0.14)
+                        : colors.surface2,
+                    borderRadius: BorderRadius.circular(radius.chip),
+                  ),
+                  child: Text(
+                    pillText,
+                    style: text.labelS.copyWith(
+                      color: isOver ? colors.alert : colors.ink,
+                    ),
+                  ),
                 ),
               ),
             ),
