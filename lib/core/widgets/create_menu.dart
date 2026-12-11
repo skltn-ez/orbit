@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,71 +10,59 @@ import '../motion/orbit_motion.dart';
 import '../theme/orbit_theme.dart';
 import 'add_fab.dart';
 
-/// One tile inside an open [CreateMenu].
+/// One action inside an open [CreateMenu] speed dial.
 @immutable
 class CreateMenuItem {
   const CreateMenuItem({
     required this.icon,
     required this.label,
-    required this.color,
     required this.onTap,
   });
 
-  /// Lucide stroke icon shown in the tile, in [color].
+  /// Lucide stroke icon shown in the button.
   final IconData icon;
 
-  /// Tile caption ("Food", "Weight", …).
+  /// Button caption ("Plan entry", "Fuel", …) — its accessibility name and
+  /// the optional floating label.
   final String label;
-
-  /// The area colour this action belongs to (food / money / train / habit).
-  final Color color;
 
   /// Runs after the menu has closed itself.
   final VoidCallback onTap;
 }
 
-/// A "Create new" disclosure: a pill that morphs into a menu panel.
+/// Today's "Create new" speed dial (docs/redesign/REDESIGN-SPEC.md §2).
 ///
-/// Behaviour ported from Watermelon UI's *Create New disclosure*
-/// (MIT, https://ui.watermelon.sh/animated-components/create-new-disclosure) —
-/// reimplemented in Dart with Flutter primitives; see
-/// `THIRD_PARTY_NOTICES.md`.
+/// Closed it is a 58px accent squircle FAB ([AddFab.size], `fab` radius,
+/// `accent` fill, `on-accent` plus). Open it keeps the FAB in place — the
+/// plus rotates 45° into an X — while a blurred scrim covers the screen and
+/// two groups of icon-only 52px `surface` buttons fan out: [columnItems] in
+/// a column above the FAB (top to bottom, the last item nearest the FAB)
+/// and [rowItems] in a row to its left.
 ///
-/// Closed it is the same 58x58 rounded square the other tabs use for their
-/// [AddFab] (`fab` radius squircle), filled with the screen's area colour:
-/// one plus, no text, with [label] as its accessibility name. Open it is the
-/// same container grown up and left from its bottom-right corner into a
-/// `surface` panel (`card` squircle, `line` border) holding a 3-column grid
-/// of [items], with a scrim behind it.
+/// Labels float beside each button (left of the column, above the row) on
+/// the first [labelledOpens] opens — the caller passes the persisted count
+/// as [menuLabelOpens] and bumps it via [onOpened] — and on every open
+/// after that only when the FAB is long-pressed.
 ///
-/// Place it as a `Positioned.fill` child of the screen's `Stack` and pass the
-/// same insets the screen uses for its [AddFab]; the pill then sits exactly
-/// where the FAB sits on the other tabs while the scrim still covers the
-/// whole screen.
-///
-/// The whole morph is one `TweenAnimationBuilder` (0 closed -> 1 open) on
-/// [OrbitMotion.normal] and [OrbitMotion.curve]; the pill fades out over the
-/// first 40% of that, the panel fades in over the last 60%. Reduce motion
-/// (`MediaQuery.disableAnimationsOf`, the default in tests) makes every state
-/// change a single frame with no ticker.
+/// Place it as a `Positioned.fill` child of the screen's `Stack` and pass
+/// the same insets the screen uses for its [AddFab]. The whole open/close
+/// is one `TweenAnimationBuilder` (0 closed -> 1 open) on
+/// [OrbitMotion.normal]; reduce motion makes every state change a single
+/// frame with no ticker.
 class CreateMenu extends StatefulWidget {
   const CreateMenu({
-    required this.color,
     required this.label,
-    required this.items,
     required this.bottom,
+    required this.rowItems,
+    required this.columnItems,
     this.right,
+    this.menuLabelOpens = 0,
+    this.onOpened,
     super.key,
   });
 
-  /// The owner/area colour of the screen; the pill is filled with it.
-  final Color color;
-
-  /// Pill and panel heading text ("Create new").
+  /// FAB accessibility name ("Create new"); becomes "Close menu" while open.
   final String label;
-
-  /// Actions shown in the open panel, left to right, top to bottom.
-  final List<CreateMenuItem> items;
 
   /// Distance from the screen bottom — the screen's FAB `bottom:` value.
   final double bottom;
@@ -82,15 +70,33 @@ class CreateMenu extends StatefulWidget {
   /// Distance from the right edge; defaults to `space-5`, like the FAB.
   final double? right;
 
-  /// Hit-area size of the close button in the panel header (48dp minimum;
-  /// the visible glyph stays small).
-  static const double closeButtonSize = 48;
+  /// Actions in the row to the left of the FAB, left to right.
+  final List<CreateMenuItem> rowItems;
 
-  /// Stroke icon size inside a tile.
-  static const double tileIconSize = 26;
+  /// Actions in the column above the FAB, top to bottom (last is nearest
+  /// the FAB).
+  final List<CreateMenuItem> columnItems;
 
-  /// Tiles per row.
-  static const int columns = 3;
+  /// How many times the dial has been opened so far (persisted by the
+  /// caller in `app_settings`). Labels show while this is below
+  /// [labelledOpens].
+  final int menuLabelOpens;
+
+  /// Called once each time the dial opens; the caller increments the
+  /// persisted open count here.
+  final VoidCallback? onOpened;
+
+  /// Opens that still show the floating labels.
+  static const int labelledOpens = 3;
+
+  /// FAB edge length ([AddFab.size]).
+  static const double fabSize = AddFab.size;
+
+  /// Speed-dial button edge length.
+  static const double dialSize = 52;
+
+  /// Gap between the FAB, the column and the row.
+  static const double dialGap = 12;
 
   @override
   State<CreateMenu> createState() => _CreateMenuState();
@@ -99,15 +105,34 @@ class CreateMenu extends StatefulWidget {
 class _CreateMenuState extends State<CreateMenu> {
   bool _open = false;
 
-  /// Completes when the closing morph has finished (tiles wait for it).
+  /// Whether floating labels are visible for this open (captured at open
+  /// time so a counter write cannot hide them mid-animation).
+  bool _labelsOn = false;
+
+  /// Completes when the closing animation has finished (items wait for it).
   Completer<void>? _closing;
 
-  void _openMenu() {
+  void _openMenu({bool forceLabels = false}) {
     HapticFeedback.selectionClick();
-    setState(() => _open = true);
+    setState(() {
+      _open = true;
+      _labelsOn =
+          forceLabels || widget.menuLabelOpens < CreateMenu.labelledOpens;
+    });
+    widget.onOpened?.call();
   }
 
-  /// Closes the panel; resolves once it is fully gone.
+  /// Long-press reveals the labels: opens the dial labelled when closed,
+  /// or just shows labels when already open.
+  void _onLongPress() {
+    if (_open) {
+      setState(() => _labelsOn = true);
+    } else {
+      _openMenu(forceLabels: true);
+    }
+  }
+
+  /// Closes the dial; resolves once it is fully gone.
   Future<void> _close() {
     if (!_open) return Future<void>.value();
     if (!OrbitMotion.enabled(context)) {
@@ -120,7 +145,7 @@ class _CreateMenuState extends State<CreateMenu> {
     return done.future;
   }
 
-  /// A tile closes the menu first, then runs its action exactly once.
+  /// An item closes the menu first, then runs its action exactly once.
   Future<void> _run(CreateMenuItem item) async {
     await _close();
     if (!mounted) return;
@@ -133,21 +158,24 @@ class _CreateMenuState extends State<CreateMenu> {
     if (done != null && !done.isCompleted) done.complete();
   }
 
+  /// Per-item reveal progress: a short stagger so the dial fans out from
+  /// the FAB instead of popping in as one block.
+  double _stagger(double t, int index, int total) {
+    if (total <= 1) return t;
+    const step = 0.07;
+    final maxDelay = (total - 1) * step;
+    final p = (t - index * step) / (1 - maxDelay);
+    return p.clamp(0.0, 1.0).toDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    const pillWidth = AddFab.size;
-    final panelWidth = math.max(
-      pillWidth,
-      MediaQuery.sizeOf(context).width - space.space5 * 2,
-    );
-    final panelHeight = _panelHeight(context);
+    final fabRight = widget.right ?? space.space5;
 
     return PopScope(
-      // System Back closes the panel first, then the screen.
+      // System Back closes the dial first, then the screen.
       canPop: !_open,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _open) _close();
@@ -158,13 +186,6 @@ class _CreateMenuState extends State<CreateMenu> {
         curve: OrbitMotion.curve,
         onEnd: _handleEnd,
         builder: (context, t, _) {
-          final fill = Color.lerp(widget.color, colors.surface, t)!;
-          final width = lerpDouble(AddFab.size, panelWidth, t)!;
-          final height = lerpDouble(AddFab.size, panelHeight, t)!;
-          final corner = lerpDouble(radius.fab, radius.card, t)!;
-          final pillOpacity = (1 - t / 0.4).clamp(0.0, 1.0);
-          final panelOpacity = ((t - 0.4) / 0.6).clamp(0.0, 1.0);
-
           return Stack(
             clipBehavior: Clip.none,
             children: [
@@ -175,89 +196,41 @@ class _CreateMenuState extends State<CreateMenu> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _close,
-                      child: ColoredBox(
-                        // Scrim: ground at 60%, so the panel reads as a layer.
-                        color: colors.ground.withValues(alpha: 0.6 * t),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                        child: ColoredBox(
+                          // Scrim: ground at 62%, like the mockup.
+                          color: colors.ground.withValues(alpha: 0.62 * t),
+                        ),
                       ),
                     ),
                   ),
                 ),
+              // Dial contents exist only while (partially) open — at t == 0
+              // they unmount so labels and semantics are really gone.
+              if (t > 0) ...[
+                // Column above the FAB — bottom item nearest the FAB.
+                Positioned(
+                  right:
+                      fabRight + (CreateMenu.fabSize - CreateMenu.dialSize) / 2,
+                  bottom:
+                      widget.bottom + CreateMenu.fabSize + CreateMenu.dialGap,
+                  child: _dialColumn(context, t),
+                ),
+                // Row to the left of the FAB.
+                Positioned(
+                  right: fabRight + CreateMenu.fabSize + CreateMenu.dialGap,
+                  bottom:
+                      widget.bottom +
+                      (CreateMenu.fabSize - CreateMenu.dialSize) / 2,
+                  child: _dialRow(context, t),
+                ),
+              ],
+              // The FAB itself.
               Positioned(
-                right: widget.right ?? space.space5,
+                right: fabRight,
                 bottom: widget.bottom,
-                child: Container(
-                  width: width,
-                  height: height,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: ShapeDecoration(
-                    color: fill,
-                    shape: orbitShape(
-                      corner,
-                      side: BorderSide(
-                        color: colors.line.withValues(alpha: t),
-                      ),
-                    ),
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      // Panel: always laid out at its final size and pinned to
-                      // the bottom-right, so it grows up and left out of the
-                      // pill's corner instead of reflowing.
-                      if (panelOpacity > 0)
-                        Positioned.fill(
-                          child: Opacity(
-                            opacity: panelOpacity,
-                            child: IgnorePointer(
-                              ignoring: t < 1,
-                              child: OverflowBox(
-                                alignment: Alignment.bottomRight,
-                                minWidth: panelWidth,
-                                maxWidth: panelWidth,
-                                minHeight: 0,
-                                maxHeight: double.infinity,
-                                child: SizedBox(
-                                  width: panelWidth,
-                                  child: _panel(context),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      // Pill: bottom-right anchored, fades out first.
-                      if (pillOpacity > 0)
-                        Positioned.fill(
-                          child: Opacity(
-                            opacity: pillOpacity,
-                            child: IgnorePointer(
-                              ignoring: t > 0,
-                              child: Align(
-                                alignment: Alignment.bottomRight,
-                                child: SizedBox(
-                                  width: pillWidth,
-                                  height: AddFab.size,
-                                  child: Semantics(
-                                    button: true,
-                                    label: widget.label,
-                                    child: GestureDetector(
-                                      key: const Key('create-menu-open'),
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: _openMenu,
-                                      child: Icon(
-                                        LucideIcons.plus,
-                                        size: 26,
-                                        color: colors.onBlock,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                child: _fab(context, t),
               ),
             ],
           );
@@ -266,189 +239,156 @@ class _CreateMenuState extends State<CreateMenu> {
     );
   }
 
-  /// The panel body: header row + the inset card holding the tile grid.
-  Widget _panel(BuildContext context) {
+  Widget _dialColumn(BuildContext context, double t) {
+    final total = widget.rowItems.length + widget.columnItems.length;
+    final children = <Widget>[];
+    for (var i = 0; i < widget.columnItems.length; i++) {
+      if (i > 0) {
+        children.add(SizedBox(height: CreateMenu.dialGap));
+      }
+      children.add(
+        _dialItem(
+          context,
+          widget.columnItems[i],
+          t,
+          // Bottom item (nearest the FAB) appears first.
+          _stagger(t, widget.columnItems.length - 1 - i, total),
+          labelOnLeft: true,
+        ),
+      );
+    }
+    return Column(mainAxisSize: MainAxisSize.min, children: children);
+  }
+
+  Widget _dialRow(BuildContext context, double t) {
+    final total = widget.rowItems.length + widget.columnItems.length;
+    final offset = widget.columnItems.length;
+    final children = <Widget>[];
+    for (var j = 0; j < widget.rowItems.length; j++) {
+      if (j > 0) {
+        children.add(SizedBox(width: CreateMenu.dialGap));
+      }
+      children.add(
+        _dialItem(
+          context,
+          widget.rowItems[j],
+          t,
+          _stagger(t, offset + j, total),
+          labelOnLeft: false,
+        ),
+      );
+    }
+    return Row(mainAxisSize: MainAxisSize.min, children: children);
+  }
+
+  /// One 52px dial button plus its optional floating label.
+  Widget _dialItem(
+    BuildContext context,
+    CreateMenuItem item,
+    double t,
+    double p, {
+    required bool labelOnLeft,
+  }) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
-    final scaledLine = _scaledLineHeight(context);
-    final rows = <List<CreateMenuItem?>>[];
-    for (var i = 0; i < widget.items.length; i += CreateMenu.columns) {
-      rows.add([
-        for (var c = 0; c < CreateMenu.columns; c++)
-          i + c < widget.items.length ? widget.items[i + c] : null,
-      ]);
-    }
 
-    return Padding(
-      padding: EdgeInsets.all(space.space4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: math.max(CreateMenu.closeButtonSize, scaledLine),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.label.copyWith(color: colors.ink),
-                  ),
-                ),
-                SizedBox(width: space.space2),
-                Semantics(
-                  button: true,
-                  label: 'Close',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _close,
-                    child: SizedBox(
-                      width: CreateMenu.closeButtonSize,
-                      height: CreateMenu.closeButtonSize,
-                      child: Icon(
-                        LucideIcons.x,
-                        size: 16,
-                        color: colors.muted,
+    final button = Semantics(
+      button: true,
+      label: item.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _run(item),
+        child: Container(
+          width: CreateMenu.dialSize,
+          height: CreateMenu.dialSize,
+          decoration: ShapeDecoration(
+            color: colors.surface,
+            shape: orbitShape(radius.dial),
+          ),
+          child: Icon(item.icon, size: 20, color: colors.ink),
+        ),
+      ),
+    );
+
+    final label = Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space2,
+        vertical: space.space1,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surface2,
+        shape: orbitShape(radius.chip),
+      ),
+      child: Text(
+        item.label,
+        style: text.labelS.copyWith(color: colors.ink),
+        maxLines: 1,
+      ),
+    );
+
+    final floatingLabel = IgnorePointer(child: ExcludeSemantics(child: label));
+
+    // Column items carry their label on the left of the button; row items
+    // carry it above. The label overlays the 52px button (Stack does not
+    // clip), centred on a box wider than the button so long captions are
+    // not clipped.
+    return Opacity(
+      opacity: p,
+      child: Transform.translate(
+        offset: Offset(0, (1 - p) * space.space2),
+        child: IgnorePointer(
+          ignoring: !_open,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              button,
+              if (_labelsOn)
+                labelOnLeft
+                    ? Positioned(
+                        right: CreateMenu.dialSize + space.space3,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(child: floatingLabel),
+                      )
+                    : Positioned(
+                        bottom: CreateMenu.dialSize + space.space2,
+                        left: -space.space5 * 2,
+                        right: -space.space5 * 2,
+                        child: Center(child: floatingLabel),
                       ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
-          SizedBox(height: space.space3),
-          Container(
-            padding: EdgeInsets.all(space.space3),
-            decoration: ShapeDecoration(
-              color: colors.ground,
-              shape: orbitShape(radius.card),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var r = 0; r < rows.length; r++) ...[
-                  if (r > 0) SizedBox(height: space.space2),
-                  Row(
-                    children: [
-                      for (var c = 0; c < CreateMenu.columns; c++) ...[
-                        if (c > 0) SizedBox(width: space.space2),
-                        Expanded(
-                          child: switch (rows[r][c]) {
-                            final item? => _CreateTile(
-                              item: item,
-                              onTap: () => _run(item),
-                            ),
-                            null => const SizedBox.shrink(),
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  /// One scaled caption line (the tile label).
-  double _scaledLineHeight(BuildContext context) {
-    final caption = context.orbitText.caption;
-    final fontSize = caption.fontSize ?? 12;
-    final factor = caption.height ?? 1;
-    return MediaQuery.textScalerOf(
-      context,
-    ).scale(fontSize * factor);
-  }
-
-  /// Height the open panel occupies, derived from the tokens so a bigger
-  /// system font still fits (tile captions clip instead of overflowing).
-  double _panelHeight(BuildContext context) {
-    final space = context.orbitSpace;
-    final line = _scaledLineHeight(context);
-    final rows = (widget.items.length / CreateMenu.columns).ceil();
-    final tile =
-        space.space2 * 2 + CreateMenu.tileIconSize + space.space1 + line;
-    final grid = rows * tile + math.max(0, rows - 1) * space.space2;
-    final card = space.space3 * 2 + grid;
-    final header = math.max(CreateMenu.closeButtonSize, line);
-    // One `space-1` of slack absorbs sub-pixel line-height rounding.
-    return space.space4 * 2 + header + space.space3 + card + space.space1;
-  }
-}
-
-/// One grid tile: icon in the item's colour, caption under it, and press
-/// feedback (hairline fill, 0.96 scale) instead of hover.
-class _CreateTile extends StatefulWidget {
-  const _CreateTile({required this.item, required this.onTap});
-
-  final CreateMenuItem item;
-  final VoidCallback onTap;
-
-  @override
-  State<_CreateTile> createState() => _CreateTileState();
-}
-
-class _CreateTileState extends State<_CreateTile> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  /// The FAB: accent squircle, plus icon rotating 45° into an X on open.
+  Widget _fab(BuildContext context, double t) {
     final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
     final radius = context.orbitRadius;
-    final duration = OrbitMotion.of(context, OrbitMotion.press);
 
     return Semantics(
       button: true,
-      label: widget.item.label,
+      label: _open ? 'Close menu' : widget.label,
       child: GestureDetector(
+        key: const Key('create-menu-open'),
         behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _setPressed(true),
-        onTapUp: (_) => _setPressed(false),
-        onTapCancel: () => _setPressed(false),
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _pressed ? 0.96 : 1,
-          duration: duration,
-          curve: OrbitMotion.curve,
-          child: AnimatedContainer(
-            duration: duration,
-            curve: OrbitMotion.curve,
-            padding: EdgeInsets.symmetric(vertical: space.space2),
-            decoration: ShapeDecoration(
-              color: _pressed ? colors.hairline : colors.ground,
-              shape: orbitShape(radius.chip),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  widget.item.icon,
-                  size: CreateMenu.tileIconSize,
-                  color: widget.item.color,
-                ),
-                SizedBox(height: space.space1),
-                Text(
-                  widget.item.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: text.caption.copyWith(color: colors.ink),
-                ),
-              ],
+        onTap: _open ? () => _close() : () => _openMenu(),
+        onLongPress: _onLongPress,
+        child: Container(
+          width: CreateMenu.fabSize,
+          height: CreateMenu.fabSize,
+          decoration: ShapeDecoration(
+            color: colors.accent,
+            shape: orbitShape(radius.fab),
+          ),
+          child: Center(
+            child: Transform.rotate(
+              angle: t * math.pi / 4,
+              child: Icon(LucideIcons.plus, size: 26, color: colors.onAccent),
             ),
           ),
         ),

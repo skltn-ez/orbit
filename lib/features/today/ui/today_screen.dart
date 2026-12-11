@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -6,17 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' hide Block;
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/time/kathmandu_day.dart';
-import '../../../core/motion/orbit_motion.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/create_menu.dart';
 import '../../../core/widgets/orbit_header_button.dart';
 import '../../../app/shell_state.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
+import '../../appearance/providers/appearance_providers.dart';
 import '../../fuel/ui/food_entry_sheet.dart';
 import '../../fuel/ui/weight_sheet.dart';
 import '../../habits/providers/habit_providers.dart';
@@ -30,6 +32,18 @@ import 'today_glance.dart';
 import 'today_hero.dart';
 import 'today_next_up.dart';
 import 'update_banner.dart';
+
+/// `app_settings` key counting speed-dial opens; the floating labels show
+/// for the first [CreateMenu.labelledOpens] opens.
+const String _menuLabelOpensKey = 'today.menuLabelOpens';
+
+/// Live count of speed-dial opens; absent or invalid reads as 0.
+final _menuLabelOpensProvider = StreamProvider<int>((ref) {
+  return ref
+      .watch(settingsRepositoryProvider)
+      .watchAll()
+      .map((values) => int.tryParse(values[_menuLabelOpensKey] ?? '') ?? 0);
+});
 
 /// Today — one lilac hero, the areas at a glance, the habit rows and the
 /// to-dos. Lilac is the owner colour of Today.
@@ -58,6 +72,19 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// Persists one speed-dial open while the floating-label budget lasts.
+  void _noteMenuOpened() {
+    final repository = ref.read(settingsRepositoryProvider);
+    unawaited(
+      repository.get(_menuLabelOpensKey).then((raw) {
+        final count = int.tryParse(raw ?? '') ?? 0;
+        if (count < CreateMenu.labelledOpens) {
+          return repository.set(_menuLabelOpensKey, '${count + 1}');
+        }
+      }),
+    );
   }
 
   /// Mirrors the scroll offset into [orbitTodayScrollOffset] and flips
@@ -97,6 +124,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     final hasArchived =
         ref.watch(allHabitsProvider).value?.any((h) => h.archivedAt != null) ??
         false;
+    final menuLabelOpens = ref.watch(_menuLabelOpensProvider).value ?? 0;
 
     return Stack(
       children: [
@@ -287,47 +315,44 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
         // anchored where AddFab sits on the other tabs.
         Positioned.fill(
           child: CreateMenu(
-            color: colors.habit,
             label: 'Create new',
             bottom:
                 EmptyTabScaffold.navBarReserve -
                 OrbitNavBarReserve.inset +
                 OrbitNavBarReserve.gap,
-            items: [
+            menuLabelOpens: menuLabelOpens,
+            onOpened: _noteMenuOpened,
+            rowItems: [
               CreateMenuItem(
                 icon: LucideIcons.utensils,
-                label: 'Food',
-                color: colors.food,
+                label: 'Fuel',
                 onTap: () => FoodEntrySheet.show(context, day: today),
               ),
               CreateMenuItem(
                 icon: LucideIcons.scale,
                 label: 'Weight',
-                color: colors.food,
                 onTap: () => WeightSheet.show(context, day: today),
               ),
               CreateMenuItem(
                 icon: LucideIcons.wallet,
                 label: 'Expense',
-                color: colors.money,
                 onTap: () => TransactionSheet.show(context, day: today),
               ),
+            ],
+            columnItems: [
               CreateMenuItem(
                 icon: LucideIcons.calendarPlus,
                 label: 'Plan entry',
-                color: colors.train,
                 onTap: () => openPlanSheet(context, day: today),
               ),
               CreateMenuItem(
                 icon: LucideIcons.listChecks,
                 label: 'To-do',
-                color: colors.train,
                 onTap: () => TodoSheet.show(context, today: today),
               ),
               CreateMenuItem(
                 icon: LucideIcons.repeat,
-                label: 'New habit',
-                color: colors.habit,
+                label: 'Habit',
                 onTap: () => context.push('/habit/new'),
               ),
             ],
