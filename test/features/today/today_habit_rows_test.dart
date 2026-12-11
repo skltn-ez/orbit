@@ -84,7 +84,14 @@ void main() {
 
     await tapAction(tester, id);
     expect(find.textContaining('Done'), findsWidgets);
-    expect(find.byIcon(LucideIcons.check), findsOneWidget);
+    // The all-done hero also draws a check disc, so scope to the row.
+    expect(
+      find.descendant(
+        of: find.byKey(Key('habit-action-$id')),
+        matching: find.byIcon(LucideIcons.check),
+      ),
+      findsOneWidget,
+    );
     expect(
       (await (db.select(db.habitLogs)..where((t) => t.habitId.equals(id))).get())
           .single

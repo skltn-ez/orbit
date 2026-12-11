@@ -155,7 +155,7 @@ void main() {
   ) async {
     await pumpApp(tester);
     // Empty state -> the new-habit form.
-    await tester.tap(find.text('Add a habit'));
+    await tester.tap(find.text('Add your first habit'));
     await tester.pumpAndSettle();
     expect(find.text('New habit'), findsOneWidget);
 
