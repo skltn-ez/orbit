@@ -22,6 +22,8 @@ part 'tables.dart';
     HabitSteps,
     HabitStepLogs,
     AppSettings,
+    Notes,
+    FocusSessions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -32,7 +34,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -49,8 +51,9 @@ class AppDatabase extends _$AppDatabase {
           // v3 step below, the plan tables by the v4 step and the to-do /
           // step tables by the v5 step, app_settings by the v6 step and the
           // habits table by the v7 step (its two pause columns arrive with
-          // the table, not as a later addColumn), so a v1->v7 upgrade
-          // doesn't create them twice.
+          // the table, not as a later addColumn), and the notes / focus
+          // tables by the v8 step, so a v1->v8 upgrade doesn't create them
+          // twice.
           if (e.actualTableName != appMeta.actualTableName &&
               e.actualTableName != categoryBudgets.actualTableName &&
               e.actualTableName != planItems.actualTableName &&
@@ -59,7 +62,9 @@ class AppDatabase extends _$AppDatabase {
               e.actualTableName != habitSteps.actualTableName &&
               e.actualTableName != habitStepLogs.actualTableName &&
               e.actualTableName != appSettings.actualTableName &&
-              e.actualTableName != habits.actualTableName) {
+              e.actualTableName != habits.actualTableName &&
+              e.actualTableName != notes.actualTableName &&
+              e.actualTableName != focusSessions.actualTableName) {
             await m.createTable(e);
           }
         }
@@ -73,11 +78,16 @@ class AppDatabase extends _$AppDatabase {
           if (identical(e, idxTodosDueDay)) continue;
           if (identical(e, idxHabitStepsHabit)) continue;
           if (identical(e, idxHabitStepLogsHabitDay)) continue;
+          if (identical(e, idxNotesUpdated)) continue;
+          if (identical(e, idxNotesHabit)) continue;
+          if (identical(e, idxNotesDay)) continue;
+          if (identical(e, idxFocusSessionsStarted)) continue;
           await m.create(e);
         }
         // Habits are created here in their v2 shape (no pause columns);
         // the v7 step below adds paused_from/paused_until when the target
         // version asks for them, so a v1->v2 upgrade stops at v2 shape.
+        // habits.focus_minutes arrives with the v8 step below.
         await m.database.customStatement(
           "CREATE TABLE \"habits\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL, \"icon\" TEXT NULL, \"kind\" TEXT NOT NULL, \"target\" INTEGER NULL, \"unit\" TEXT NULL, \"schedule_mask\" INTEGER NOT NULL DEFAULT 127, \"sort_order\" INTEGER NOT NULL DEFAULT 0, \"created_at\" INTEGER NOT NULL, \"archived_at\" INTEGER NULL, CHECK (kind IN ('check', 'count', 'duration')))",
         );
@@ -117,6 +127,17 @@ class AppDatabase extends _$AppDatabase {
         // rows stay unpaused).
         await m.addColumn(habits, habits.pausedFrom);
         await m.addColumn(habits, habits.pausedUntil);
+      }
+      if (from < 8 && to >= 8) {
+        // v8 adds notes + focus_sessions (additive only — every existing
+        // row is untouched) and habits.focus_minutes for "Done by Focus".
+        await m.addColumn(habits, habits.focusMinutes);
+        await m.createTable(notes);
+        await m.create(idxNotesUpdated);
+        await m.create(idxNotesHabit);
+        await m.create(idxNotesDay);
+        await m.createTable(focusSessions);
+        await m.create(idxFocusSessionsStarted);
       }
     },
     beforeOpen: (details) async {

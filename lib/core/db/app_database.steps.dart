@@ -2384,6 +2384,599 @@ i1.GeneratedColumn<String> _column_43(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NULL',
     );
+
+final class Schema8 extends i0.VersionedSchema {
+  Schema8({required super.database}) : super(version: 8);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    appMeta,
+    habits,
+    habitLogs,
+    profile,
+    weightEntries,
+    foodEntries,
+    moneyCategories,
+    transactions,
+    monthlyBudgets,
+    categoryBudgets,
+    planItems,
+    planEvents,
+    todos,
+    habitSteps,
+    habitStepLogs,
+    appSettings,
+    notes,
+    focusSessions,
+    idxHabitLogsDay,
+    idxHabitLogsHabitDay,
+    idxFoodEntriesDay,
+    idxTransactionsDay,
+    idxCategoryBudgetsMonth,
+    idxPlanItemsArchived,
+    idxPlanEventsDay,
+    idxTodosDoneAt,
+    idxTodosDueDay,
+    idxHabitStepsHabit,
+    idxHabitStepLogsHabitDay,
+    idxNotesUpdated,
+    idxNotesHabit,
+    idxNotesDay,
+    idxFocusSessionsStarted,
+  ];
+  late final Shape0 appMeta = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'app_meta',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY("key")'],
+      columns: [_column_0, _column_1],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 habits = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'habits',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(kind IN (\'check\', \'count\', \'duration\'))'],
+      columns: [
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_11,
+        _column_42,
+        _column_43,
+        _column_44,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 habitLogs = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'habit_logs',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['UNIQUE(habit_id, day)'],
+      columns: [
+        _column_2,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_15,
+        _column_10,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 profile = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'profile',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)', 'CHECK(id = 1)'],
+      columns: [
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 weightEntries = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'weight_entries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['UNIQUE(day)'],
+      columns: [_column_2, _column_13, _column_23],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 foodEntries = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'food_entries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(meal IN (\'breakfast\', \'lunch\', \'snack\', \'dinner\'))',
+      ],
+      columns: [
+        _column_2,
+        _column_13,
+        _column_24,
+        _column_3,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_10,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 moneyCategories = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'money_categories',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(kind IN (\'expense\', \'income\'))'],
+      columns: [
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_9,
+        _column_11,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 transactions = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'transactions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(amount_paisa > 0)',
+        'CHECK(kind IN (\'expense\', \'income\'))',
+      ],
+      columns: [
+        _column_2,
+        _column_13,
+        _column_29,
+        _column_5,
+        _column_30,
+        _column_15,
+        _column_10,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 monthlyBudgets = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'monthly_budgets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(month)', 'CHECK(amount_paisa >= 0)'],
+      columns: [_column_31, _column_29],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 categoryBudgets = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'category_budgets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(month, category_id)',
+        'CHECK(amount_paisa >= 0)',
+      ],
+      columns: [_column_31, _column_30, _column_29],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 planItems = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'plan_items',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(kind IN (\'class\', \'training\', \'exam\', \'other\'))',
+        'CHECK(weekday_mask >= 1 AND weekday_mask <= 127)',
+        'CHECK(start_minute >= 0 AND start_minute <= 1439)',
+        'CHECK(end_minute >= 1 AND end_minute <= 1440)',
+        'CHECK(end_minute > start_minute)',
+      ],
+      columns: [
+        _column_2,
+        _column_3,
+        _column_5,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_15,
+        _column_36,
+        _column_37,
+        _column_10,
+        _column_11,
+        _column_9,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 planEvents = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'plan_events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(kind IN (\'class\', \'training\', \'exam\', \'other\'))',
+        'CHECK(start_minute >= 0 AND start_minute <= 1439)',
+        'CHECK(end_minute >= 1 AND end_minute <= 1440)',
+        'CHECK(end_minute > start_minute)',
+      ],
+      columns: [
+        _column_2,
+        _column_3,
+        _column_5,
+        _column_13,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_15,
+        _column_10,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 todos = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'todos',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(length(title) BETWEEN 1 AND 120)'],
+      columns: [
+        _column_2,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_10,
+        _column_9,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 habitSteps = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'habit_steps',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(length(title) BETWEEN 1 AND 60)'],
+      columns: [_column_2, _column_12, _column_38, _column_9, _column_11],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 habitStepLogs = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'habit_step_logs',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['UNIQUE(step_id, day)'],
+      columns: [_column_2, _column_41, _column_12, _column_13, _column_10],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape0 appSettings = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'app_settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY("key")'],
+      columns: [_column_0, _column_1],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape17 notes = Shape17(
+    source: i0.VersionedTable(
+      entityName: 'notes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['CHECK(pinned IN (0, 1))'],
+      columns: [
+        _column_2,
+        _column_10,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_49,
+        _column_50,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape18 focusSessions = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'focus_sessions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'CHECK(mode IN (\'timer\', \'pomodoro\', \'flowtime\'))',
+        'CHECK(completed IN (0, 1))',
+      ],
+      columns: [
+        _column_2,
+        _column_51,
+        _column_52,
+        _column_53,
+        _column_54,
+        _column_49,
+        _column_55,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index idxHabitLogsDay = i1.Index(
+    'idx_habit_logs_day',
+    'CREATE INDEX idx_habit_logs_day ON habit_logs (day)',
+  );
+  final i1.Index idxHabitLogsHabitDay = i1.Index(
+    'idx_habit_logs_habit_day',
+    'CREATE INDEX idx_habit_logs_habit_day ON habit_logs (habit_id, day)',
+  );
+  final i1.Index idxFoodEntriesDay = i1.Index(
+    'idx_food_entries_day',
+    'CREATE INDEX idx_food_entries_day ON food_entries (day)',
+  );
+  final i1.Index idxTransactionsDay = i1.Index(
+    'idx_transactions_day',
+    'CREATE INDEX idx_transactions_day ON transactions (day)',
+  );
+  final i1.Index idxCategoryBudgetsMonth = i1.Index(
+    'idx_category_budgets_month',
+    'CREATE INDEX idx_category_budgets_month ON category_budgets (month)',
+  );
+  final i1.Index idxPlanItemsArchived = i1.Index(
+    'idx_plan_items_archived',
+    'CREATE INDEX idx_plan_items_archived ON plan_items (archived_at)',
+  );
+  final i1.Index idxPlanEventsDay = i1.Index(
+    'idx_plan_events_day',
+    'CREATE INDEX idx_plan_events_day ON plan_events (day)',
+  );
+  final i1.Index idxTodosDoneAt = i1.Index(
+    'idx_todos_done_at',
+    'CREATE INDEX idx_todos_done_at ON todos (done_at)',
+  );
+  final i1.Index idxTodosDueDay = i1.Index(
+    'idx_todos_due_day',
+    'CREATE INDEX idx_todos_due_day ON todos (due_day)',
+  );
+  final i1.Index idxHabitStepsHabit = i1.Index(
+    'idx_habit_steps_habit',
+    'CREATE INDEX idx_habit_steps_habit ON habit_steps (habit_id)',
+  );
+  final i1.Index idxHabitStepLogsHabitDay = i1.Index(
+    'idx_habit_step_logs_habit_day',
+    'CREATE INDEX idx_habit_step_logs_habit_day ON habit_step_logs (habit_id, day)',
+  );
+  final i1.Index idxNotesUpdated = i1.Index(
+    'idx_notes_updated',
+    'CREATE INDEX idx_notes_updated ON notes (updated_at)',
+  );
+  final i1.Index idxNotesHabit = i1.Index(
+    'idx_notes_habit',
+    'CREATE INDEX idx_notes_habit ON notes (habit_id)',
+  );
+  final i1.Index idxNotesDay = i1.Index(
+    'idx_notes_day',
+    'CREATE INDEX idx_notes_day ON notes (day_key)',
+  );
+  final i1.Index idxFocusSessionsStarted = i1.Index(
+    'idx_focus_sessions_started',
+    'CREATE INDEX idx_focus_sessions_started ON focus_sessions (started_at)',
+  );
+}
+
+class Shape16 extends i0.VersionedTable {
+  Shape16({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get icon =>
+      columnsByName['icon']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get kind =>
+      columnsByName['kind']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get target =>
+      columnsByName['target']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get unit =>
+      columnsByName['unit']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get scheduleMask =>
+      columnsByName['schedule_mask']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get sortOrder =>
+      columnsByName['sort_order']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get archivedAt =>
+      columnsByName['archived_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get pausedFrom =>
+      columnsByName['paused_from']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get pausedUntil =>
+      columnsByName['paused_until']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get focusMinutes =>
+      columnsByName['focus_minutes']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_44(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'focus_minutes',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+
+class Shape17 extends i0.VersionedTable {
+  Shape17({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get body =>
+      columnsByName['body']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get pinned =>
+      columnsByName['pinned']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get habitId =>
+      columnsByName['habit_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get dayKey =>
+      columnsByName['day_key']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<int> _column_45(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'updated_at',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_46(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'title',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL DEFAULT \'\'',
+      defaultValue: const i1.CustomExpression('\'\''),
+    );
+i1.GeneratedColumn<String> _column_47(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'body',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL DEFAULT \'\'',
+      defaultValue: const i1.CustomExpression('\'\''),
+    );
+i1.GeneratedColumn<int> _column_48(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'pinned',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<int> _column_49(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'habit_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL REFERENCES habits(id)ON DELETE SET NULL',
+    );
+i1.GeneratedColumn<String> _column_50(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'day_key',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+
+class Shape18 extends i0.VersionedTable {
+  Shape18({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get startedAt =>
+      columnsByName['started_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get endedAt =>
+      columnsByName['ended_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get plannedMin =>
+      columnsByName['planned_min']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get mode =>
+      columnsByName['mode']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get habitId =>
+      columnsByName['habit_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get completed =>
+      columnsByName['completed']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_51(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'started_at',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_52(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'ended_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_53(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'planned_min',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_54(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'mode',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_55(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'completed',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0',
+      defaultValue: const i1.CustomExpression('0'),
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -2391,6 +2984,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
+  required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -2424,6 +3018,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from6To7(migrator, schema);
         return 7;
+      case 7:
+        final schema = Schema8(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from7To8(migrator, schema);
+        return 8;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -2437,6 +3036,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
+  required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -2445,5 +3045,6 @@ i1.OnUpgrade stepByStep({
     from4To5: from4To5,
     from5To6: from5To6,
     from6To7: from6To7,
+    from7To8: from7To8,
   ),
 );
