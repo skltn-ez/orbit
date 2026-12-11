@@ -21,3 +21,20 @@ String fuelDayLabel(String day, String todayDay) {
   if (day == addDays(todayDay, -1)) return 'Yesterday';
   return fuelDateLabel(day);
 }
+
+const _weekdaysLong = [
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+];
+
+/// Long date label for a 'YYYY-MM-DD' day: "Friday, 11 Dec".
+String fuelLongDateLabel(String day) {
+  final d = KathmanduDay.fromDayKey(day);
+  if (d == null) return day;
+  return '${_weekdaysLong[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+}
+
+/// Gram amount for display: whole numbers without a decimal ("180"),
+/// otherwise one decimal ("12.5").
+String fuelGramsLabel(double grams) => grams == grams.roundToDouble()
+    ? grams.toInt().toString()
+    : grams.toStringAsFixed(1);

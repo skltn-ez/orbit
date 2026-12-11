@@ -112,35 +112,34 @@ class _FuelBody extends ConsumerWidget {
       data: (day) {
         return ListView(
           children: [
-            // ---- day header ----
+            // ---- header: date over title, day arrows trailing ----
             Row(
               children: [
                 Expanded(
-                  child: Text('Fuel', style: text.screenTitle.copyWith(color: colors.ink)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        fuelLongDateLabel(selectedDay),
+                        style: text.body.copyWith(color: colors.text2),
+                      ),
+                      Text(
+                        'Fuel',
+                        style: text.tabTitle.copyWith(color: colors.ink),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-            SizedBox(height: space.space2),
-            Row(
-              children: [
                 IconButton(
                   key: const Key('day-prev'),
                   icon: Icon(LucideIcons.chevronLeft, color: colors.ink),
                   onPressed: onPrev,
                 ),
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      fuelDayLabel(selectedDay, today),
-                      style: text.rowTitle.copyWith(color: colors.ink),
-                    ),
-                  ),
-                ),
                 IconButton(
                   key: const Key('day-next'),
                   icon: Icon(
                     LucideIcons.chevronRight,
-                    color: onNext == null ? colors.hairline : colors.ink,
+                    color: onNext == null ? colors.line : colors.ink,
                   ),
                   onPressed: onNext,
                 ),
@@ -154,11 +153,11 @@ class _FuelBody extends ConsumerWidget {
             ),
             SizedBox(height: space.space3),
 
-            // ---- kcal card ----
+            // ---- kcal hero ----
             _KcalCard(
               day: day,
               weekStats: weekAsync.value,
-              selectedDay: selectedDay,
+              isToday: isToday,
             ),
             SizedBox(height: space.space4),
 
@@ -202,123 +201,339 @@ class _FuelBody extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Kcal card
+// Kcal hero: eaten figure, ring, protein bar, macro tiles, 7-day caption
 // ---------------------------------------------------------------------------
+
+/// Ring geometry (values file: 76 box, stroke 7). No token exists for it.
+const _ringSize = 76.0;
+const _ringStroke = 7.0;
+const _ringRadius = 31.0;
 
 class _KcalCard extends StatelessWidget {
   const _KcalCard({
     required this.day,
     required this.weekStats,
-    required this.selectedDay,
+    required this.isToday,
   });
 
   final FuelDay day;
   final FuelWeekStats? weekStats;
-  final String selectedDay;
+  final bool isToday;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final radius = context.orbitRadius;
     final target = day.kcalTarget;
+    final eaten = day.eatenKcal;
+
+    final proteinG = _sumG(day.entries, (e) => e.proteinG);
+    final carbsG = _sumG(day.entries, (e) => e.carbsG);
+    final fatG = _sumG(day.entries, (e) => e.fatG);
+    final proteinTarget = day.proteinTargetG;
 
     return OrbitCard(
+      borderRadius: radius.hero,
+      padding: EdgeInsets.all(space.space5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
-                child: Text(
-                  'Calories',
-                  style: text.caption.copyWith(color: colors.muted),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isToday ? 'Eaten today' : 'Eaten',
+                      style: text.label.copyWith(color: colors.text2),
+                    ),
+                    SizedBox(height: space.space1),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        AnimatedNumber(
+                          value: eaten,
+                          format: (v) => _fmt(v.round()),
+                          style: text.heroNumber.copyWith(color: colors.ink),
+                        ),
+                        if (target != null)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              bottom: space.space1,
+                              left: space.space1,
+                            ),
+                            child: Text(
+                              '/ ${_fmt(target)} kcal',
+                              style: text.bodyStrong.copyWith(
+                                color: colors.text2,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (target != null) ...[
+                      SizedBox(height: space.space1),
+                      _StatusLine(eaten: eaten, target: target),
+                    ],
+                  ],
                 ),
               ),
-              TextButton(
-                onPressed: () => KcalTargetSheet.show(context),
-                child: Text(
-                  target == null ? 'Set target' : 'Edit target',
-                  style: text.caption.copyWith(color: colors.food),
+              if (target != null)
+                _Ring(
+                  fraction: eaten / target,
+                  over: eaten > target,
+                  percent: (eaten * 100 / target).round(),
                 ),
-              ),
             ],
           ),
           if (target == null) ...[
             SizedBox(height: space.space2),
             Text(
-              '${day.eatenKcal} kcal eaten',
-              style: text.body.copyWith(color: colors.ink),
-            ),
-            SizedBox(height: space.space1),
-            Text(
               'Set a daily calorie target to see what is left.',
               style: text.caption.copyWith(color: colors.muted),
             ),
-          ] else ...[
-            SizedBox(height: space.space1),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                AnimatedNumber(
-                  value: day.eatenKcal,
-                  format: (v) => _fmt(v.round()),
-                  style: text.heroNumber.copyWith(color: colors.food),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(bottom: space.space1),
-                  child: Text(
-                    ' / ${_fmt(target)} kcal',
-                    style: text.body.copyWith(color: colors.muted),
-                  ),
-                ),
-              ],
+            TextButton(
+              onPressed: () => KcalTargetSheet.show(context),
+              child: Text(
+                'Set target',
+                style: text.caption.copyWith(color: colors.ink),
+              ),
+            ),
+          ] else
+            TextButton(
+              onPressed: () => KcalTargetSheet.show(context),
+              child: Text(
+                'Edit target',
+                style: text.caption.copyWith(color: colors.text2),
+              ),
+            ),
+          if (target != null && proteinTarget != null) ...[
+            SizedBox(height: space.space2),
+            _LabelRow(
+              label: 'Protein',
+              value: '${fuelGramsLabel(proteinG)} / $proteinTarget g',
             ),
             SizedBox(height: space.space1),
-            Builder(
-              builder: (context) {
-                final remaining = target - day.eatenKcal;
-                final over = remaining < 0;
-                return Text(
-                  over
-                      ? '${_fmt(-remaining)} over'
-                      : '${_fmt(remaining)} left',
-                  style: text.body.copyWith(
-                    color: over ? colors.alert : colors.muted,
-                  ),
-                );
-              },
-            ),
-            SizedBox(height: space.space3),
             AnimatedProgressBar(
-              value: day.eatenKcal / target,
-              color: day.eatenKcal > target ? colors.alert : colors.food,
-              trackColor: colors.hairline,
+              value: proteinG / proteinTarget,
+              color: colors.ink,
+              trackColor: colors.line,
             ),
-            if (weekStats != null) ...[
-              SizedBox(height: space.space2),
-              Text(
-                _weekCaption(weekStats!),
-                style: text.caption.copyWith(color: colors.muted),
+          ] else ...[
+            SizedBox(height: space.space2),
+            _LabelRow(label: 'Protein', value: '${fuelGramsLabel(proteinG)} g'),
+          ],
+          SizedBox(height: space.space3),
+          Row(
+            children: [
+              Expanded(
+                child: _MacroTile(
+                  label: 'Carbs',
+                  value: '${fuelGramsLabel(carbsG)} g',
+                ),
+              ),
+              SizedBox(width: space.space2),
+              Expanded(
+                child: _MacroTile(
+                  label: 'Fat',
+                  value: '${fuelGramsLabel(fatG)} g',
+                ),
+              ),
+              SizedBox(width: space.space2),
+              Expanded(
+                child: _MacroTile(
+                  label: 'On target',
+                  value: target == null || weekStats == null
+                      ? '-'
+                      : '${weekStats!.onTargetDays7d} of 7',
+                ),
               ),
             ],
+          ),
+          if (weekStats != null && weekStats!.averageKcal7d != null) ...[
+            SizedBox(height: space.space2),
+            Text(
+              '7-day avg ${weekStats!.averageKcal7d!.round()} kcal',
+              style: text.caption.copyWith(color: colors.text2),
+            ),
           ],
         ],
       ),
     );
   }
 
-  String _weekCaption(FuelWeekStats s) {
-    final parts = <String>[
-      if (s.averageKcal7d != null)
-        '7-day avg ${s.averageKcal7d!.round()} kcal',
-      'on target ${s.onTargetDays7d}/7 days',
-      '30d ${s.onTargetDays30d}/30',
-    ];
-    return parts.join(' · ');
+  static double _sumG(List<FoodEntry> entries, double? Function(FoodEntry) pick) {
+    var total = 0.0;
+    for (final e in entries) {
+      total += pick(e) ?? 0;
+    }
+    return total;
   }
 
   static String _fmt(int n) => formatGroupedInt(n);
+}
+
+/// Left-of-ring status: "N kcal over", "On target" inside the ±10% window
+/// (DECISIONS #22), otherwise "N kcal left".
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.eaten, required this.target});
+
+  final int eaten;
+  final int target;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final remaining = target - eaten;
+    final onTarget = (eaten - target).abs() <= target * 0.1;
+
+    final String label;
+    final Color color;
+    if (remaining < 0) {
+      label = '${formatGroupedInt(-remaining)} kcal over';
+      color = colors.alert;
+    } else if (onTarget) {
+      label = 'On target';
+      color = colors.done;
+    } else {
+      label = '${formatGroupedInt(remaining)} kcal left';
+      color = colors.ink;
+    }
+    return Text(label, style: text.label.copyWith(color: color));
+  }
+}
+
+/// Ring: track in `line`, arc in `done` (alert when over), percent centred.
+class _Ring extends StatelessWidget {
+  const _Ring({
+    required this.fraction,
+    required this.over,
+    required this.percent,
+  });
+
+  final double fraction;
+  final bool over;
+  final int percent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    return SizedBox(
+      width: _ringSize,
+      height: _ringSize,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: const Size.square(_ringSize),
+            painter: _RingPainter(
+              fraction: fraction.clamp(0.0, 1.0),
+              track: colors.line,
+              arc: over ? colors.alert : colors.done,
+            ),
+          ),
+          Text(
+            '$percent%',
+            style: text.cardTitle.copyWith(color: colors.ink),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.fraction, required this.track, required this.arc});
+
+  final double fraction;
+  final Color track;
+  final Color arc;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: _ringRadius,
+    );
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _ringStroke
+      ..color = track;
+    canvas.drawArc(rect, 0, 6.283185307179586, false, base);
+    final done = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _ringStroke
+      ..strokeCap = StrokeCap.round
+      ..color = arc;
+    // Start at 12 o'clock (rotate -90 degrees, as in the values file).
+    canvas.drawArc(rect, -1.5707963267948966, 6.283185307179586 * fraction,
+        false, done);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.fraction != fraction || old.track != track || old.arc != arc;
+}
+
+class _LabelRow extends StatelessWidget {
+  const _LabelRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: text.labelS.copyWith(color: colors.ink)),
+        Text(value, style: text.labelS.copyWith(color: colors.text2)),
+      ],
+    );
+  }
+}
+
+class _MacroTile extends StatelessWidget {
+  const _MacroTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: colors.surface2,
+        shape: orbitShape(radius.chip),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          vertical: space.space3,
+          horizontal: space.space3,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: text.small.copyWith(color: colors.text2)),
+            SizedBox(height: space.space1 / 2),
+            Text(value, style: text.bodyStrong.copyWith(color: colors.ink)),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------

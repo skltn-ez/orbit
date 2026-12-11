@@ -104,7 +104,7 @@ void main() {
 
       expect(find.text('Poha'), findsOneWidget);
       expect(find.text('350 kcal'), findsOneWidget);
-      expect(find.text('1,650 left'), findsOneWidget);
+      expect(find.text('1,650 kcal left'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -113,7 +113,7 @@ void main() {
       await pumpFuel(tester);
       await openAddSheet(tester);
       await fillAndSave(tester, name: 'Feast', kcal: '600');
-      expect(find.text('100 over'), findsOneWidget);
+      expect(find.text('100 kcal over'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -164,12 +164,12 @@ void main() {
 
       await tester.tap(find.byKey(const Key('day-prev')));
       await tester.pumpAndSettle();
-      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Tuesday, 10 Mar'), findsOneWidget);
       expect(find.text('No food logged for this day.'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('day-next')));
       await tester.pumpAndSettle();
-      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Wednesday, 11 Mar'), findsOneWidget);
       expect(find.text('Poha'), findsOneWidget);
       await disposeApp(tester);
     });
@@ -203,6 +203,9 @@ void main() {
           matching: find.text('Fuel'),
         ),
       );
+      await tester.pumpAndSettle();
+      // The hero is taller now: scroll the weight card above the nav bar.
+      await tester.drag(find.byType(ListView).first, const Offset(0, -300));
       await tester.pumpAndSettle();
     }
 
