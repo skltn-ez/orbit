@@ -9,6 +9,7 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/todos/data/todo_repository.dart';
 import 'package:orbit/features/todos/ui/todo_sheet.dart';
+import 'package:orbit/features/todos/ui/todos_section.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
@@ -81,9 +82,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('the add row opens the sheet and saves a to-do', (
-    tester,
-  ) async {
+  testWidgets('the add row opens the sheet and saves a to-do', (tester) async {
     await pumpApp(tester);
     await scrollToTodos(tester);
 
@@ -230,5 +229,125 @@ void main() {
     expect(today, '2026-03-11');
 
     await disposeApp(tester);
+  });
+
+  /// Just the To-dos card in a bare frame, so the tap-target guideline only
+  /// sees this card's controls.
+  Future<void> pumpSection(WidgetTester tester) async {
+    await tester.pumpWidget(
+      orbitTestFrame(
+        child: ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => fixedInstant),
+          ],
+          child: Scaffold(
+            body: SingleChildScrollView(child: TodosSection(today: today)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// [count] open to-dos, due in order: "Task 1" first.
+  Future<void> addOpenTodos(int count) async {
+    for (var i = 1; i <= count; i++) {
+      await todos.addTodo(title: 'Task $i', dueDay: '2026-03-${10 + i}');
+    }
+  }
+
+  testWidgets('two open to-dos show "2 left" and no See all', (tester) async {
+    await addOpenTodos(2);
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    expect(find.text('Task 1'), findsOneWidget);
+    expect(find.text('Task 2'), findsOneWidget);
+    expect(find.text('2 left'), findsOneWidget);
+    expect(find.text('See all'), findsNothing);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets(
+    'five open to-dos show three, See all expands and Show less folds',
+    (tester) async {
+      await addOpenTodos(5);
+      await pumpApp(tester);
+      await scrollToTodos(tester);
+
+      expect(find.text('5 left'), findsOneWidget);
+      expect(find.text('Task 3'), findsOneWidget);
+      expect(find.text('Task 4'), findsNothing);
+      expect(find.text('Task 5'), findsNothing);
+
+      await tester.tap(find.text('See all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Task 4'), findsOneWidget);
+      expect(find.text('Task 5'), findsOneWidget);
+      expect(find.text('See all'), findsNothing);
+
+      await tester.tap(find.text('Show less'));
+      await tester.pumpAndSettle();
+      expect(find.text('Task 4'), findsNothing);
+      expect(find.text('Task 5'), findsNothing);
+      expect(find.text('See all'), findsOneWidget);
+
+      await disposeApp(tester);
+    },
+  );
+
+  testWidgets('ticking one of five shows the next open to-do in its place', (
+    tester,
+  ) async {
+    await addOpenTodos(5);
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    await tester.tap(find.text('Task 1'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('4 left'), findsOneWidget);
+    expect(find.text('Task 4'), findsOneWidget);
+    expect(find.text('Task 5'), findsNothing);
+    expect(find.text('Done (1)'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('checkboxes and footer controls meet the 48dp tap target', (
+    tester,
+  ) async {
+    await addOpenTodos(5);
+    await pumpSection(tester);
+
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pump(Duration.zero);
+    await tester.runAsync(() => db.close());
+  });
+
+  testWidgets('fits 320dp at 1.3x text without overflow', (tester) async {
+    tester.view.physicalSize = const Size(320, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await addOpenTodos(5);
+    await pumpSection(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('See all'), findsOneWidget);
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pump(Duration.zero);
+    await tester.runAsync(() => db.close());
   });
 }
