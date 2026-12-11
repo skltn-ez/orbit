@@ -172,14 +172,6 @@ class _FuelBody extends ConsumerWidget {
             // ---- meals ----
             Text('Meals', style: text.section.copyWith(color: colors.ink)),
             SizedBox(height: space.space2),
-            if (day.entries.isEmpty)
-              Padding(
-                padding: EdgeInsets.only(bottom: space.space2),
-                child: Text(
-                  'No food logged for this day.',
-                  style: text.body.copyWith(color: colors.muted),
-                ),
-              ),
             for (final meal in _meals) ...[
               _MealCard(
                 meal: meal,
@@ -292,6 +284,13 @@ class _KcalCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (day.entries.isEmpty) ...[
+            SizedBox(height: space.space2),
+            Text(
+              'No food logged for this day.',
+              style: text.body.copyWith(color: colors.muted),
+            ),
+          ],
           if (target == null) ...[
             SizedBox(height: space.space2),
             Text(

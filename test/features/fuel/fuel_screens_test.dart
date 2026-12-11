@@ -100,13 +100,12 @@ void main() {
   group('kcal card', () {
     testWidgets('empty day + no-target prompt', (tester) async {
       await pumpFuel(tester);
+      expect(find.text('No food logged for this day.'), findsOneWidget);
       expect(
         find.text('Set a daily calorie target to see what is left.'),
         findsOneWidget,
       );
       expect(find.text('Set target'), findsOneWidget);
-      await revealMeals(tester);
-      expect(find.text('No food logged for this day.'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -185,11 +184,7 @@ void main() {
       await tester.tap(find.byKey(const Key('day-prev')));
       await tester.pumpAndSettle();
       expect(find.text('Tuesday, 10 Mar'), findsOneWidget);
-      await revealMeals(tester);
       expect(find.text('No food logged for this day.'), findsOneWidget);
-      // Back to the top so the header arrows are built again.
-      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
-      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('day-next')));
       await tester.pumpAndSettle();
