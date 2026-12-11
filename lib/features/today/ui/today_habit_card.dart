@@ -180,54 +180,59 @@ class TodayHabitCard extends ConsumerWidget {
                   key: Key('habit-card-open-${habit.id}'),
                   onTap: () => context.push('/habit/${habit.id}'),
                   borderRadius: BorderRadius.circular(radius.iconTile),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        habit.name,
-                        style: text.cardTitle.copyWith(
-                          color: paused ? colors.muted : colors.ink,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: TodayHabitCard.tickSize,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          habit.name,
+                          style: text.cardTitle.copyWith(
+                            color: paused ? colors.muted : colors.ink,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      SizedBox(height: space.space1),
-                      Row(
-                        children: [
-                          if (paused)
-                            Expanded(
-                              child: Text(
-                                'Paused',
-                                style: text.caption.copyWith(
-                                  color: colors.muted,
+                        SizedBox(height: space.space1),
+                        Row(
+                          children: [
+                            if (paused)
+                              Expanded(
+                                child: Text(
+                                  'Paused',
+                                  style: text.caption.copyWith(
+                                    color: colors.muted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              )
+                            else ...[
+                              Icon(
+                                LucideIcons.flame,
+                                size: flameSize,
+                                color: streak > 0 ? colors.done : colors.muted,
                               ),
-                            )
-                          else ...[
-                            Icon(
-                              LucideIcons.flame,
-                              size: flameSize,
-                              color: streak > 0 ? colors.done : colors.muted,
-                            ),
-                            SizedBox(width: space.space1),
-                            Flexible(
-                              child: Text(
-                                '${_streakText(streak)} · '
-                                '${scheduleText(habit.scheduleMask)}',
-                                style: text.caption.copyWith(
-                                  color: colors.muted,
+                              SizedBox(width: space.space1),
+                              Flexible(
+                                child: Text(
+                                  '${_streakText(streak)} · '
+                                  '${scheduleText(habit.scheduleMask)}',
+                                  style: text.caption.copyWith(
+                                    color: colors.muted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
-                            ),
+                            ],
                           ],
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
