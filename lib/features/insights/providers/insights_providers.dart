@@ -384,6 +384,9 @@ InsightsWindow _windowFor(InsightsHabitRows rows, int? filter, String today) {
     )) {
       final intensity = cell.intensity;
       if (intensity == null || cell.day.compareTo(from) < 0) continue;
+      // A pending today is out of both the rates and the cell (DECISIONS #16),
+      // as in the completion counts above.
+      if (cell.day == today && intensity < _fullIntensity) continue;
       final tally = tallies.putIfAbsent(cell.day, _DayTally.new);
       tally.scheduled++;
       tally.credit += intensity / _fullIntensity;
