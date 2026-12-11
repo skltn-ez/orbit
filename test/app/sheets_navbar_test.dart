@@ -9,6 +9,7 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
+import 'package:orbit/features/fuel/ui/fuel_screen.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/habits/ui/habit_log_sheet.dart';
@@ -189,6 +190,16 @@ void main() {
     await pumpApp(tester);
     await goToTab(tester, 'Fuel');
 
+    // The lunch row sits below the fold; the list builds lazily, so scroll
+    // the Fuel list to it first.
+    await tester.drag(
+      find.descendant(
+        of: find.byType(FuelScreen),
+        matching: find.byType(ListView),
+      ),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dal bhat'));
     await tester.pumpAndSettle();
     expect(find.text('Edit food'), findsOneWidget);

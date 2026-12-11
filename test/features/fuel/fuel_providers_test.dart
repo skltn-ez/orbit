@@ -129,6 +129,26 @@ void main() {
     expect(stats.onTargetDays30d, 2);
   });
 
+  test('fuelWeekStatsProvider strip: on target, off target, unlogged', () async {
+    final sub = container.listen(fuelWeekStatsProvider, (_, _) {});
+    addTearDown(sub.close);
+    await profile.saveProfile(kcalTarget: 2000);
+    // Today on target (+5%), Tue 03-10 off target (-50%), Mon 03-09 unlogged.
+    await fuel.addFoodEntry(day: today, meal: 'lunch', name: 'C', kcal: 2100);
+    await fuel.addFoodEntry(day: '2026-03-10', meal: 'lunch', name: 'B', kcal: 1000);
+    await pumpEventQueue();
+
+    final strip = container.read(fuelWeekStatsProvider).value!.strip7d;
+    expect(strip, hasLength(7));
+    expect(strip.first.day, '2026-03-05'); // oldest first
+    expect(strip.last.day, today);
+    expect(strip.last.onTarget, isTrue);
+    expect(strip[5].day, '2026-03-10');
+    expect(strip[5].onTarget, isFalse);
+    expect(strip[4].hasEntries, isFalse);
+    expect(strip[4].onTarget, isNull);
+  });
+
   test('fuelWeekStatsProvider null avg and zero counts without target', () async {
     final sub = container.listen(fuelWeekStatsProvider, (_, _) {});
     addTearDown(sub.close);
@@ -183,5 +203,33 @@ void main() {
     // Dal bhat logged twice -> one chip; Poha separate.
     expect(recent, hasLength(2));
     expect(recent.first.name, 'Poha'); // newest day first
+  });
+
+  group('calendarAverageGrams', () {
+    WeightPoint p(String day, int grams) =>
+        WeightPoint(day: day, weightGrams: grams);
+
+    test('averages the weigh-ins inside each 7-day window', () {
+      final series = [
+        p('2026-03-01', 70000),
+        p('2026-03-02', 72000),
+        p('2026-03-09', 74000),
+      ];
+      final ma = calendarAverageGrams(series);
+      expect(ma[0], 70000.0);
+      expect(ma[1], 71000.0); // mean of 03-01 and 03-02
+      // 03-09 window is 03-03..03-09: 03-01 and 03-02 fall outside it.
+      expect(ma[2], 74000.0);
+    });
+
+    test('skips unlogged days instead of counting them as zero', () {
+      final series = [p('2026-03-01', 70000), p('2026-03-05', 71000)];
+      final ma = calendarAverageGrams(series);
+      expect(ma[1], 70500.0); // (70000 + 71000) / 2, not / 5
+    });
+
+    test('empty series gives an empty average', () {
+      expect(calendarAverageGrams(const []), isEmpty);
+    });
   });
 }

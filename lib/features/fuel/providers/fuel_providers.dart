@@ -78,6 +78,29 @@ Stream<R> _combineLatest<A, B, R>(
   return controller.stream;
 }
 
+/// Trailing 7-day mean per weigh-in, aligned to [series]: for each point,
+/// the mean of the weigh-ins whose day falls in the [days] calendar days
+/// ending on it. Days without a weigh-in are skipped, never counted as zero
+/// (DECISIONS #22). Null only for an empty window, which cannot happen for
+/// a valid point.
+List<double?> calendarAverageGrams(List<WeightPoint> series, {int days = 7}) {
+  return [
+    for (final p in series)
+      () {
+        final from = addDays(p.day, -(days - 1));
+        var sum = 0;
+        var n = 0;
+        for (final q in series) {
+          if (q.day.compareTo(from) >= 0 && q.day.compareTo(p.day) <= 0) {
+            sum += q.weightGrams;
+            n++;
+          }
+        }
+        return n == 0 ? null : sum / n;
+      }(),
+  ];
+}
+
 /// The single-row profile (body stats + daily targets).
 final profileProvider = StreamProvider<ProfileData?>(
   (ref) => ref.watch(profileRepositoryProvider).watchProfile(),
@@ -145,6 +168,24 @@ final fuelDayProvider = StreamProvider.family<FuelDay, String>((ref, day) {
   );
 });
 
+/// One day of the 7-day strip.
+class FuelStripDay {
+  const FuelStripDay({
+    required this.day,
+    required this.hasEntries,
+    required this.onTarget,
+  });
+
+  final String day;
+
+  /// True when at least one food entry exists for [day].
+  final bool hasEntries;
+
+  /// Whether the day is within the ±10% window of the kcal target. Null
+  /// when no target is set or the day has no entries.
+  final bool? onTarget;
+}
+
 /// Trailing-window stats for the kcal card strip: 7-day average and
 /// on-target day counts over 7 and 30 days, relative to today.
 class FuelWeekStats {
@@ -152,7 +193,11 @@ class FuelWeekStats {
     required this.averageKcal7d,
     required this.onTargetDays7d,
     required this.onTargetDays30d,
+    required this.strip7d,
   });
+
+  /// The last 7 days, oldest first, ending today.
+  final List<FuelStripDay> strip7d;
 
   /// Mean kcal over days that had entries in the last 7 days; null when
   /// none.
@@ -174,7 +219,21 @@ final fuelWeekStatsProvider = StreamProvider<FuelWeekStats>((ref) {
       final today = KathmanduDay.dayKey(clock());
       final infos = [for (final e in entries) _foodInfo(e)];
       final target = p?.kcalTarget;
+      final strip = [
+        for (var i = 6; i >= 0; i--) () {
+          final day = addDays(today, -i);
+          final has = infos.any((e) => e.day == day);
+          return FuelStripDay(
+            day: day,
+            hasEntries: has,
+            onTarget: target == null || !has
+                ? null
+                : onTargetDays(infos, target, day, day, today) == 1,
+          );
+        }(),
+      ];
       return FuelWeekStats(
+        strip7d: strip,
         averageKcal7d: averageKcal(infos, addDays(today, -6), today, today),
         onTargetDays7d: target == null
             ? 0
