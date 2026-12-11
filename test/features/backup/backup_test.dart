@@ -50,7 +50,7 @@ void main() {
   BackupService makeService() => BackupService(
     documentsDirectory: tempDir,
     databaseFileName: 'orbit.sqlite',
-    schemaVersion: 7,
+    schemaVersion: 8,
     nowMs: () => safetyStamp += 1000,
     reopenDatabase: () async {
       reopenCalls++;
@@ -165,12 +165,25 @@ void main() {
       "INSERT INTO app_settings (key, value) "
       "VALUES ('theme.custom', '{\"ground\":\"#101010\"}')",
     );
+    // v8: a note tagged to the habit and a finished focus session.
+    await d.customStatement(
+      "INSERT INTO notes (created_at, updated_at, title, body, pinned, "
+      "habit_id, day_key) VALUES (1700000000000, 1700000001000, 'Idea', "
+      "'remember the milk', 1, 1, '2026-03-10')",
+    );
+    await d.customStatement(
+      "INSERT INTO focus_sessions (started_at, ended_at, planned_min, "
+      "mode, habit_id, completed) VALUES (1700000000000, 1700000001500, "
+      "25, 'timer', 1, 1)",
+    );
     expect(categoryId, greaterThan(0));
   }
 
   /// Deletes every user row (FK-safe order); seeded money categories stay.
   Future<void> wipeAll(AppDatabase d) async {
     for (final table in [
+      'focus_sessions',
+      'notes',
       'app_settings',
       'habit_step_logs',
       'habit_steps',
@@ -207,6 +220,8 @@ void main() {
     'todos',
     'habit_steps',
     'habit_step_logs',
+    'notes',
+    'focus_sessions',
   ];
 
   Future<Map<String, List<Map<String, Object?>>>> dumpAll(
@@ -237,7 +252,7 @@ void main() {
         if (await snap.exists()) await snap.delete();
       });
       // The snapshot passes the same validation a picked file would.
-      await validateBackupFile(snap.path, currentSchemaVersion: 7);
+      await validateBackupFile(snap.path, currentSchemaVersion: 8);
     });
 
     test('runBackupExport saves bytes, stamps last-backup, cleans temp',
@@ -340,7 +355,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 7);
+      expect((uv.data.values.first as num).toInt(), 8);
       // v2 rows survived.
       final habits = await migrated.select(migrated.habits).get();
       expect(habits.map((h) => h.name), contains('Old habit'));
@@ -403,7 +418,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 7);
+      expect((uv.data.values.first as num).toInt(), 8);
       // The v4 rows survived the swap + migration.
       expect(
         (await migrated.select(migrated.habits).get()).map((h) => h.name),
@@ -444,7 +459,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 7);
+      expect((uv.data.values.first as num).toInt(), 8);
       // The v5 rows survived the swap + migration.
       expect(
         (await migrated.select(migrated.habits).get()).map((h) => h.name),
@@ -512,7 +527,7 @@ void main() {
       final uv = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect((uv.data.values.first as num).toInt(), 7);
+      expect((uv.data.values.first as num).toInt(), 8);
       // The v6 rows survived the swap + migration.
       final habits = await migrated.select(migrated.habits).get();
       expect(habits.map((h) => h.name), contains('Old habit'));
@@ -539,6 +554,152 @@ void main() {
         expect(habit.pausedFrom, isNull);
         expect(habit.pausedUntil, isNull);
       }
+    });
+
+    test('v7-schema backup validates, migrates to v8 and keeps its data',
+        () async {
+      // A real v7 file: generated v7 schema + the same rows the v8
+      // migration test seeds, then VACUUM INTO. Restoring must validate
+      // (v7 legitimately has no notes/focus_sessions), migrate to v8 and
+      // keep every row.
+      final verifier = SchemaVerifier(generated.GeneratedHelper());
+      final schema = await verifier.schemaAt(7);
+      final v7File = File(p.join(tempDir.path, 'v7-backup.db'));
+      final raw = schema.rawDatabase;
+      for (final sql in [
+        "INSERT INTO habits (name, icon, kind, target, unit, created_at) "
+            "VALUES ('Water', 'glass-water', 'count', 8, 'glasses', 1000)",
+        "INSERT INTO habits (name, kind, schedule_mask, sort_order, "
+            "created_at, paused_from, paused_until) VALUES ('Read', "
+            "'check', 31, 1, 1100, '2026-03-11', '2026-03-20')",
+        "INSERT INTO habits (name, kind, target, created_at, archived_at) "
+            "VALUES ('Walk', 'count', 2, 1200, 1300)",
+        "INSERT INTO habit_logs (habit_id, day, value, note, created_at) "
+            "VALUES (1, '2026-03-10', 6, 'morning', 2000)",
+        "INSERT INTO habit_steps (habit_id, title, sort_order) "
+            "VALUES (3, 'Morning walk', 0)",
+        "INSERT INTO habit_step_logs (step_id, habit_id, day, created_at) "
+            "VALUES (1, 3, '2026-03-10', 2200)",
+        "INSERT INTO food_entries (day, meal, name, kcal, created_at) "
+            "VALUES ('2026-03-10', 'lunch', 'Dal bhat', 650, 3000)",
+        "INSERT INTO weight_entries (day, weight_grams) "
+            "VALUES ('2026-03-10', 72000)",
+        "INSERT INTO money_categories (name, kind, sort_order) "
+            "VALUES ('Food', 'expense', 0)",
+        "INSERT INTO transactions (day, amount_paisa, kind, category_id, "
+            "created_at) VALUES ('2026-03-10', 12550, 'expense', 1, 4000)",
+        "INSERT INTO monthly_budgets (month, amount_paisa) "
+            "VALUES ('2026-03', 3000000)",
+        "INSERT INTO category_budgets (month, category_id, amount_paisa) "
+            "VALUES ('2026-03', 1, 1500000)",
+        "INSERT INTO plan_items (name, kind, weekday_mask, start_minute, "
+            "end_minute, created_at) VALUES ('Gym', 'training', 33, 1095, "
+            "1155, 5000)",
+        "INSERT INTO plan_events (name, kind, day, start_minute, "
+            "end_minute, created_at) VALUES ('Exam', 'exam', '2026-03-11', "
+            "540, 660, 5000)",
+        "INSERT INTO todos (title, due_day, created_at, sort_order) "
+            "VALUES ('Pay the bill', '2026-03-12', 6000, 0)",
+        "INSERT INTO todos (title, done_at, created_at, sort_order) "
+            "VALUES ('Call mom', 6100, 6050, 1)",
+        "INSERT INTO app_settings (key, value) "
+            "VALUES ('theme.preset', 'nord')",
+        "INSERT INTO app_settings (key, value) "
+            "VALUES ('update.lastCheck', '1700000000000')",
+      ]) {
+        raw.execute(sql);
+      }
+      raw.execute("VACUUM INTO '${v7File.path.replaceAll("'", "''")}'");
+      schema.close();
+
+      await seedAll(db);
+      await makeService().restoreFromFile(backupFile: v7File, db: db);
+      final migrated = reopened!;
+
+      final uv = await migrated
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect((uv.data.values.first as num).toInt(), 8);
+      // The v7 rows survived the swap + migration.
+      final habits = await migrated.select(migrated.habits).get();
+      expect(habits.map((h) => h.name), containsAll(['Water', 'Read', 'Walk']));
+      expect(
+        habits.singleWhere((h) => h.name == 'Water').icon,
+        'glass-water',
+      );
+      final read = habits.singleWhere((h) => h.name == 'Read');
+      expect(read.pausedFrom, '2026-03-11');
+      expect(read.pausedUntil, '2026-03-20');
+      expect(
+        (await migrated.select(migrated.habitLogs).get()).map((l) => l.note),
+        contains('morning'),
+      );
+      expect(await migrated.select(migrated.todos).get(), hasLength(2));
+      expect(
+        (await migrated.select(migrated.appSettings).get()).map((s) => s.key),
+        containsAll(['theme.preset', 'update.lastCheck']),
+      );
+      // The v8 tables were created by the migration and start empty, with
+      // focus_minutes null on every migrated habit.
+      expect(await migrated.select(migrated.notes).get(), isEmpty);
+      expect(await migrated.select(migrated.focusSessions).get(), isEmpty);
+      for (final habit in habits) {
+        expect(habit.focusMinutes, isNull);
+      }
+    });
+
+    test('a v8 backup round-trips notes and focus sessions intact',
+        () async {
+      // seedAll writes one pinned note (title 'Idea', body 'remember the
+      // milk') and one completed timer session; the snapshot must carry
+      // both through export -> wipe -> restore.
+      await seedAll(db);
+      final backup = await makeService().createSnapshotFile(db);
+      await wipeAll(db);
+      await makeService().restoreFromFile(backupFile: backup, db: db);
+      final migrated = reopened!;
+
+      final notes = await migrated.select(migrated.notes).get();
+      expect(notes, hasLength(1));
+      expect(notes.single.title, 'Idea');
+      expect(notes.single.body, 'remember the milk');
+      expect(notes.single.pinned, 1);
+      expect(notes.single.habitId, 1);
+      expect(notes.single.dayKey, '2026-03-10');
+
+      final sessions = await migrated.select(migrated.focusSessions).get();
+      expect(sessions, hasLength(1));
+      expect(sessions.single.mode, 'timer');
+      expect(sessions.single.plannedMin, 25);
+      expect(sessions.single.completed, 1);
+      expect(sessions.single.endedAt, 1700000001500);
+    });
+
+    test('rejects a file claiming v8 without the v8 tables', () async {
+      await seedAll(db);
+      // A v7-shaped file relabelled as v8: it must carry notes and
+      // focus_sessions or it is a truncated/corrupt backup.
+      final impostor = File(p.join(tempDir.path, 'fake-v8.db'));
+      final raw = NativeDatabase(impostor);
+      await raw.ensureOpen(_OpenUser());
+      for (final table in [
+        ...requiredBackupTables,
+        'todos',
+        'habit_steps',
+        'habit_step_logs',
+        'app_settings',
+      ]) {
+        await raw.runCustom('CREATE TABLE $table (id INTEGER PRIMARY KEY)');
+      }
+      await raw.runCustom('PRAGMA user_version = 8');
+      await raw.close();
+
+      await expectLater(
+        makeService().restoreFromFile(backupFile: impostor, db: db),
+        throwsA(isA<BackupValidationException>()),
+      );
+      expect(await countRows(db, 'habits'), 1);
+      expect(await safetyCopies(), isEmpty);
     });
 
     test('rejects a file claiming v6 without app_settings', () async {
