@@ -1,59 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:orbit/core/widgets/add_fab.dart';
 import 'package:orbit/core/widgets/create_menu.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
-/// CreateMenu: the "Create new" pill that morphs into a 3-column menu.
+/// CreateMenu: the "Create new" FAB that opens into the speed dial — a
+/// blurred scrim, an icon-only column above the FAB and a row to its left.
 void main() {
   setUp(useOrbitReducedMotion);
 
   late List<String> tapped;
+  late int opened;
 
-  setUp(() => tapped = <String>[]);
+  setUp(() {
+    tapped = <String>[];
+    opened = 0;
+  });
 
-  List<CreateMenuItem> items() => [
-    CreateMenuItem(
-      icon: LucideIcons.utensils,
-      label: 'Food',
-      color: const Color(0xFFFDE68A),
-      onTap: () => tapped.add('Food'),
-    ),
-    CreateMenuItem(
-      icon: LucideIcons.scale,
-      label: 'Weight',
-      color: const Color(0xFFFDE68A),
-      onTap: () => tapped.add('Weight'),
-    ),
-    CreateMenuItem(
-      icon: LucideIcons.wallet,
-      label: 'Expense',
-      color: const Color(0xFF86EFAC),
-      onTap: () => tapped.add('Expense'),
-    ),
-    CreateMenuItem(
-      icon: LucideIcons.calendarPlus,
-      label: 'Plan entry',
-      color: const Color(0xFF93C5FD),
-      onTap: () => tapped.add('Plan entry'),
-    ),
-    CreateMenuItem(
-      icon: LucideIcons.repeat,
-      label: 'New habit',
-      color: const Color(0xFFC4B5FD),
-      onTap: () => tapped.add('New habit'),
-    ),
+  CreateMenuItem item(String label, IconData icon) =>
+      CreateMenuItem(icon: icon, label: label, onTap: () => tapped.add(label));
+
+  List<CreateMenuItem> rowItems() => [
+    item('Fuel', LucideIcons.utensils),
+    item('Weight', LucideIcons.scale),
+    item('Expense', LucideIcons.wallet),
   ];
 
-  /// A 400x800 phone with the menu where a tab puts its FAB, a button behind
+  List<CreateMenuItem> columnItems() => [
+    item('Plan entry', LucideIcons.calendarPlus),
+    item('To-do', LucideIcons.listChecks),
+    item('Habit', LucideIcons.repeat),
+  ];
+
+  /// A 400x800 phone with the dial where a tab puts its FAB, a button behind
   /// it (to prove the scrim swallows taps) and a Scaffold for snackbars.
   Future<void> pumpHost(
     WidgetTester tester, {
     bool animationsEnabled = false,
+    int menuLabelOpens = 0,
     Size size = const Size(400, 800),
-    TextScaler? textScaler,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -63,39 +49,38 @@ void main() {
       orbitTestFrame(
         animationsEnabled: animationsEnabled,
         child: Builder(
-          builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-            child: Scaffold(
-              body: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: TextButton(
-                        onPressed: () => tapped.add('behind'),
-                        child: const Text('behind'),
-                      ),
-                    ),
-                  ),
-                  // Bottom-left: under the fill overlay, clear of the pill.
-                  Positioned(
-                    left: 0,
-                    bottom: 0,
+          builder: (context) => Scaffold(
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  child: Align(
+                    alignment: Alignment.topCenter,
                     child: TextButton(
-                      onPressed: () => tapped.add('behind-low'),
-                      child: const Text('low'),
+                      onPressed: () => tapped.add('behind'),
+                      child: const Text('behind'),
                     ),
                   ),
-                  Positioned.fill(
-                    child: CreateMenu(
-                      color: const Color(0xFFC4B5FD),
-                      label: 'Create new',
-                      bottom: 86,
-                      items: items(),
-                    ),
+                ),
+                // Bottom-left: under the fill overlay, clear of the dial.
+                Positioned(
+                  left: 0,
+                  bottom: 0,
+                  child: TextButton(
+                    onPressed: () => tapped.add('behind-low'),
+                    child: const Text('low'),
                   ),
-                ],
-              ),
+                ),
+                Positioned.fill(
+                  child: CreateMenu(
+                    label: 'Create new',
+                    bottom: 86,
+                    menuLabelOpens: menuLabelOpens,
+                    onOpened: () => opened++,
+                    rowItems: rowItems(),
+                    columnItems: columnItems(),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -109,45 +94,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Width of the morphing container (the only Container that clips).
-  double menuWidth(WidgetTester tester) => tester
-      .getSize(
-        find.byWidgetPredicate(
-          (w) => w is Container && w.clipBehavior == Clip.antiAlias,
-        ),
-      )
-      .width;
+  /// Finds a dial button by its semantic label (icon-only, so the label is
+  /// the accessibility name whether or not the floating chip is showing).
+  Finder dialButton(String label) => find.byWidgetPredicate(
+    (w) =>
+        w is Semantics &&
+        w.properties.button == true &&
+        w.properties.label == label,
+  );
 
-  testWidgets('shows a Create new pill and opens into the item panel', (
+  testWidgets('closed it is a 58px FAB with the Create new label', (
     tester,
   ) async {
     await pumpHost(tester);
-    // Closed: icon only, the label is the accessibility name.
+
     expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
+    expect(find.byType(CreateMenu), findsOneWidget);
+    // Icon only: the label is the accessibility name, not a Text.
     expect(find.text('Create new'), findsNothing);
-    expect(find.text('Food'), findsNothing);
-
-    await open(tester);
-
-    expect(find.text('Food'), findsOneWidget);
-    expect(find.text('Weight'), findsOneWidget);
-    expect(find.text('Expense'), findsOneWidget);
-    expect(find.text('Plan entry'), findsOneWidget);
-    expect(find.text('New habit'), findsOneWidget);
-    // The header keeps the label and gets a close button.
-    expect(find.text('Create new'), findsOneWidget);
-    expect(find.byIcon(LucideIcons.x), findsOneWidget);
-    expect(tapped, isEmpty);
+    expect(find.text('Fuel'), findsNothing);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
-  testWidgets('the closed button keeps the Create new label for a11y', (
+  testWidgets('the closed FAB keeps the Create new label for a11y', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
     await pumpHost(tester);
 
-    // Icon-only, so this label is the only name screen readers get.
     expect(find.bySemanticsLabel('Create new'), findsOneWidget);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
 
@@ -159,68 +133,122 @@ void main() {
   ) async {
     await pumpHost(tester);
 
-    // Both buttons sit under the Positioned.fill overlay; only the pill
-    // itself may be hit-testable while the menu is closed.
+    // Both buttons sit under the fill overlay; only the FAB may be
+    // hit-testable while the dial is closed.
     await tester.tap(find.text('behind'));
     await tester.tap(find.text('low'));
     await tester.pumpAndSettle();
 
     expect(tapped, ['behind', 'behind-low']);
+    expect(opened, 0);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
-  testWidgets('the close button closes the panel', (tester) async {
+  testWidgets('opens into the labelled speed dial', (tester) async {
     await pumpHost(tester);
     await open(tester);
 
-    await tester.tap(find.byIcon(LucideIcons.x));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Food'), findsNothing);
+    // First opens show the floating labels.
+    for (final label in [
+      'Fuel',
+      'Weight',
+      'Expense',
+      'Plan entry',
+      'To-do',
+      'Habit',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    // The FAB stays in place.
     expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
+    expect(opened, 1);
     expect(tapped, isEmpty);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
-  testWidgets('tapping the scrim closes the panel without tapping behind', (
+  testWidgets('column sits above the FAB, row to its left', (tester) async {
+    await pumpHost(tester);
+    await open(tester);
+
+    final fab = tester.getRect(find.byKey(const Key('create-menu-open')));
+    // Row: Fuel left of Weight left of Expense, all left of the FAB.
+    final fuel = tester.getRect(dialButton('Fuel'));
+    final weight = tester.getRect(dialButton('Weight'));
+    final expense = tester.getRect(dialButton('Expense'));
+    expect(fuel.right <= weight.left, isTrue);
+    expect(weight.right <= expense.left, isTrue);
+    expect(expense.right <= fab.left, isTrue);
+    expect(fuel.center.dy, closeTo(fab.center.dy, 1));
+
+    // Column: Plan entry top, Habit bottom, all above the FAB.
+    final plan = tester.getRect(dialButton('Plan entry'));
+    final todo = tester.getRect(dialButton('To-do'));
+    final habit = tester.getRect(dialButton('Habit'));
+    expect(plan.bottom <= todo.top, isTrue);
+    expect(todo.bottom <= habit.top, isTrue);
+    expect(habit.bottom <= fab.top - CreateMenu.dialGap, isTrue);
+    expect(plan.center.dx, closeTo(fab.center.dx, 1));
+  });
+
+  testWidgets('dial buttons are 52px squares', (tester) async {
+    await pumpHost(tester);
+    await open(tester);
+
+    final size = tester.getSize(dialButton('Fuel'));
+    expect(size.width, CreateMenu.dialSize);
+    expect(size.height, CreateMenu.dialSize);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('tapping the FAB again closes the dial', (tester) async {
+    await pumpHost(tester);
+    await open(tester);
+
+    await tester.tap(find.byKey(const Key('create-menu-open')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fuel'), findsNothing);
+    expect(opened, 1);
+    expect(tapped, isEmpty);
+  });
+
+  testWidgets('tapping the scrim closes the dial without tapping behind', (
     tester,
   ) async {
     await pumpHost(tester);
     await open(tester);
 
-    // Top-left corner: scrim, well away from the panel and the pill.
+    // Top-left corner: scrim, well away from the dial and the FAB.
     await tester.tapAt(const Offset(6, 6));
     await tester.pumpAndSettle();
 
-    expect(find.text('Food'), findsNothing);
+    expect(find.text('Fuel'), findsNothing);
     expect(tapped, isEmpty);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
-  testWidgets('system Back closes the panel before the screen', (
-    tester,
-  ) async {
+  testWidgets('system Back closes the dial before the screen', (tester) async {
     await pumpHost(tester);
     await open(tester);
-    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('Fuel'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    expect(find.text('Food'), findsNothing);
+    expect(find.text('Fuel'), findsNothing);
     expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
-  testWidgets('a tile closes the menu and then calls onTap exactly once', (
+  testWidgets('a dial button closes the menu and calls onTap exactly once', (
     tester,
   ) async {
     useOrbitMotion(true);
     await pumpHost(tester, animationsEnabled: true);
     await open(tester);
 
-    await tester.tap(find.text('Expense'));
+    await tester.tap(dialButton('Expense'));
     await tester.pumpAndSettle();
 
     expect(tapped, ['Expense']);
@@ -229,60 +257,59 @@ void main() {
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
-  testWidgets('with animations disabled the panel flips in one frame', (
+  testWidgets('labels hide once the open budget is spent', (tester) async {
+    await pumpHost(tester, menuLabelOpens: CreateMenu.labelledOpens);
+    await open(tester);
+
+    // Buttons are still there (semantics + icons) but no floating labels.
+    expect(dialButton('Fuel'), findsOneWidget);
+    expect(find.text('Fuel'), findsNothing);
+    expect(find.text('Plan entry'), findsNothing);
+    expect(opened, 1);
+  });
+
+  testWidgets('long-pressing the FAB reveals the labels', (tester) async {
+    await pumpHost(tester, menuLabelOpens: CreateMenu.labelledOpens);
+
+    await tester.longPress(find.byKey(const Key('create-menu-open')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fuel'), findsOneWidget);
+    expect(find.text('Habit'), findsOneWidget);
+    expect(opened, 1);
+
+    // Long-press while open keeps them on.
+    await tester.longPress(find.byKey(const Key('create-menu-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('Weight'), findsOneWidget);
+  });
+
+  testWidgets('with animations disabled the dial flips in one frame', (
     tester,
   ) async {
     await pumpHost(tester);
     await tester.tap(find.byKey(const Key('create-menu-open')));
     await tester.pump();
 
-    expect(find.text('Food'), findsOneWidget);
-    expect(menuWidth(tester), closeTo(360, 0.5));
+    expect(find.text('Fuel'), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
 
-    await tester.tap(find.text('Food'));
+    await tester.tap(dialButton('Fuel'));
     await tester.pump();
 
-    expect(tapped, ['Food']);
-    expect(find.text('Food'), findsNothing);
+    expect(tapped, ['Fuel']);
+    expect(find.text('Fuel'), findsNothing);
     expect(tester.hasRunningAnimations, isFalse);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
-  testWidgets('morphs over 250 ms from pill width to panel width', (
-    tester,
-  ) async {
-    useOrbitMotion(true);
-    await pumpHost(tester, animationsEnabled: true);
-    await tester.tap(find.byKey(const Key('create-menu-open')));
-    await tester.pump();
-
-    expect(menuWidth(tester), closeTo(AddFab.size, 0.5));
-    await tester.pump(const Duration(milliseconds: 100));
-    final midway = menuWidth(tester);
-    expect(midway, greaterThan(AddFab.size));
-    expect(midway, lessThan(360));
-
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(menuWidth(tester), closeTo(360, 0.5));
-    expect(tester, meetsGuideline(androidTapTargetGuideline));
-  });
-
-  testWidgets('no overflow at 320 px width with a 1.3 text scale', (
-    tester,
-  ) async {
-    await pumpHost(
-      tester,
-      size: const Size(320, 640),
-      textScaler: const TextScaler.linear(1.3),
-    );
+  testWidgets('no overflow at 320 px width', (tester) async {
+    await pumpHost(tester, size: const Size(320, 640));
     await open(tester);
 
-    expect(find.text('Plan entry'), findsOneWidget);
-    expect(find.text('New habit'), findsOneWidget);
+    expect(dialButton('Plan entry'), findsOneWidget);
+    expect(dialButton('Habit'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    // Panel = screen width - 2 * space-5.
-    expect(menuWidth(tester), closeTo(280, 0.5));
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

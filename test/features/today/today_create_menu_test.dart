@@ -18,8 +18,8 @@ import 'package:orbit/features/wallet/ui/transaction_sheet.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
-/// Today's "Create new" menu: the pill, its five actions, and the sheet each
-/// one opens.
+/// Today's "Create new" speed dial: the FAB, its six actions, the sheet each
+/// one opens, and the floating-label budget (`today.menuLabelOpens`).
 void main() {
   // Animations off by default: final values on the first frame, nothing
   // left ticking (test/helpers/orbit_test_harness.dart).
@@ -28,6 +28,9 @@ void main() {
   // 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
   final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
   const today = '2026-03-11';
+
+  /// `app_settings` key counting speed-dial opens.
+  const labelOpensKey = 'today.menuLabelOpens';
 
   late AppDatabase db;
   late HabitRepository repo;
@@ -67,12 +70,34 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
-  Future<void> openMenu(WidgetTester tester) async {
+  Future<void> tapFab(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('create-menu-open')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Today shows the Create new pill instead of a FAB', (
+  Future<void> openMenu(WidgetTester tester) => tapFab(tester);
+
+  /// A dial button by its semantic label (the floating label chip is
+  /// IgnorePointer, so taps must land on the button itself). Scoped to the
+  /// CreateMenu subtree so the nav bar's own tab semantics cannot match.
+  Finder dialButton(String label) => find.descendant(
+    of: find.byType(CreateMenu),
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is Semantics &&
+          w.properties.button == true &&
+          w.properties.label == label,
+    ),
+  );
+
+  Future<String?> labelOpens() async {
+    final row = await (db.select(
+      db.appSettings,
+    )..where((t) => t.key.equals(labelOpensKey))).getSingleOrNull();
+    return row?.value;
+  }
+
+  testWidgets('Today shows the Create new FAB instead of an AddFab', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -86,39 +111,93 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('the menu lists all six actions in order', (tester) async {
+  testWidgets('the dial lists all six actions in spec positions', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await openMenu(tester);
 
     for (final label in [
-      'Food',
+      'Fuel',
       'Weight',
       'Expense',
       'Plan entry',
       'To-do',
-      'New habit',
+      'Habit',
     ]) {
-      expect(find.text(label), findsOneWidget, reason: label);
+      expect(dialButton(label), findsOneWidget, reason: label);
     }
-    // Order: the menu renders left to right, top to bottom.
-    final xs = [
-      for (final label in ['Food', 'Weight', 'Expense'])
-        tester.getCenter(find.text(label)).dx,
-    ];
-    expect(xs[0] < xs[1] && xs[1] < xs[2], isTrue);
-    expect(
-      tester.getCenter(find.text('Food')).dy,
-      lessThan(tester.getCenter(find.text('Plan entry')).dy),
-    );
+
+    final fab = tester.getRect(find.byKey(const Key('create-menu-open')));
+    // Left row, left to right: Fuel, Weight, Expense.
+    final fuel = tester.getRect(dialButton('Fuel'));
+    final weight = tester.getRect(dialButton('Weight'));
+    final expense = tester.getRect(dialButton('Expense'));
+    expect(fuel.right <= weight.left, isTrue);
+    expect(weight.right <= expense.left, isTrue);
+    expect(expense.right <= fab.left, isTrue);
+
+    // Up column, top to bottom: Plan entry, To-do, Habit (Habit nearest FAB).
+    final plan = tester.getRect(dialButton('Plan entry'));
+    final todo = tester.getRect(dialButton('To-do'));
+    final habit = tester.getRect(dialButton('Habit'));
+    expect(plan.bottom <= todo.top, isTrue);
+    expect(todo.bottom <= habit.top, isTrue);
+    expect(habit.bottom <= fab.top - CreateMenu.dialGap, isTrue);
 
     await disposeApp(tester);
   });
 
-  testWidgets('tapping Food opens the food sheet for today', (tester) async {
+  testWidgets('labels show on the first three opens, then hide', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    // Opens 1-3: floating labels next to every button. ('Fuel' collides
+    // with the nav tab label, so check a column and a row label.)
+    for (var i = 1; i <= 3; i++) {
+      await openMenu(tester);
+      expect(find.text('Plan entry'), findsOneWidget, reason: 'open $i');
+      expect(find.text('Expense'), findsOneWidget, reason: 'open $i');
+      await tapFab(tester); // close
+    }
+
+    // Open 4: buttons remain, labels gone.
+    await openMenu(tester);
+    expect(dialButton('Plan entry'), findsOneWidget);
+    expect(find.text('Plan entry'), findsNothing);
+    expect(find.text('Expense'), findsNothing);
+
+    // The counter stops at 3.
+    await tester.pump();
+    expect(await labelOpens(), '3');
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('long-pressing the FAB reveals labels after the budget', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    for (var i = 0; i < 3; i++) {
+      await openMenu(tester);
+      await tapFab(tester);
+    }
+
+    await tester.longPress(find.byKey(const Key('create-menu-open')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Plan entry'), findsOneWidget);
+    expect(find.text('Expense'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('tapping Fuel opens the food sheet for today', (tester) async {
     await pumpApp(tester);
     await openMenu(tester);
 
-    await tester.tap(find.text('Food'));
+    await tester.tap(dialButton('Fuel'));
     await tester.pumpAndSettle();
 
     expect(find.byType(FoodEntrySheet), findsOneWidget);
@@ -138,7 +217,7 @@ void main() {
     await pumpApp(tester);
     await openMenu(tester);
 
-    await tester.tap(find.text('Weight'));
+    await tester.tap(dialButton('Weight'));
     await tester.pumpAndSettle();
 
     expect(find.text('Log weight'), findsWidgets);
@@ -152,7 +231,7 @@ void main() {
     await pumpApp(tester);
     await openMenu(tester);
 
-    await tester.tap(find.text('Expense'));
+    await tester.tap(dialButton('Expense'));
     await tester.pumpAndSettle();
 
     expect(find.byType(TransactionSheet), findsOneWidget);
@@ -166,7 +245,7 @@ void main() {
     await pumpApp(tester);
     await openMenu(tester);
 
-    await tester.tap(find.text('Plan entry'));
+    await tester.tap(dialButton('Plan entry'));
     await tester.pumpAndSettle();
 
     expect(find.byType(PlanItemSheet), findsOneWidget);
@@ -178,7 +257,7 @@ void main() {
     await pumpApp(tester);
     await openMenu(tester);
 
-    await tester.tap(find.text('To-do'));
+    await tester.tap(dialButton('To-do'));
     await tester.pumpAndSettle();
 
     expect(find.text('New to-do'), findsOneWidget);
@@ -190,12 +269,12 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('tapping New habit pushes the new-habit form', (tester) async {
+  testWidgets('tapping Habit pushes the new-habit form', (tester) async {
     await repo.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
     await pumpApp(tester);
     await openMenu(tester);
 
-    await tester.tap(find.text('New habit'));
+    await tester.tap(dialButton('Habit'));
     await tester.pumpAndSettle();
 
     // The form screen's title and its name field.
@@ -210,7 +289,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('the last habit row is not covered by the pill', (tester) async {
+  testWidgets('the last habit row is not covered by the FAB', (tester) async {
     await repo.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
     await pumpApp(tester);
     // The screen is taller than the test viewport now; bring the row into it.
@@ -221,20 +300,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // CreateMenu spans the whole screen (it owns the scrim); the pill itself
+    // CreateMenu spans the whole screen (it owns the scrim); the FAB itself
     // is the 58px box around the plus icon.
-    // The To-dos quick-add has its own (smaller) plus, so pick the pill's.
+    // The To-dos quick-add has its own (smaller) plus, so pick the FAB's.
     final plus = tester.getRect(
       find.byWidgetPredicate(
         (w) => w is Icon && w.icon == LucideIcons.plus && w.size == 26,
       ),
     );
-    final pillTop = plus.center.dy - AddFab.size / 2;
+    final fabTop = plus.center.dy - AddFab.size / 2;
     final lastRow = tester.getRect(find.byType(HabitTile).last);
     expect(
-      pillTop,
+      fabTop,
       greaterThanOrEqualTo(lastRow.bottom),
-      reason: 'the pill must not cover the last habit row',
+      reason: 'the FAB must not cover the last habit row',
     );
 
     await disposeApp(tester);

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
+import 'package:orbit/app/shell_state.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
@@ -11,6 +12,7 @@ import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/habits/data/steps_repository.dart';
 import 'package:orbit/features/plan/data/plan_repository.dart';
+import 'package:orbit/features/settings/ui/settings_screen.dart';
 import 'package:orbit/features/todos/data/todo_repository.dart';
 
 import '../../helpers/orbit_test_harness.dart';
@@ -44,6 +46,116 @@ void main() {
     fuel = container.read(fuelRepositoryProvider);
     plan = container.read(planRepositoryProvider);
     addTearDown(container.dispose);
+  });
+
+  Future<void> pumpToday(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedInstant),
+          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+        ],
+        child: OrbitApp(router: buildOrbitRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// Unmount + flush drift timers, then close the DB for real.
+  Future<void> disposeToday(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => db.close());
+  }
+
+  /// The "Today" title at a given font size. Both header layouts stay in
+  /// the tree (they crossfade), so existence alone cannot tell which is
+  /// visible — pair this with semantics or hit-testing.
+  Finder todayTitleAt(double fontSize) => find.byWidgetPredicate(
+    (w) => w is Text && w.data == 'Today' && w.style?.fontSize == fontSize,
+  );
+
+  testWidgets('rest header: date line, Today title, 48dp settings', (
+    tester,
+  ) async {
+    await pumpToday(tester);
+
+    expect(find.text('Wednesday, 11 Mar'), findsOneWidget);
+    // Rest layout uses tabTitle (34); the compact layout (28) is mounted
+    // too but crossfaded out.
+    expect(todayTitleAt(34), findsOneWidget);
+    expect(todayTitleAt(28), findsOneWidget);
+    expect(find.byKey(const Key('today-settings')), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const Key('today-settings'))),
+      const Size(48, 48),
+    );
+    // Nav pill is at rest: labels visible.
+    expect(find.text('Insights'), findsOneWidget);
+    expect(orbitCollapse.value, 0);
+
+    // The rest settings button is the live one.
+    await tester.tap(find.byKey(const Key('today-settings')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await disposeToday(tester);
+  });
+
+  testWidgets('scrolling past 40px collapses header and nav pill', (
+    tester,
+  ) async {
+    // Enough content to scroll.
+    await habits.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
+    await todos.addTodo(title: 'Pay the bill');
+    await pumpToday(tester);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
+    await tester.pumpAndSettle();
+
+    expect(orbitCollapse.value, 1);
+    // The rest header leaves the semantics tree; the compact "Today" (28)
+    // is the live layout now. Both layouts stay mounted (crossfade), so
+    // check the ExcludeSemantics gates directly (nearest ancestor first).
+    bool excluding(Finder of) => tester
+        .widget<ExcludeSemantics>(
+          find
+              .ancestor(of: of, matching: find.byType(ExcludeSemantics))
+              .first,
+        )
+        .excluding;
+    expect(excluding(find.text('Wednesday, 11 Mar')), isTrue);
+    expect(excluding(todayTitleAt(28)), isFalse);
+    expect(todayTitleAt(28), findsOneWidget);
+    // Icon-only nav: tab labels are gone.
+    expect(find.text('Insights'), findsNothing);
+
+    // The compact settings button is the live one.
+    await tester.tap(find.byKey(const Key('today-settings-compact')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await disposeToday(tester);
+  });
+
+  testWidgets('scrolling back above 40px restores the header', (tester) async {
+    // Enough content to scroll.
+    await habits.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
+    await todos.addTodo(title: 'Pay the bill');
+    await pumpToday(tester);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(orbitCollapse.value, 1);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+
+    expect(orbitCollapse.value, 0);
+    expect(find.text('Insights'), findsOneWidget);
+
+    await disposeToday(tester);
   });
 
   testWidgets('no overflow at 320 px with a 1.3 text scale', (tester) async {
@@ -112,10 +224,7 @@ void main() {
 
     // Walk the whole list so every lazy child is laid out at this size.
     for (var i = 0; i < 6; i++) {
-      await tester.drag(
-        find.byType(Scrollable).first,
-        const Offset(0, -220),
-      );
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -220));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
