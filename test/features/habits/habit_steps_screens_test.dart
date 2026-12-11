@@ -62,6 +62,13 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
+  /// Scrolls Today content up so rows near the bottom clear the floating
+  /// nav bar and Create button (they can sit under them at scroll offset 0).
+  Future<void> scrollClearOfChrome(WidgetTester tester) async {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -160));
+    await tester.pumpAndSettle();
+  }
+
   /// Scrolls the row's action button into view, then taps it.
   Future<void> tapHabitAction(WidgetTester tester, int id) async {
     final action = find.byKey(Key('habit-action-$id'));
@@ -230,6 +237,7 @@ void main() {
     final habitId = await seedStepsHabit(count: 3);
     await pumpApp(tester);
 
+    await scrollClearOfChrome(tester);
     await tester.tap(find.text('Morning routine'));
     await tester.pumpAndSettle();
     // Detail screen -> overflow -> Edit.

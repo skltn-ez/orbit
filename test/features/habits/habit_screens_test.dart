@@ -72,6 +72,13 @@ void main() {
     }
   }
 
+  /// Scrolls Today content up so rows near the bottom clear the floating
+  /// nav bar and Create button (they can sit under them at scroll offset 0).
+  Future<void> scrollClearOfChrome(WidgetTester tester) async {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -160));
+    await tester.pumpAndSettle();
+  }
+
   /// Scrolls the row's action button into view, then taps it.
   Future<void> tapHabitAction(WidgetTester tester, int id) async {
     final action = find.byKey(Key('habit-action-$id'));
@@ -289,6 +296,7 @@ void main() {
     expect(find.text('Temp'), findsOneWidget);
 
     // Manage -> edit -> archive.
+    await scrollClearOfChrome(tester);
     await tester.tap(find.text('Manage'));
     await tester.pumpAndSettle();
     expect(find.text('Manage habits'), findsOneWidget);
@@ -328,6 +336,7 @@ void main() {
   testWidgets('edit schedule shows the recalculation helper', (tester) async {
     await seedHabit(name: 'Gym');
     await pumpApp(tester);
+    await scrollClearOfChrome(tester);
     await tester.tap(find.text('Manage'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(LucideIcons.pencil).first);
@@ -354,6 +363,7 @@ void main() {
     await pumpApp(tester);
 
     // Open detail by tapping the habit name.
+    await scrollClearOfChrome(tester);
     await tester.tap(find.text('Walk'));
     await tester.pumpAndSettle();
     expect(find.text('Last 12 weeks'), findsOneWidget);
@@ -388,6 +398,7 @@ void main() {
     }
     await pumpApp(tester);
 
+    await scrollClearOfChrome(tester);
     await tester.tap(find.text('Water'));
     await tester.pumpAndSettle();
     expect(find.text('Water'), findsOneWidget);
@@ -410,6 +421,7 @@ void main() {
     await seedHabit(name: 'Fresh');
     await pumpApp(tester);
 
+    await scrollClearOfChrome(tester);
     await tester.tap(find.text('Fresh'));
     await tester.pumpAndSettle();
     expect(find.text('Strength'), findsOneWidget);
@@ -461,6 +473,7 @@ void main() {
     await pumpApp(tester);
 
     // Detail -> menu -> Pause habit…
+    await scrollClearOfChrome(tester);
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(LucideIcons.moreVertical));
