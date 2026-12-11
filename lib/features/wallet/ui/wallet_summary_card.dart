@@ -6,6 +6,7 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/animated_number.dart';
 import '../providers/wallet_providers.dart';
 import 'spend_chart.dart';
+import 'wallet_format.dart';
 
 /// Hero green "Spent" block + daily spend bars + side-by-side Income / Net
 /// surface tiles.
@@ -70,13 +71,21 @@ class WalletSummaryCard extends StatelessWidget {
         ? 'last month'
         : _shortMonthName(addMonths(resolvedMonthKey, -1));
 
-    int? highlightIndex;
+    int? pastThroughIndex;
     if (isCurrent && todayDayKey != null) {
       final idx = month.dailySpend.indexWhere((d) => d.day == todayDayKey);
-      if (idx >= 0) highlightIndex = idx;
+      if (idx >= 0) pastThroughIndex = idx;
     }
 
-    final pad = compact ? space.space3 : space.space4;
+    final amountText = formatPaisa(month.totals.expense);
+    final amountStyle = compact
+        ? text.blockNumber
+        : switch (heroAmountSizeFor(amountText)) {
+            HeroAmountSize.full => text.heroNumber,
+            HeroAmountSize.medium => text.screenTitle,
+            HeroAmountSize.small => text.blockNumber,
+          };
+    final overBudget = usage.state == BudgetState.over;
 
     return Column(
       key: cardKey,
@@ -84,19 +93,24 @@ class WalletSummaryCard extends StatelessWidget {
       children: [
         Container(
           width: double.infinity,
-          padding: EdgeInsets.all(pad),
+          padding: compact
+              ? EdgeInsets.all(space.space3)
+              : EdgeInsets.fromLTRB(
+                  space.space5,
+                  space.space5,
+                  space.space5,
+                  space.space4,
+                ),
           decoration: BoxDecoration(
-            color: colors.blockFill(colors.money),
-            borderRadius: BorderRadius.circular(radius.radiusLg),
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(radius.hero),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 caption,
-                style: text.label.copyWith(
-                  color: colors.onBlockFill(colors.money),
-                ),
+                style: text.label.copyWith(color: colors.text2),
               ),
               SizedBox(height: compact ? space.space1 : space.space2),
               FittedBox(
@@ -105,16 +119,15 @@ class WalletSummaryCard extends StatelessWidget {
                 child: AnimatedNumber(
                   value: month.totals.expense,
                   format: (v) => formatPaisa(v.round()),
-                  style: (compact ? text.blockNumber : text.heroNumber)
-                      .copyWith(color: colors.onBlockFill(colors.money)),
+                  style: amountStyle.copyWith(color: colors.ink),
                 ),
               ),
               if (budgetLine != null) ...[
                 SizedBox(height: space.space1),
                 Text(
                   budgetLine,
-                  style: text.caption.copyWith(
-                    color: colors.onBlockFill(colors.money),
+                  style: text.label.copyWith(
+                    color: overBudget ? colors.alert : colors.text2,
                   ),
                 ),
               ],
@@ -125,17 +138,27 @@ class WalletSummaryCard extends StatelessWidget {
                   previousMonthLabel: prevMonthShort,
                 ),
               ],
-              SizedBox(height: compact ? space.space2 : space.space3),
+              SizedBox(height: space.space3),
               SpendChart(
                 days: month.dailySpend,
-                height: compact ? 48 : 68,
-                barColor: colors
-                    .onBlockFill(colors.money)
-                    .withValues(alpha: 0.35),
-                highlightIndex: highlightIndex,
-                highlightColor: colors.onBlockFill(colors.money),
-                gridColor: colors.blockTrack,
+                height: compact ? 48 : 92,
+                barColor: colors.ink,
+                pastThroughIndex: pastThroughIndex,
+                gridColor: colors.line,
               ),
+              if (!compact && resolvedMonthKey != null) ...[
+                SizedBox(height: space.space1),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final day in spendAxisDays(resolvedMonthKey))
+                      Text(
+                        '$day',
+                        style: text.small.copyWith(color: colors.text3),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -213,19 +236,17 @@ class _ComparisonPill extends StatelessWidget {
         vertical: space.space1,
       ),
       decoration: BoxDecoration(
-        color: colors.blockTrack,
-        borderRadius: BorderRadius.circular(radius.radiusRound),
+        color: colors.surface2,
+        borderRadius: BorderRadius.circular(radius.chip),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: colors.onBlockFill(colors.money)),
+          Icon(icon, size: 13, color: colors.ink),
           SizedBox(width: space.space1),
           Text(
             '$pct% vs $previousMonthLabel',
-            style: text.caption.copyWith(
-              color: colors.onBlockFill(colors.money),
-            ),
+            style: text.caption.copyWith(color: colors.ink),
           ),
         ],
       ),
@@ -257,22 +278,27 @@ class _StatTile extends StatelessWidget {
     final prefix = signed ? '+' : '';
 
     return Container(
-      padding: EdgeInsets.all(compact ? space.space3 : space.space4),
+      padding: compact
+          ? EdgeInsets.all(space.space3)
+          : EdgeInsets.symmetric(
+              horizontal: space.space4,
+              vertical: space.space3,
+            ),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
+        borderRadius: BorderRadius.circular(radius.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: text.caption.copyWith(color: colors.muted)),
+          Text(label, style: text.labelS.copyWith(color: colors.text2)),
           SizedBox(height: space.space1),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               '$prefix${formatPaisa(paisa)}',
-              style: text.rowTitle.copyWith(
+              style: text.section.copyWith(
                 color: negative ? colors.alert : colors.ink,
               ),
             ),

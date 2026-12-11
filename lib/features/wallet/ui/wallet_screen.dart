@@ -68,7 +68,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               OrbitNavBarReserve.inset +
               OrbitNavBarReserve.gap,
           child: AddFab(
-            color: colors.money,
+            color: colors.accent,
             label: 'Add transaction',
             onPressed: () => TransactionSheet.show(
               context,
@@ -128,7 +128,7 @@ class _WalletBody extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     'Wallet',
-                    style: text.screenTitle.copyWith(color: colors.ink),
+                    style: text.tabTitle.copyWith(color: colors.ink),
                   ),
                 ),
                 PopupMenuButton<String>(
@@ -162,7 +162,7 @@ class _WalletBody extends ConsumerWidget {
                   child: Center(
                     child: Text(
                       monthLabel(month),
-                      style: text.rowTitle.copyWith(color: colors.ink),
+                      style: text.cardTitle.copyWith(color: colors.ink),
                     ),
                   ),
                 ),
@@ -170,7 +170,7 @@ class _WalletBody extends ConsumerWidget {
                   key: const Key('month-next'),
                   icon: Icon(
                     LucideIcons.chevronRight,
-                    color: onNext == null ? colors.hairline : colors.ink,
+                    color: onNext == null ? colors.disabled : colors.ink,
                   ),
                   onPressed: onNext,
                 ),
@@ -191,17 +191,17 @@ class _WalletBody extends ConsumerWidget {
               isCurrent: isCurrent,
               todayDayKey: today,
             ),
-            SizedBox(height: space.space4),
+            SizedBox(height: space.space3),
 
             // ---- where it went ----
             if (m.totals.expense > 0 && m.expenseBreakdown.isNotEmpty) ...[
               WalletBreakdownCard(month: m, catById: catById),
-              SizedBox(height: space.space4),
+              SizedBox(height: space.space3),
             ],
 
             // ---- budget card ----
             WalletBudgetCard(month: m, catById: catById),
-            SizedBox(height: space.space4),
+            SizedBox(height: space.space3),
 
             // ---- transactions ----
             if (m.transactions.isEmpty)
@@ -223,9 +223,25 @@ class _WalletBody extends ConsumerWidget {
                     top: space.space3,
                     bottom: space.space1,
                   ),
-                  child: Text(
-                    walletDayLabel(entry.key, today),
-                    style: text.caption.copyWith(color: colors.muted),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          walletDayLabel(entry.key, today),
+                          style: text.label.copyWith(color: colors.text2),
+                        ),
+                      ),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            walletDayTotalLabel(entry.value),
+                            style: text.label.copyWith(color: colors.text2),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 for (final t in entry.value) ...[
@@ -236,7 +252,7 @@ class _WalletBody extends ConsumerWidget {
                       category: catById[t.categoryId],
                     ),
                   ),
-                  SizedBox(height: space.space2),
+                  SizedBox(height: space.space3),
                 ],
               ],
             ],
@@ -255,6 +271,10 @@ class _WalletBody extends ConsumerWidget {
 class _TransactionRow extends ConsumerWidget {
   const _TransactionRow({required this.txn, this.category});
 
+  /// Icon tile and glyph sizes from the Wallet values file (no token).
+  static const double _tileSize = 40;
+  static const double _iconSize = 18;
+
   final Transaction txn;
   final MoneyCategory? category;
 
@@ -270,11 +290,11 @@ class _TransactionRow extends ConsumerWidget {
 
     return Material(
       color: colors.surface,
-      borderRadius: BorderRadius.circular(radius.radiusMd),
+      borderRadius: BorderRadius.circular(radius.card),
       child: InkWell(
         onTap: () =>
             TransactionSheet.show(context, day: txn.day, existing: txn),
-        borderRadius: BorderRadius.circular(radius.radiusMd),
+        borderRadius: BorderRadius.circular(radius.card),
         child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: space.space4,
@@ -283,13 +303,13 @@ class _TransactionRow extends ConsumerWidget {
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: _tileSize,
+                height: _tileSize,
                 decoration: BoxDecoration(
-                  color: colors.money.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(radius.radiusSm),
+                  color: colors.line,
+                  borderRadius: BorderRadius.circular(radius.iconTile),
                 ),
-                child: Icon(icon, size: 18, color: colors.money),
+                child: Icon(icon, size: _iconSize, color: colors.ink),
               ),
               SizedBox(width: space.space3),
               Expanded(
@@ -303,33 +323,26 @@ class _TransactionRow extends ConsumerWidget {
                     if (txn.note != null && txn.note!.isNotEmpty)
                       Text(
                         txn.note!,
-                        style: text.caption.copyWith(color: colors.muted),
+                        style: text.caption.copyWith(color: colors.text2),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                   ],
                 ),
               ),
-              if (isIncome)
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: space.space2,
-                    vertical: space.space1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.money.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(radius.radiusRound),
-                  ),
+              SizedBox(width: space.space2),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
                   child: Text(
-                    '+${formatPaisa(txn.amountPaisa)}',
-                    style: text.label.copyWith(color: colors.money),
+                    isIncome
+                        ? '+${formatPaisa(txn.amountPaisa)}'
+                        : '−${formatPaisa(txn.amountPaisa)}',
+                    style: text.rowTitle.copyWith(color: colors.ink),
                   ),
-                )
-              else
-                Text(
-                  '−${formatPaisa(txn.amountPaisa)}',
-                  style: text.rowTitle.copyWith(color: colors.ink),
                 ),
+              ),
             ],
           ),
         ),

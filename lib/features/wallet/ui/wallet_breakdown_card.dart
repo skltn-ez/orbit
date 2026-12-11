@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
+import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/donut_chart.dart';
 import '../../../core/widgets/orbit_card.dart';
@@ -15,12 +16,18 @@ class BreakdownBucket {
   const BreakdownBucket({
     required this.label,
     required this.amountPaisa,
-    required this.alpha,
+    required this.percent,
+    required this.rank,
   });
 
   final String label;
   final int amountPaisa;
-  final double alpha;
+
+  /// Share of the month's total expense, rounded to a whole percent.
+  final int percent;
+
+  /// 0 for the largest category, up to 4 for "Other". Picks the grey shade.
+  final int rank;
 }
 
 /// Top 4 categories of [breakdown] + one "Other" bucket for the rest.
@@ -28,8 +35,10 @@ List<BreakdownBucket> buildBreakdownBuckets(
   List<CategoryShare> breakdown,
   Map<int, MoneyCategory> catById,
 ) {
-  const topAlphas = [1.0, 0.75, 0.55, 0.4];
-  const otherAlpha = 0.25;
+  final total = breakdown.fold<int>(0, (sum, item) => sum + item.amountPaisa);
+
+  int percentOf(int amountPaisa) =>
+      total <= 0 ? 0 : (amountPaisa * 100 + total ~/ 2) ~/ total;
 
   final top = breakdown.take(4).toList();
   final buckets = <BreakdownBucket>[
@@ -37,7 +46,8 @@ List<BreakdownBucket> buildBreakdownBuckets(
       BreakdownBucket(
         label: catById[top[i].categoryId]?.name ?? 'Uncategorized',
         amountPaisa: top[i].amountPaisa,
-        alpha: topAlphas[i],
+        percent: percentOf(top[i].amountPaisa),
+        rank: i,
       ),
   ];
 
@@ -50,7 +60,8 @@ List<BreakdownBucket> buildBreakdownBuckets(
         BreakdownBucket(
           label: 'Other',
           amountPaisa: otherSum,
-          alpha: otherAlpha,
+          percent: percentOf(otherSum),
+          rank: 4,
         ),
       );
     }
@@ -58,8 +69,18 @@ List<BreakdownBucket> buildBreakdownBuckets(
   return buckets;
 }
 
+/// Grey shade for a breakdown [rank] (spec section 1: ink, text2, text3,
+/// disabled, then line for "Other").
+Color breakdownShade(OrbitColors colors, int rank) => switch (rank) {
+  0 => colors.ink,
+  1 => colors.text2,
+  2 => colors.text3,
+  3 => colors.disabled,
+  _ => colors.line,
+};
+
 /// "Where it went" card: donut chart of top 4 expense categories + "Other",
-/// plus Breakdown legend tiles. Hidden when there is no expense this month.
+/// plus Breakdown legend rows. Hidden when there is no expense this month.
 class WalletBreakdownCard extends StatelessWidget {
   const WalletBreakdownCard({
     required this.month,
@@ -69,6 +90,9 @@ class WalletBreakdownCard extends StatelessWidget {
 
   final WalletMonth month;
   final Map<int, MoneyCategory> catById;
+
+  static const double _donutSize = 200;
+  static const double _donutStroke = 22;
 
   @override
   Widget build(BuildContext context) {
@@ -84,40 +108,46 @@ class WalletBreakdownCard extends StatelessWidget {
 
     return OrbitCard(
       key: const Key('where-it-went-card'),
-      borderRadius: radius.radiusLg,
+      borderRadius: radius.hero,
+      padding: EdgeInsets.fromLTRB(
+        space.space4,
+        space.space5,
+        space.space4,
+        space.space4,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Where it went',
-            style: text.rowTitle.copyWith(color: colors.ink),
+            style: text.cardTitle.copyWith(color: colors.ink),
           ),
-          SizedBox(height: space.space4),
+          SizedBox(height: space.space3),
           Center(
             child: DonutChart(
               segments: [
                 for (final b in buckets)
                   DonutSegment(
                     value: b.amountPaisa.toDouble(),
-                    color: colors.money.withValues(alpha: b.alpha),
+                    color: breakdownShade(colors, b.rank),
                   ),
               ],
               centerLabel: formatPaisaShort(month.totals.expense),
-              size: 184,
-              strokeWidth: 24,
+              size: _donutSize,
+              strokeWidth: _donutStroke,
               showPercentages: true,
             ),
           ),
-          SizedBox(height: space.space4),
+          SizedBox(height: space.space3),
           Text(
             'Breakdown',
-            style: text.label.copyWith(color: colors.muted),
+            style: text.labelS.copyWith(color: colors.text2),
           ),
-          SizedBox(height: space.space2),
+          SizedBox(height: space.space1),
           for (var i = 0; i < buckets.length; i++) ...[
             _BreakdownTile(
               bucket: buckets[i],
-              dotColor: colors.money.withValues(alpha: buckets[i].alpha),
+              dotColor: breakdownShade(colors, buckets[i].rank),
             ),
             if (i < buckets.length - 1) SizedBox(height: space.space2),
           ],
@@ -133,6 +163,9 @@ class _BreakdownTile extends StatelessWidget {
   final BreakdownBucket bucket;
   final Color dotColor;
 
+  static const double _swatch = 9;
+  static const double _swatchRadius = 3;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
@@ -142,37 +175,47 @@ class _BreakdownTile extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: space.space3,
+        horizontal: space.space4,
         vertical: space.space3,
       ),
       decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
-        border: Border.all(color: colors.hairline),
+        color: colors.surface2,
+        borderRadius: BorderRadius.circular(radius.chip),
       ),
       child: Row(
         children: [
           Container(
-            width: 10,
-            height: 10,
+            width: _swatch,
+            height: _swatch,
             decoration: BoxDecoration(
               color: dotColor,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(_swatchRadius),
             ),
           ),
           SizedBox(width: space.space3),
           Expanded(
             child: Text(
               bucket.label,
-              style: text.body.copyWith(color: colors.ink),
+              style: text.bodyStrong.copyWith(color: colors.ink),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           SizedBox(width: space.space2),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                formatPaisa(bucket.amountPaisa),
+                style: text.bodyStrong.copyWith(color: colors.ink),
+              ),
+            ),
+          ),
+          SizedBox(width: space.space2),
           Text(
-            formatPaisa(bucket.amountPaisa),
-            style: text.rowTitle.copyWith(color: colors.ink),
+            '${bucket.percent}%',
+            style: text.labelS.copyWith(color: colors.text2),
           ),
         ],
       ),

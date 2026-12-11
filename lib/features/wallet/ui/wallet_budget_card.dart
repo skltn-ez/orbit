@@ -41,16 +41,22 @@ class WalletBudgetCard extends StatelessWidget {
 
     return OrbitCard(
       key: cardKey,
-      borderRadius: radius.radiusLg,
+      borderRadius: radius.hero,
+      padding: EdgeInsets.fromLTRB(
+        space.space4,
+        space.space5,
+        space.space4,
+        space.space4,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Budget', style: text.rowTitle.copyWith(color: colors.ink)),
+          Text('Budget', style: text.cardTitle.copyWith(color: colors.ink)),
           SizedBox(height: gap),
           if (!hasAnyBudget) ...[
             Text(
               'No budget set for this month.',
-              style: text.body.copyWith(color: colors.muted),
+              style: text.body.copyWith(color: colors.text2),
             ),
             SizedBox(height: space.space2),
             TextButton(
@@ -107,11 +113,8 @@ class _UsageRow extends StatelessWidget {
     final radius = context.orbitRadius;
     final ratio = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
     final isOver = state == BudgetState.over;
-    final barColor = switch (state) {
-      BudgetState.over => colors.alert,
-      BudgetState.warn => colors.food,
-      _ => colors.money,
-    };
+    // Only an over-budget row uses alert; every other state is ink.
+    final barColor = isOver ? colors.alert : colors.ink;
     final remaining = limit - spent;
     final pillText = remaining >= 0
         ? '${formatPaisa(remaining)} left'
@@ -125,42 +128,48 @@ class _UsageRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: text.rowTitle.copyWith(color: colors.ink),
+                style: text.bodyStrong.copyWith(color: colors.ink),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             SizedBox(width: space.space2),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: space.space2,
-                vertical: space.space1 / 2,
-              ),
-              decoration: BoxDecoration(
-                color: (isOver ? colors.alert : colors.money).withValues(
-                  alpha: 0.18,
-                ),
-                borderRadius: BorderRadius.circular(radius.radiusRound),
-              ),
-              child: Text(
-                pillText,
-                style: text.caption.copyWith(
-                  color: isOver ? colors.alert : colors.ink,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: space.space3,
+                    vertical: space.space1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isOver
+                        ? colors.alert.withValues(alpha: 0.14)
+                        : colors.surface2,
+                    borderRadius: BorderRadius.circular(radius.chip),
+                  ),
+                  child: Text(
+                    pillText,
+                    style: text.labelS.copyWith(
+                      color: isOver ? colors.alert : colors.ink,
+                    ),
+                  ),
                 ),
               ),
             ),
           ],
         ),
-        SizedBox(height: space.space1),
+        SizedBox(height: space.space2),
         AnimatedProgressBar(
           value: ratio,
           color: barColor,
-          trackColor: colors.ground,
+          trackColor: colors.surface2,
         ),
-        SizedBox(height: space.space1),
+        SizedBox(height: space.space2),
         Text(
           '${formatPaisa(spent)} / ${formatPaisa(limit)}',
-          style: text.caption.copyWith(color: colors.muted),
+          style: text.caption.copyWith(color: colors.text2),
         ),
       ],
     );

@@ -1,3 +1,4 @@
+import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/time/kathmandu_day.dart';
 
@@ -56,3 +57,35 @@ String formatPaisaShort(int paisa) {
 
 String _trimTrailingZero(String formatted) =>
     formatted.endsWith('.0') ? formatted.substring(0, formatted.length - 2) : formatted;
+
+/// Size tier for the Spent hero amount, by the length of the formatted text
+/// (spec section 3: > 9 chars 32, > 12 chars 28, otherwise the base size).
+enum HeroAmountSize { full, medium, small }
+
+HeroAmountSize heroAmountSizeFor(String formatted) {
+  if (formatted.length > 12) return HeroAmountSize.small;
+  if (formatted.length > 9) return HeroAmountSize.medium;
+  return HeroAmountSize.full;
+}
+
+/// Axis labels under the daily bars for [monthKey] ('YYYY-MM'): 1, 8, 15, 22
+/// and the last day of the month.
+List<int> spendAxisDays(String monthKey) {
+  final parts = monthKey.split('-');
+  final year = int.parse(parts[0]);
+  final month = int.parse(parts[1]);
+  final lastDay = DateTime(year, month + 1, 0).day;
+  return [1, 8, 15, 22, lastDay];
+}
+
+/// Signed total for a day's group header: '−Rs 100' for net spend,
+/// '+Rs 85,000' for net income. Integer paisa only.
+String walletDayTotalLabel(List<Transaction> txns) {
+  var net = 0;
+  for (final t in txns) {
+    net += t.kind == 'income' ? t.amountPaisa : -t.amountPaisa;
+  }
+  if (net < 0) return '−${formatPaisa(-net)}';
+  if (net > 0) return '+${formatPaisa(net)}';
+  return formatPaisa(0);
+}

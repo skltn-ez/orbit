@@ -9,6 +9,8 @@ import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
+import 'package:orbit/core/theme/orbit_text.dart';
+import 'package:orbit/core/widgets/donut_chart.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/segmented_selector.dart';
@@ -114,7 +116,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('Tea'), 200);
       await tester.pumpAndSettle();
       expect(find.text('Tea'), findsOneWidget);
-      expect(find.text('−Rs 250.50'), findsOneWidget);
+      // Row amount + the day's signed total in its group header.
+      expect(find.text('−Rs 250.50'), findsNWidgets(2));
       await disposeApp(tester);
     });
 
@@ -170,7 +173,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Tea + snack'), findsOneWidget);
-      expect(find.text('−Rs 300'), findsOneWidget);
+      // Row amount + the day's signed total in its group header.
+      expect(find.text('−Rs 300'), findsNWidgets(2));
       final rows = await db.select(db.transactions).get();
       expect(rows.single.amountPaisa, 30000);
       await disposeApp(tester);
@@ -678,6 +682,157 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Rs 150'), findsWidgets); // 15000 paisa overall
       expect(find.text('Rs 50'), findsWidgets); // 5000 paisa Food
+      await disposeApp(tester);
+    });
+  });
+
+  group('restyle', () {
+    testWidgets('spent hero shrinks by formatted length (38/32/28 tiers)', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      // "Rs 1,25,000.50" = 14 chars -> small tier (blockNumber, 28).
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 12500050,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      final big = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(WalletSummaryCard),
+          matching: find.text('Rs 1,25,000.50'),
+        ),
+      );
+      expect(big.style?.fontSize, OrbitText.standard.blockNumber.fontSize);
+      await disposeApp(tester);
+    });
+
+    testWidgets('spent hero uses the base size for a short amount', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      // "Rs 8,370" = 8 chars -> base tier (heroNumber).
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 837000,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      final base = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(WalletSummaryCard),
+          matching: find.text('Rs 8,370'),
+        ),
+      );
+      expect(base.style?.fontSize, OrbitText.standard.heroNumber.fontSize);
+      await disposeApp(tester);
+    });
+
+    testWidgets('over-budget line uses alert', (tester) async {
+      final foodId = await categoryId('Food');
+      await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 20000);
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      final overLine = tester.widget<Text>(
+        find.text('Rs 50.50 over Rs 200 budget'),
+      );
+      expect(overLine.style?.color, OrbitColors.dark.alert);
+      await disposeApp(tester);
+    });
+
+    testWidgets('donut uses grey shades in order of size, Other last', (
+      tester,
+    ) async {
+      final colors = OrbitColors.dark;
+      final foodId = await categoryId('Food');
+      final transportId = await categoryId('Transport');
+      final billsId = await categoryId('Bills');
+      final shoppingId = await categoryId('Shopping');
+      final healthId = await categoryId('Health');
+      final spends = <(int, int)>[
+        (foodId, 600000),
+        (transportId, 400000),
+        (billsId, 300000),
+        (shoppingId, 200000),
+        (healthId, 60000),
+      ];
+      for (final (categoryId, amount) in spends) {
+        await repo.addTransaction(
+          day: '2026-03-01',
+          amountPaisa: amount,
+          kind: 'expense',
+          categoryId: categoryId,
+        );
+      }
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      final donut = tester.widget<DonutChart>(
+        find.descendant(
+          of: find.byKey(const Key('where-it-went-card')),
+          matching: find.byType(DonutChart),
+        ),
+      );
+      expect(
+        donut.segments.map((s) => s.color).toList(),
+        [colors.ink, colors.text2, colors.text3, colors.disabled, colors.line],
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('next-month arrow is disabled on the current month', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      final arrow = tester.widget<Icon>(
+        find.descendant(
+          of: find.byKey(const Key('month-next')),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(arrow.color, OrbitColors.dark.disabled);
+      await disposeApp(tester);
+    });
+
+    testWidgets('renders at 320 px with 1.3x text without overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final foodId = await categoryId('Food');
+      await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 20000);
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 12500050,
+        kind: 'expense',
+        categoryId: foodId,
+        note: 'A long note that has to be cut to a single line',
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      expect(tester.takeException(), null);
       await disposeApp(tester);
     });
   });
