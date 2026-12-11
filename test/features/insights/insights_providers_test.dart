@@ -287,4 +287,97 @@ void main() {
     expect(text, isNot(contains(secretStepTitle)));
     expect(text, contains('"Walk"'));
   });
+
+  group('habit window (heatmap, stats, weekday rates)', () {
+    /// Keeps the window live, lets it resolve, then returns it.
+    Future<InsightsWindow> window() async {
+      final sub = container.listen(insightsWindowProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      return container.read(insightsWindowProvider)!;
+    }
+
+    int? levelOf(InsightsWindow w, String day) =>
+        w.cells.firstWhere((cell) => cell.day == day).level;
+
+    test('count days take the partial and done levels', () async {
+      final water = await habits.createHabit(
+        name: 'Water',
+        kind: 'count',
+        target: 3,
+      );
+      await habits.upsertHabitLog(habitId: water, day: monday, value: 1);
+      await habits.upsertHabitLog(habitId: water, day: '2026-03-10', value: 2);
+      await habits.upsertHabitLog(habitId: water, day: today, value: 3);
+
+      final w = await window();
+      expect(levelOf(w, monday), 1); // 1 of 3: low partial
+      expect(levelOf(w, '2026-03-10'), 2); // 2 of 3: mid partial
+      expect(levelOf(w, today), 3); // 3 of 3: done
+    });
+
+    test('the window is 90 days ending today', () async {
+      await habits.createHabit(name: 'Sleep 7h', kind: 'check');
+
+      final w = await window();
+      expect(w.cells.last.day, today);
+      final inWindow = w.cells.where(
+        (cell) => cell.day.compareTo('2025-12-12') >= 0,
+      );
+      expect(inWindow.length, insightsWindowDays);
+      // Days before the window stay blank.
+      expect(
+        w.cells
+            .where((cell) => cell.day.compareTo('2025-12-12') < 0)
+            .every((cell) => cell.level == null),
+        isTrue,
+      );
+    });
+
+    test('a pending today is blank and out of the stats', () async {
+      final sleep = await habits.createHabit(name: 'Sleep 7h', kind: 'check');
+      await habits.upsertHabitLog(habitId: sleep, day: monday, value: 1);
+
+      final w = await window();
+      expect(levelOf(w, today), isNull);
+      expect(w.completions, 1); // Monday done
+      expect(w.scheduled, 2); // Monday and Tuesday; today is pending
+      expect(w.completionPct, 50);
+    });
+
+    test(
+      'weekday rates: done is 1, missed is 0, nothing due is null',
+      () async {
+        final sleep = await habits.createHabit(name: 'Sleep 7h', kind: 'check');
+        await habits.upsertHabitLog(habitId: sleep, day: monday, value: 1);
+
+        final rates = (await window()).weekdayRates;
+        expect(rates[0], 1.0); // Monday
+        expect(rates[1], 0.0); // Tuesday, missed
+        expect(rates[2], isNull); // Wednesday is today, still pending
+        expect(rates[6], isNull); // Sunday, before the habit started
+      },
+    );
+
+    test('a chip filter counts only its habit', () async {
+      final read = await habits.createHabit(name: 'Read', kind: 'check');
+      await habits.createHabit(name: 'Walk', kind: 'check');
+      await habits.upsertHabitLog(habitId: read, day: monday, value: 1);
+
+      container.read(insightsHabitFilterProvider.notifier).state = read;
+      final w = await window();
+      expect(w.name, 'Read');
+      expect(w.completions, 1);
+      expect(w.scheduled, 2);
+    });
+
+    test('an archived filter falls back to All', () async {
+      final read = await habits.createHabit(name: 'Read', kind: 'check');
+      await habits.archiveHabit(read);
+
+      container.read(insightsHabitFilterProvider.notifier).state = read;
+      final w = await window();
+      expect(w.name, isNull);
+    });
+  });
 }
