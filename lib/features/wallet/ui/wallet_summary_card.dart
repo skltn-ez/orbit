@@ -278,22 +278,27 @@ class _StatTile extends StatelessWidget {
     final prefix = signed ? '+' : '';
 
     return Container(
-      padding: EdgeInsets.all(compact ? space.space3 : space.space4),
+      padding: compact
+          ? EdgeInsets.all(space.space3)
+          : EdgeInsets.symmetric(
+              horizontal: space.space4,
+              vertical: space.space3,
+            ),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
+        borderRadius: BorderRadius.circular(radius.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: text.caption.copyWith(color: colors.muted)),
+          Text(label, style: text.labelS.copyWith(color: colors.text2)),
           SizedBox(height: space.space1),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
               '$prefix${formatPaisa(paisa)}',
-              style: text.rowTitle.copyWith(
+              style: text.section.copyWith(
                 color: negative ? colors.alert : colors.ink,
               ),
             ),
