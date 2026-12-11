@@ -272,12 +272,16 @@ void main() {
     final id = await seedHabit(name: 'Friday review', mask: 16);
     await pumpApp(tester);
 
+    // The habits section sits below the fold in the lazy list: scroll it
+    // into view once, then the group header exists to find and tap.
+    await tester.scrollUntilVisible(
+      find.text('Not scheduled today (1)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Not scheduled today (1)'), findsOneWidget);
     expect(find.text('Friday review'), findsNothing);
-
-    await Scrollable.ensureVisible(tester.element(find.text('Not scheduled today (1)')), alignment: 0.5);
-
-    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Not scheduled today (1)'));
     await tester.pumpAndSettle();
@@ -445,13 +449,15 @@ void main() {
     await repo.pauseHabit(id, '2026-03-11', '2026-03-11');
     await pumpApp(tester);
 
-    expect(find.text('Paused (1)'), findsOneWidget);
     expect(find.text('Travel'), findsNothing);
     // The paused habit leaves the hero/summary counts.
     expect(find.textContaining('of 1'), findsNothing);
 
-    await Scrollable.ensureVisible(tester.element(find.text('Paused (1)')), alignment: 0.5);
-
+    await tester.scrollUntilVisible(
+      find.text('Paused (1)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Paused (1)'));
