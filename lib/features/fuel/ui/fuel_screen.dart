@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/utils/grouped_int.dart';
 import '../../../core/widgets/add_fab.dart';
@@ -354,6 +355,10 @@ class _KcalCard extends StatelessWidget {
               ),
             ],
           ),
+          if (weekStats != null) ...[
+            SizedBox(height: space.space3),
+            _WeekStrip(days: weekStats!.strip7d),
+          ],
           if (weekStats != null && weekStats!.averageKcal7d != null) ...[
             SizedBox(height: space.space2),
             Text(
@@ -375,6 +380,85 @@ class _KcalCard extends StatelessWidget {
   }
 
   static String _fmt(int n) => formatGroupedInt(n);
+}
+
+/// Strip cell height and gap (values file: 6 and 6). No token exists.
+const _stripCellHeight = 6.0;
+const _stripGap = 6.0;
+
+/// Last 7 days, one cell each, oldest left. Done when on target, surface2
+/// when logged but off target, donePartial when logged with no target set,
+/// line when nothing was logged. Today is ringed.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.days});
+
+  final List<FuelStripDay> days;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+    return Semantics(
+      container: true,
+      label: 'Last 7 days on target',
+      child: Row(
+        children: [
+          for (var i = 0; i < days.length; i++) ...[
+            if (i > 0) const SizedBox(width: _stripGap),
+            Expanded(
+              child: _StripCell(
+                key: Key('strip-cell-$i'),
+                color: _cellColor(colors, days[i]),
+                ringed: i == days.length - 1,
+                ringColor: colors.text2,
+                radius: radius.chip / 2,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static Color _cellColor(OrbitColors colors, FuelStripDay d) {
+    if (d.onTarget == true) return colors.done;
+    if (d.onTarget == false) return colors.surface2;
+    if (d.hasEntries) return colors.donePartial;
+    return colors.line;
+  }
+}
+
+class _StripCell extends StatelessWidget {
+  const _StripCell({
+    required this.color,
+    required this.ringed,
+    required this.ringColor,
+    required this.radius,
+    super.key,
+  });
+
+  final Color color;
+  final bool ringed;
+  final Color ringColor;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: color,
+        shape: orbitShape(radius),
+      ),
+      child: const SizedBox(height: _stripCellHeight, width: double.infinity),
+    );
+    if (!ringed) return bar;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: orbitShape(radius + 2, side: BorderSide(color: ringColor, width: 1.5)),
+      ),
+      child: Padding(padding: const EdgeInsets.all(2), child: bar),
+    );
+  }
 }
 
 /// Left-of-ring status: "N kcal over", "On target" inside the ±10% window

@@ -144,6 +144,9 @@ void main() {
       await fillAndSave(tester, name: 'Chips', kcal: '300');
       expect(find.text('Chips'), findsOneWidget);
 
+      // The hero is taller now: bring the row above the nav bar first.
+      await tester.ensureVisible(find.byIcon(LucideIcons.trash2));
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(LucideIcons.trash2));
       await tester.pumpAndSettle();
       expect(find.text('Chips'), findsNothing);
@@ -183,6 +186,46 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('1–5000'), findsOneWidget);
       expect(find.text('Add food'), findsOneWidget); // sheet still open
+      await disposeApp(tester);
+    });
+  });
+
+  group('7-day strip', () {
+    Color cellColor(WidgetTester tester, int i) {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byKey(Key('strip-cell-$i')),
+              matching: find.byType(DecoratedBox),
+            )
+            .last, // innermost: the coloured bar (ringed cell wraps it)
+      );
+      return (box.decoration as ShapeDecoration).color!;
+    }
+
+    testWidgets('on target done, off target surface2, empty line', (
+      tester,
+    ) async {
+      await profile.saveProfile(kcalTarget: 2000);
+      // Today on target (within 10%), yesterday off target, rest empty.
+      await fuel.addFoodEntry(
+        day: today,
+        meal: 'lunch',
+        name: 'Dal',
+        kcal: 1900,
+      );
+      await fuel.addFoodEntry(
+        day: '2026-03-10',
+        meal: 'lunch',
+        name: 'Snack',
+        kcal: 500,
+      );
+      await pumpFuel(tester);
+
+      expect(cellColor(tester, 6), const Color(0xFFF4F4F5)); // done
+      expect(cellColor(tester, 5), const Color(0xFF26262B)); // surface2
+      expect(cellColor(tester, 4), const Color(0xFF2A2A30)); // line
+      expect(find.bySemanticsLabel('Last 7 days on target'), findsOneWidget);
       await disposeApp(tester);
     });
   });
