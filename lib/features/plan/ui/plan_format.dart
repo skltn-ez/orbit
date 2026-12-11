@@ -1,4 +1,4 @@
-import '../../habits/engine/habit_engine.dart' show addDays, weekdayOf;
+import '../../habits/engine/habit_engine.dart' show weekdayOf;
 import '../engine/plan_engine.dart';
 
 /// Display helpers for the Plan tab. Formatting only — every date/time
@@ -59,29 +59,10 @@ String planLongDate(String day, String today) {
   return y == ty ? base : '$base $y';
 }
 
-/// "Today" / "Tomorrow" / "Yesterday" / "Wed 11 Mar" — the Day header label.
-String planDayLabel(String day, String today) {
-  if (day == today) return 'Today';
-  if (day == addDays(today, 1)) return 'Tomorrow';
-  if (day == addDays(today, -1)) return 'Yesterday';
-  return planLongDate(day, today);
-}
-
-/// "10 – 16 Mar" (or "23 Feb – 1 Mar", "29 Dec 2025 – 4 Jan 2026").
-String planWeekLabel(String monday, String today) {
-  final sunday = addDays(monday, 6);
-  final (my, mm, md) = _ymd(monday);
-  final (sy, sm, sd) = _ymd(sunday);
-  final (ty, _, _) = _ymd(today);
-  final endYear = sy == ty ? '' : ' $sy';
-  if (my == sy && mm == sm) {
-    return '$md – $sd ${_monthShort[sm - 1]}$endYear';
-  }
-  if (my == sy) {
-    return '$md ${_monthShort[mm - 1]} – $sd ${_monthShort[sm - 1]}$endYear';
-  }
-  return '$md ${_monthShort[mm - 1]} $my – $sd ${_monthShort[sm - 1]}$endYear';
-}
+/// "Today" or "Mon 7" — the Day view heading.
+String planDayHeading(String day, String today) => day == today
+    ? 'Today'
+    : '${planWeekdayName(weekdayOf(day))} ${planDayNumber(day)}';
 
 /// "Class" / "Training" / "Exam" / "Other".
 String planKindLabel(PlanKind kind) => switch (kind) {

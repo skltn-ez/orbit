@@ -137,8 +137,8 @@ void main() {
     ) async {
       await pumpPlan(tester);
 
-      expect(find.text('No classes or sessions yet.'), findsOneWidget);
-      expect(find.text('Add your first class'), findsOneWidget);
+      expect(find.text('Nothing scheduled'), findsOneWidget);
+      expect(find.text('Tap + to add a class or session'), findsOneWidget);
       expect(find.text('Nothing left today'), findsOneWidget);
       expect(find.text('Today'), findsWidgets);
       await disposeApp(tester);
@@ -174,7 +174,8 @@ void main() {
       // Wednesday (today): shown.
       expect(inTimeline('DBMS'), findsOneWidget);
       expect(find.text('Room 204'), findsOneWidget);
-      expect(find.text('09:00 – 10:00'), findsOneWidget);
+      expect(inTimeline('09:00'), findsOneWidget);
+      expect(inTimeline('10:00'), findsOneWidget);
       expect(find.text('Class'), findsOneWidget);
 
       // Thursday: not shown.
@@ -202,7 +203,8 @@ void main() {
 
       await tapSave(tester);
 
-      expect(inTimeline('08:30 – 10:15'), findsOneWidget);
+      expect(inTimeline('08:30'), findsOneWidget);
+      expect(inTimeline('10:15'), findsOneWidget);
       final rows = await plan.getItems();
       expect(rows.single.startMinute, 8 * 60 + 30);
       expect(rows.single.endMinute, 10 * 60 + 15);
@@ -234,7 +236,7 @@ void main() {
       // A one-off is not repeated tomorrow: the day list is empty again (the
       // exam strip still lists it, which is the point of the strip).
       await tapNextDay(tester);
-      expect(find.text('No classes or sessions yet.'), findsOneWidget);
+      expect(find.text('Nothing scheduled'), findsOneWidget);
 
       await disposeApp(tester);
     });
@@ -432,7 +434,7 @@ void main() {
       await tester.tap(find.text('Fri 13'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('plan-week-day-$today')), findsNothing);
-      expect(find.text('Fri 13 Mar'), findsOneWidget);
+      expect(find.text('Fri 13'), findsOneWidget);
       expect(find.text('Gym'), findsOneWidget);
       await disposeApp(tester);
     });
@@ -444,19 +446,19 @@ void main() {
       expect(find.byKey(const Key('plan-today')), findsNothing);
 
       await tapNextDay(tester);
-      expect(find.text('Tomorrow'), findsOneWidget);
+      expect(find.text('Thu 12'), findsOneWidget);
       expect(find.byKey(const Key('plan-today')), findsOneWidget);
 
       await tapNextDay(tester);
-      expect(find.text('Fri 13 Mar'), findsOneWidget);
+      expect(find.text('Fri 13'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('plan-today')));
       await tester.pumpAndSettle();
-      expect(find.text('Tomorrow'), findsNothing);
+      expect(find.text('Thu 12'), findsNothing);
       expect(find.byKey(const Key('plan-today')), findsNothing);
 
       await tapPrevDay(tester);
-      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Tue 10'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -469,7 +471,7 @@ void main() {
       await tapNextDay(tester);
       expect(find.byKey(const Key('plan-week-day-$today')), findsNothing);
       expect(find.byKey(const Key('plan-week-day-2026-03-16')), findsOneWidget);
-      expect(find.text('16 – 22 Mar'), findsOneWidget);
+      expect(find.text('Mon 16'), findsOneWidget);
 
       await disposeApp(tester);
     });

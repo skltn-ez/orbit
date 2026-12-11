@@ -105,7 +105,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
-    final text = context.orbitText;
     final space = context.orbitSpace;
     final today = ref.watch(planTodayProvider);
     final day = _day ?? today;
@@ -144,16 +143,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   onSelectDay: _openDay,
                 ),
                 SizedBox(height: space.space3),
-                Center(
-                  child: Text(
-                    showsWeek
-                        ? planWeekLabel(monday, today)
-                        : planDayLabel(day, today),
-                    key: const Key('plan-date-label'),
-                    style: text.rowTitle.copyWith(color: colors.ink),
-                  ),
-                ),
-                SizedBox(height: space.space3),
                 Expanded(
                   child: PageView(
                     controller: _pages,
@@ -162,7 +151,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       PlanDayView(
                         day: day,
                         today: today,
-                        onAdd: () => _openSheet(day),
                         onEdit: (occurrence) => _edit(occurrence, day),
                       ),
                       PlanWeekView(

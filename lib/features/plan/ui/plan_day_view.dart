@@ -3,27 +3,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_theme.dart';
-import '../../../core/widgets/orbit_card.dart';
 import '../providers/plan_providers.dart';
 import 'plan_exam_card.dart';
 import 'plan_format.dart';
 import 'plan_next_up.dart';
 
+const double _timeColumnWidth = 52;
+const double _pastOpacity = 0.45;
+const double _liveBorder = 1.5;
+const double _conflictIcon = 16;
+const double _nowDot = 8;
+const double _nowRule = 1.5;
+const double _nowRuleAlpha = 0.6;
+
 /// Day view (the default Plan segment): the Next up hero for today, then the
-/// selected day's occurrences in time order, overlap markers, and the
-/// upcoming-exams strip.
+/// selected day as a timeline with a NOW line, and the upcoming-exams strip.
 class PlanDayView extends ConsumerWidget {
   const PlanDayView({
     required this.day,
     required this.today,
-    required this.onAdd,
     required this.onEdit,
     super.key,
   });
 
   final String day;
   final String today;
-  final VoidCallback onAdd;
   final ValueChanged<PlanOccurrence> onEdit;
 
   @override
@@ -34,67 +38,104 @@ class PlanDayView extends ConsumerWidget {
     final dayAsync = ref.watch(dayPlanProvider(day));
     final examsAsync = ref.watch(upcomingExamsProvider);
     final exams = examsAsync.value ?? const <UpcomingExam>[];
+    final nowMinute = ref.watch(planNowMinuteProvider);
+    final isToday = day == today;
 
     return dayAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(
         child: Text('$e', style: text.body.copyWith(color: colors.muted)),
       ),
-      data: (plan) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (day == today) ...[
-            const PlanNextUpHero(),
-            SizedBox(height: space.space3),
-          ],
-          Expanded(
-            child: ListView(
-              key: const Key('plan-day-list'),
-              padding: EdgeInsets.only(bottom: space.space4),
-              children: [
-                if (plan.occurrences.isEmpty)
-                  _EmptyDay(onAdd: onAdd)
-                else
-                  for (final occurrence in plan.occurrences) ...[
-                    _OccurrenceRow(
-                      occurrence: occurrence,
-                      conflicted: plan.conflictsOf(occurrence),
-                      onTap: () => onEdit(occurrence),
+      data: (plan) {
+        final occurrences = plan.occurrences;
+        // The NOW line sits before the first block that starts after now (or
+        // at the end when every block has started). Today only.
+        final nowSlot = isToday ? planNowSlot(occurrences, nowMinute) : -1;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isToday) ...[
+              const PlanNextUpHero(),
+              SizedBox(height: space.space3),
+            ],
+            Expanded(
+              child: ListView(
+                key: const Key('plan-day-list'),
+                padding: EdgeInsets.only(bottom: space.space4),
+                children: [
+                  _DayHeading(
+                    day: day,
+                    today: today,
+                    count: occurrences.length,
+                  ),
+                  SizedBox(height: space.space3),
+                  if (occurrences.isEmpty)
+                    const _EmptyDay()
+                  else
+                    for (var i = 0; i < occurrences.length; i++) ...[
+                      if (i == nowSlot) ...[
+                        _NowLine(time: formatMinutes(nowMinute)),
+                        SizedBox(height: space.space3),
+                      ],
+                      _TimelineRow(
+                        occurrence: occurrences[i],
+                        state: planItemState(
+                          occurrences[i],
+                          today: today,
+                          nowMinute: nowMinute,
+                        ),
+                        conflicted: plan.conflictsOf(occurrences[i]),
+                        onTap: () => onEdit(occurrences[i]),
+                      ),
+                      SizedBox(height: space.space3),
+                    ],
+                  if (isToday &&
+                      occurrences.isNotEmpty &&
+                      nowSlot == occurrences.length) ...[
+                    _NowLine(time: formatMinutes(nowMinute)),
+                    SizedBox(height: space.space3),
+                  ],
+                  if (exams.isNotEmpty) ...[
+                    SizedBox(height: space.space3),
+                    Text(
+                      'Upcoming exams',
+                      style: text.caption.copyWith(color: colors.muted),
                     ),
                     SizedBox(height: space.space2),
-                  ],
-                if (exams.isNotEmpty) ...[
-                  SizedBox(height: space.space3),
-                  Text(
-                    'Upcoming exams',
-                    style: text.caption.copyWith(color: colors.muted),
-                  ),
-                  SizedBox(height: space.space2),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final exam in exams) ...[
-                          PlanExamCard(exam: exam),
-                          SizedBox(width: space.space2),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final exam in exams) ...[
+                            PlanExamCard(exam: exam),
+                            SizedBox(width: space.space2),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }
 
-class _EmptyDay extends StatelessWidget {
-  const _EmptyDay({required this.onAdd});
+/// "Today" or "Mon 7", with the item count on the right.
+class _DayHeading extends StatelessWidget {
+  const _DayHeading({
+    required this.day,
+    required this.today,
+    required this.count,
+  });
 
-  final VoidCallback onAdd;
+  final String day;
+  final String today;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
@@ -102,24 +143,58 @@ class _EmptyDay extends StatelessWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
 
-    return OrbitCard(
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            planDayHeading(day, today),
+            style: text.section.copyWith(color: colors.ink),
+          ),
+        ),
+        SizedBox(width: space.space2),
+        Text(
+          planItemCount(count),
+          key: const Key('plan-day-count'),
+          style: text.caption.copyWith(color: colors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyDay extends StatelessWidget {
+  const _EmptyDay();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      key: const Key('plan-empty-day'),
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space4,
+        vertical: space.space6,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surface,
+        shape: orbitShape(radius.card),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'No classes or sessions yet.',
+            'Nothing scheduled',
             style: text.rowTitle.copyWith(color: colors.ink),
+            textAlign: TextAlign.center,
           ),
           SizedBox(height: space.space1),
           Text(
-            'Add your classes, training sessions and one-off events here.',
-            style: text.body.copyWith(color: colors.muted),
-          ),
-          SizedBox(height: space.space3),
-          TextButton(
-            key: const Key('plan-empty-add'),
-            onPressed: onAdd,
-            child: const Text('Add your first class'),
+            'Tap + to add a class or session',
+            style: text.caption.copyWith(color: colors.muted),
+            textAlign: TextAlign.center,
           ),
         ],
       ),
@@ -127,14 +202,124 @@ class _EmptyDay extends StatelessWidget {
   }
 }
 
-class _OccurrenceRow extends StatelessWidget {
-  const _OccurrenceRow({
+/// The NOW line: a time label, a dot and a hairline rule across the row.
+class _NowLine extends StatelessWidget {
+  const _NowLine({required this.time});
+
+  final String time;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+
+    return Row(
+      key: const Key('plan-now-line'),
+      children: [
+        SizedBox(
+          width: _timeColumnWidth,
+          child: Text(
+            time,
+            style: text.small.copyWith(
+              color: colors.ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        SizedBox(width: space.space2),
+        Container(
+          width: _nowDot,
+          height: _nowDot,
+          decoration: BoxDecoration(color: colors.ink, shape: BoxShape.circle),
+        ),
+        SizedBox(width: space.space2),
+        Expanded(
+          child: Container(
+            height: _nowRule,
+            color: colors.ink.withValues(alpha: _nowRuleAlpha),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One block on the timeline: start and end times in a rail, then the card.
+/// Ended blocks are faded; a running block gets the ink border and NOW pill.
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({
     required this.occurrence,
+    required this.state,
     required this.conflicted,
     required this.onTap,
   });
 
   final PlanOccurrence occurrence;
+  final PlanItemState state;
+  final bool conflicted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: _timeColumnWidth,
+          child: Padding(
+            padding: EdgeInsets.only(top: space.space3 + space.space1),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  formatMinutes(occurrence.startMinute),
+                  style: text.label.copyWith(
+                    color: colors.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: space.space1 / 2),
+                Text(
+                  formatMinutes(occurrence.endMinute),
+                  style: text.small.copyWith(color: colors.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(width: space.space2),
+        Expanded(
+          child: _ItemCard(
+            occurrence: occurrence,
+            live: state == PlanItemState.live,
+            conflicted: conflicted,
+            onTap: onTap,
+          ),
+        ),
+      ],
+    );
+
+    return state == PlanItemState.past
+        ? Opacity(opacity: _pastOpacity, child: row)
+        : row;
+  }
+}
+
+class _ItemCard extends StatelessWidget {
+  const _ItemCard({
+    required this.occurrence,
+    required this.live,
+    required this.conflicted,
+    required this.onTap,
+  });
+
+  final PlanOccurrence occurrence;
+  final bool live;
   final bool conflicted;
   final VoidCallback onTap;
 
@@ -144,81 +329,107 @@ class _OccurrenceRow extends StatelessWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
+    final place = occurrence.location;
+    final shape = orbitShape(
+      radius.card,
+      side: live ? BorderSide(color: colors.ink, width: _liveBorder) : null,
+    );
 
-    return OrbitCard(
+    return Material(
       key: Key(
         'plan-occ-${occurrence.source.name}-${occurrence.sourceId}-'
         '${occurrence.day}',
       ),
-      onTap: onTap,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Blue owner bar — every kind uses `train` (owner decision 2).
-          Container(
-            width: 4,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colors.train,
-              borderRadius: BorderRadius.circular(radius.radiusSm),
-            ),
-          ),
-          SizedBox(width: space.space3),
-          SizedBox(
-            width: 84,
-            child: Text(
-              planTimeRange(occurrence.startMinute, occurrence.endMinute),
-              style: text.caption.copyWith(color: colors.muted),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
+      color: colors.surface,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: shape,
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.all(space.space3 + space.space1),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      occurrence.name,
+                      style: text.rowTitle.copyWith(color: colors.ink),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (conflicted)
+                    Padding(
+                      padding: EdgeInsets.only(left: space.space1),
+                      child: Icon(
+                        LucideIcons.alertTriangle,
+                        key: const Key('plan-conflict-marker'),
+                        size: _conflictIcon,
+                        color: colors.alert,
+                      ),
+                    ),
+                  if (live) ...[
+                    SizedBox(width: space.space2),
+                    const _NowPill(),
+                  ],
+                ],
+              ),
+              SizedBox(height: space.space2),
+              Row(
+                children: [
+                  _KindChip(kind: occurrence.kind),
+                  if (place != null && place.isNotEmpty) ...[
+                    SizedBox(width: space.space2),
                     Expanded(
                       child: Text(
-                        occurrence.name,
-                        style: text.rowTitle.copyWith(color: colors.ink),
+                        place,
+                        style: text.caption.copyWith(color: colors.muted),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (conflicted)
-                      Padding(
-                        padding: EdgeInsets.only(left: space.space1),
-                        child: Icon(
-                          LucideIcons.alertTriangle,
-                          key: const Key('plan-conflict-marker'),
-                          size: 16,
-                          color: colors.alert,
-                        ),
-                      ),
                   ],
-                ),
-                SizedBox(height: space.space1),
-                Row(
-                  children: [
-                    _KindChip(kind: occurrence.kind),
-                    if (occurrence.location != null &&
-                        occurrence.location!.isNotEmpty) ...[
-                      SizedBox(width: space.space2),
-                      Expanded(
-                        child: Text(
-                          occurrence.location!,
-                          style: text.caption.copyWith(color: colors.muted),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NowPill extends StatelessWidget {
+  const _NowPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      key: const Key('plan-now-pill'),
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space2,
+        vertical: space.space1 / 2,
+      ),
+      decoration: BoxDecoration(
+        color: colors.ink,
+        borderRadius: BorderRadius.circular(radius.segment),
+      ),
+      child: Text(
+        'NOW',
+        style: text.small.copyWith(
+          color: colors.onAccent,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.3,
+        ),
       ),
     );
   }
@@ -242,12 +453,12 @@ class _KindChip extends StatelessWidget {
         vertical: space.space1 / 2,
       ),
       decoration: BoxDecoration(
-        color: colors.ground,
-        borderRadius: BorderRadius.circular(radius.radiusSm),
+        color: colors.line,
+        borderRadius: BorderRadius.circular(radius.segment),
       ),
       child: Text(
         planKindLabel(kind),
-        style: text.caption.copyWith(color: colors.train),
+        style: text.small.copyWith(color: colors.ink),
       ),
     );
   }
