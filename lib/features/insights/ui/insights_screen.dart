@@ -21,6 +21,7 @@ class InsightsScreen extends ConsumerWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final radius = context.orbitRadius;
     final period = ref.watch(insightsPeriodProvider);
     final snapshotAsync = ref.watch(insightsProvider);
 
@@ -34,9 +35,26 @@ class InsightsScreen extends ConsumerWidget {
         ),
         child: ListView(
           children: [
-            Text(
-              'Insights',
-              style: text.screenTitle.copyWith(color: colors.ink),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Insights',
+                    style: text.tabTitle.copyWith(color: colors.ink),
+                  ),
+                ),
+                FilledButton(
+                  key: const Key('insights-ask-coach'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.accent,
+                    foregroundColor: colors.onAccent,
+                    shape: orbitShape(radius.chip),
+                    textStyle: text.label,
+                  ),
+                  onPressed: () => context.push('/insights/coach'),
+                  child: const Text('Ask Coach'),
+                ),
+              ],
             ),
             SizedBox(height: space.space3),
             SegmentedSelector(
