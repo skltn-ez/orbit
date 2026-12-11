@@ -39,6 +39,8 @@ Template:
     (save window + resume).
   - `habit_pause_sheet.dart`: Material `Icons.close` -> `LucideIcons.x`
     (lucide-only convention).
+  - `habit_tile.dart`: a paused row's action announced "Complete" to
+    screen readers while its tap was dead; it now announces "Paused".
   - Version bump 0.18.0+26; update-checker fixtures moved to 0.19.0 as
     the "newer release" (the dismissed-until-newer test now uses 0.20.0).
 - Commits: see git log (ship/habit-pause).
