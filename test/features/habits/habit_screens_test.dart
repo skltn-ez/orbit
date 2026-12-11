@@ -418,4 +418,77 @@ void main() {
     expect(tester.takeException(), isNull);
     await disposeApp(tester);
   });
+
+  testWidgets('paused habit sits in the collapsed Paused section', (
+    tester,
+  ) async {
+    final id = await seedHabit(name: 'Travel');
+    // Today is 2026-03-11; pause covers just today.
+    await repo.pauseHabit(id, '2026-03-11', '2026-03-11');
+    await pumpApp(tester);
+
+    expect(find.text('Paused (1)'), findsOneWidget);
+    expect(find.text('Travel'), findsNothing);
+    // The paused habit leaves the hero/summary counts.
+    expect(find.textContaining('of 1'), findsNothing);
+
+    await tester.tap(find.text('Paused (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Travel'), findsOneWidget);
+    expect(find.text('Paused'), findsOneWidget);
+
+    // The paused tile has no check action.
+    final action = tester.widget<InkWell>(
+      find.byKey(Key('habit-action-$id')),
+    );
+    expect(action.onTap, isNull);
+    await disposeApp(tester);
+  });
+
+  testWidgets('pause sheet saves a window and resume clears it', (
+    tester,
+  ) async {
+    final id = await seedHabit(name: 'Read');
+    await pumpApp(tester);
+
+    // Detail -> menu -> Pause habit…
+    await tester.tap(find.text('Read'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(LucideIcons.moreVertical));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pause habit…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pause habit'), findsOneWidget);
+
+    // From = today via the date picker (initial date is today).
+    await tester.tap(find.byKey(const Key('pause-from')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pause-save')));
+    await tester.pumpAndSettle();
+
+    var habit = await (db.select(db.habits)..where((t) => t.id.equals(id)))
+        .getSingle();
+    expect(habit.pausedFrom, '2026-03-11');
+    expect(habit.pausedUntil, isNull);
+    // The detail header now shows the pause note.
+    expect(find.textContaining('Paused from'), findsOneWidget);
+
+    // Reopen the sheet and resume.
+    await tester.tap(find.byIcon(LucideIcons.moreVertical));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pause habit…'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit pause'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pause-resume')));
+    await tester.pumpAndSettle();
+
+    habit = await (db.select(db.habits)..where((t) => t.id.equals(id)))
+        .getSingle();
+    expect(habit.pausedFrom, isNull);
+    expect(habit.pausedUntil, isNull);
+    expect(find.textContaining('Paused from'), findsNothing);
+    await disposeApp(tester);
+  });
 }
