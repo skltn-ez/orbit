@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,7 +10,15 @@ import '../../fuel/data/fuel_repository.dart';
 import '../../fuel/engine/fuel_engine.dart' show FoodEntryInfo, WeightEntryInfo;
 import '../../habits/data/habit_repository.dart';
 import '../../habits/data/steps_repository.dart';
-import '../../habits/engine/habit_engine.dart' show HabitInfo;
+import '../../habits/engine/habit_engine.dart'
+    show
+        HabitInfo,
+        addDays,
+        computeHabitStats,
+        habitCompletionCounts,
+        habitHeatmap,
+        mondayOfWeek,
+        weekdayOf;
 import '../../plan/data/plan_repository.dart';
 import '../../plan/providers/plan_providers.dart'
     show planEventInfoOf, planItemInfoOf;
@@ -45,9 +54,12 @@ typedef InsightsHabitChoice = ({int id, String name});
 
 /// The active habits behind the filter chips, in the habit list's order.
 final insightsHabitChoicesProvider = StreamProvider<List<InsightsHabitChoice>>(
-  (ref) => ref.watch(habitRepositoryProvider).watchHabits().map(
-    (rows) => [for (final habit in rows) (id: habit.id, name: habit.name)],
-  ),
+  (ref) => ref
+      .watch(habitRepositoryProvider)
+      .watchHabits()
+      .map(
+        (rows) => [for (final habit in rows) (id: habit.id, name: habit.name)],
+      ),
 );
 
 /// The chip the heatmap and stats show. Null is "All" (the default); an id is
@@ -243,4 +255,189 @@ final coachContextForPeriodProvider = Provider.family<String?, InsightsPeriod>((
 ) {
   final snapshot = ref.watch(insightsSnapshotForPeriodProvider(period)).value;
   return snapshot == null ? null : coachContext(snapshot);
+});
+
+// ---------------------------------------------------------------------------
+// Habit window: the heatmap, the stats tiles and the weekday bars
+// ---------------------------------------------------------------------------
+
+/// Days the heatmap, stats and weekday bars look back over (today included).
+const int insightsWindowDays = 90;
+
+/// Monday-aligned weeks [habitHeatmap] needs so its first week reaches back
+/// past the first window day (90 days can start up to six days earlier).
+const int _insightsHeatWeeks = 15;
+
+/// Full intensity from [habitHeatmap] (done); partial days are 1..2.
+const int _fullIntensity = 3;
+
+/// Active habits and their logs for every chip. Filtering happens in memory.
+typedef InsightsHabitRows = ({
+  List<HabitInfo> habits,
+  Map<int, String> names,
+  Map<int, Map<String, int>> logsByHabit,
+});
+
+final insightsHabitRowsProvider = StreamProvider<InsightsHabitRows>((ref) {
+  final habits = ref.watch(habitRepositoryProvider);
+  return _combineAll(
+    [
+      habits.watchHabits(),
+      habits.watchAllHabitLogs(),
+      ref.watch(stepsRepositoryProvider).watchAllSteps(),
+    ],
+    (values) {
+      final habitRows = values[0] as List<Habit>;
+      final logRows = values[1] as List<HabitLog>;
+      final stepRows = values[2] as List<HabitStep>;
+      final habitIdsWithSteps = {for (final step in stepRows) step.habitId};
+      final logsByHabit = <int, Map<String, int>>{};
+      for (final log in logRows) {
+        (logsByHabit[log.habitId] ??= <String, int>{})[log.day] = log.value;
+      }
+      return (
+        habits: [
+          for (final habit in habitRows)
+            _habitInfo(habit, hasSteps: habitIdsWithSteps.contains(habit.id)),
+        ],
+        names: {for (final habit in habitRows) habit.id: habit.name},
+        logsByHabit: logsByHabit,
+      );
+    },
+  );
+});
+
+/// One heatmap day. [row] is Mon=0 .. Sun=6; [column] is the Monday-aligned
+/// week, 0 = the oldest. [level] is null for a blank cell (outside the window,
+/// before the habit started, or unscheduled), else 0 (scheduled, not done)
+/// to 3 (done).
+typedef InsightsHeatCell = ({String day, int row, int column, int? level});
+
+/// The 90-day summary for one habit filter (or All).
+class InsightsWindow {
+  const InsightsWindow({
+    required this.name,
+    required this.cells,
+    required this.completions,
+    required this.scheduled,
+    required this.currentStreak,
+    required this.bestStreak,
+    required this.weekdayRates,
+  });
+
+  /// The habit name for one chip, or null for All.
+  final String? name;
+
+  /// Oldest Monday-aligned cell first; column-major (7 rows per week).
+  final List<InsightsHeatCell> cells;
+
+  final int completions;
+  final int scheduled;
+
+  /// Best current and best-ever streak across the filtered habits.
+  final int currentStreak;
+  final int bestStreak;
+
+  /// Completion rate (0..1) per weekday, Mon..Sun. Null when nothing was
+  /// scheduled on that weekday inside the window.
+  final List<double?> weekdayRates;
+
+  /// Completion percent over the window; null when nothing was scheduled.
+  int? get completionPct =>
+      scheduled == 0 ? null : (100 * completions / scheduled).round();
+}
+
+class _DayTally {
+  int scheduled = 0;
+  double credit = 0;
+}
+
+InsightsWindow _windowFor(InsightsHabitRows rows, int? filter, String today) {
+  final from = addDays(today, -(insightsWindowDays - 1));
+  final firstMonday = mondayOfWeek(from);
+  final selected = [
+    for (final habit in rows.habits)
+      if (filter == null || habit.id == filter) habit,
+  ];
+
+  final tallies = <String, _DayTally>{};
+  var completions = 0;
+  var scheduled = 0;
+  var currentStreak = 0;
+  var bestStreak = 0;
+
+  for (final habit in selected) {
+    final logs = rows.logsByHabit[habit.id] ?? const <String, int>{};
+    final counts = habitCompletionCounts(habit, logs, from, today, today);
+    completions += counts.done;
+    scheduled += counts.scheduled;
+
+    final stats = computeHabitStats(habit, logs, today);
+    currentStreak = math.max(currentStreak, stats.currentStreak);
+    bestStreak = math.max(bestStreak, stats.bestStreak);
+
+    for (final cell in habitHeatmap(
+      habit,
+      logs,
+      today,
+      weeks: _insightsHeatWeeks,
+    )) {
+      final intensity = cell.intensity;
+      if (intensity == null || cell.day.compareTo(from) < 0) continue;
+      final tally = tallies.putIfAbsent(cell.day, _DayTally.new);
+      tally.scheduled++;
+      tally.credit += intensity / _fullIntensity;
+    }
+  }
+
+  final weekdayScheduled = List<int>.filled(7, 0);
+  final weekdayCredit = List<double>.filled(7, 0);
+  final cells = <InsightsHeatCell>[];
+  var index = 0;
+  for (
+    var day = firstMonday;
+    day.compareTo(today) <= 0;
+    day = addDays(day, 1), index++
+  ) {
+    final tally = tallies[day];
+    final row = weekdayOf(day) - 1;
+    int? level;
+    if (tally != null && tally.scheduled > 0) {
+      final ratio = tally.credit / tally.scheduled;
+      level = switch (ratio) {
+        <= 0 => 0,
+        < 0.5 => 1,
+        < 1 => 2,
+        _ => 3,
+      };
+      weekdayScheduled[row] += tally.scheduled;
+      weekdayCredit[row] += tally.credit;
+    }
+    cells.add((day: day, row: row, column: index ~/ 7, level: level));
+  }
+
+  return InsightsWindow(
+    name: filter == null ? null : rows.names[filter],
+    cells: cells,
+    completions: completions,
+    scheduled: scheduled,
+    currentStreak: currentStreak,
+    bestStreak: bestStreak,
+    weekdayRates: [
+      for (var w = 0; w < 7; w++)
+        weekdayScheduled[w] == 0
+            ? null
+            : weekdayCredit[w] / weekdayScheduled[w],
+    ],
+  );
+}
+
+/// The window summary for the chosen chip. A filter whose habit is gone
+/// (archived) falls back to All, like the chip row does. Null while loading.
+final insightsWindowProvider = Provider<InsightsWindow?>((ref) {
+  final rows = ref.watch(insightsHabitRowsProvider).value;
+  if (rows == null) return null;
+  final chosen = ref.watch(insightsHabitFilterProvider);
+  final filter = rows.habits.any((habit) => habit.id == chosen) ? chosen : null;
+  return _windowFor(rows, filter, ref.watch(insightsTodayProvider));
 });
