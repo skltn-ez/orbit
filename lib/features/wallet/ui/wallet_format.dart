@@ -1,3 +1,4 @@
+import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/time/kathmandu_day.dart';
 
@@ -75,4 +76,16 @@ List<int> spendAxisDays(String monthKey) {
   final month = int.parse(parts[1]);
   final lastDay = DateTime(year, month + 1, 0).day;
   return [1, 8, 15, 22, lastDay];
+}
+
+/// Signed total for a day's group header: '−Rs 100' for net spend,
+/// '+Rs 85,000' for net income. Integer paisa only.
+String walletDayTotalLabel(List<Transaction> txns) {
+  var net = 0;
+  for (final t in txns) {
+    net += t.kind == 'income' ? t.amountPaisa : -t.amountPaisa;
+  }
+  if (net < 0) return '−${formatPaisa(-net)}';
+  if (net > 0) return '+${formatPaisa(net)}';
+  return formatPaisa(0);
 }

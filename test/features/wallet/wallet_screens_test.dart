@@ -114,7 +114,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('Tea'), 200);
       await tester.pumpAndSettle();
       expect(find.text('Tea'), findsOneWidget);
-      expect(find.text('−Rs 250.50'), findsOneWidget);
+      // Row amount + the day's signed total in its group header.
+      expect(find.text('−Rs 250.50'), findsNWidgets(2));
       await disposeApp(tester);
     });
 
@@ -170,7 +171,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Tea + snack'), findsOneWidget);
-      expect(find.text('−Rs 300'), findsOneWidget);
+      // Row amount + the day's signed total in its group header.
+      expect(find.text('−Rs 300'), findsNWidgets(2));
       final rows = await db.select(db.transactions).get();
       expect(rows.single.amountPaisa, 30000);
       await disposeApp(tester);
