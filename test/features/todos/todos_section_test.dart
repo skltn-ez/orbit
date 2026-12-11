@@ -270,6 +270,34 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('zero open to-dos show no count and no See all', (tester) async {
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    expect(find.textContaining(' left'), findsNothing);
+    expect(find.text('See all'), findsNothing);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('the count sits on the To-dos header row, above the rows', (
+    tester,
+  ) async {
+    await addOpenTodos(5);
+    await pumpApp(tester);
+    await scrollToTodos(tester);
+
+    final titleY = tester.getCenter(find.text('To-dos')).dy;
+    final countY = tester.getCenter(find.text('5 left')).dy;
+    final seeAllY = tester.getCenter(find.text('See all')).dy;
+    final firstRowY = tester.getTopLeft(find.text('Task 1')).dy;
+    expect((titleY - countY).abs(), lessThan(kMinInteractiveDimension / 2));
+    expect((titleY - seeAllY).abs(), lessThan(kMinInteractiveDimension / 2));
+    expect(seeAllY, lessThan(firstRowY));
+
+    await disposeApp(tester);
+  });
+
   testWidgets(
     'five open to-dos show three, See all expands and Show less folds',
     (tester) async {
@@ -340,6 +368,8 @@ void main() {
     await pumpSection(tester);
 
     expect(tester.takeException(), isNull);
+    expect(find.text('To-dos'), findsOneWidget);
+    expect(find.text('5 left'), findsOneWidget);
     expect(find.text('See all'), findsOneWidget);
     await tester.tap(find.text('See all'));
     await tester.pumpAndSettle();
