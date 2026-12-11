@@ -1,19 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/money/paisa.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
-import '../../../core/widgets/segmented_selector.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/insights_providers.dart';
 import 'insight_cards.dart';
 
-/// Insights — one card per life area for the selected period, in that area's
-/// Blocks colour (lilac habits, yellow food, green money, blue plan; coral
-/// only when the month is over budget). Lilac `habit` is the owner colour.
+/// Insights: the habit heatmap and stats for the chosen filter chip (Last 90
+/// days), a weekday rate chart, and this week's numbers across Orbit. Numbers
+/// come from the insights engine only; no notes, food names or to-dos.
 class InsightsScreen extends ConsumerWidget {
   const InsightsScreen({super.key});
 
@@ -23,8 +25,7 @@ class InsightsScreen extends ConsumerWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
-    final period = ref.watch(insightsPeriodProvider);
-    final snapshotAsync = ref.watch(insightsProvider);
+    final window = ref.watch(insightsWindowProvider);
 
     return SafeArea(
       child: Padding(
@@ -62,49 +63,47 @@ class InsightsScreen extends ConsumerWidget {
             SizedBox(height: space.space3),
             const _HeatmapCard(),
             SizedBox(height: space.space3),
-            SegmentedSelector(
-              key: const Key('insights-period'),
-              segments: const [
-                OrbitSegment(label: 'Week'),
-                OrbitSegment(label: '30 days'),
-              ],
-              selectedIndex: period.index,
-              accentColor: colors.habit,
-              onSelected: (index) =>
-                  ref.read(insightsPeriodProvider.notifier).state =
-                      InsightsPeriod.values[index],
-            ),
+            _StatTiles(window: window),
+            SizedBox(height: space.space3),
+            _ConsistencyAndBestDays(window: window),
             SizedBox(height: space.space4),
-            snapshotAsync.when(
-              loading: () => Padding(
-                padding: EdgeInsets.symmetric(vertical: space.space6),
-                child: const Center(child: CircularProgressIndicator()),
-              ),
-              error: (error, _) => Text(
-                '$error',
-                style: text.body.copyWith(color: colors.alert),
-              ),
-              data: (snapshot) => Column(
+            Text(
+              'This week across Orbit',
+              style: text.section.copyWith(color: colors.ink),
+            ),
+            SizedBox(height: space.space3),
+            const _ThisWeekCard(),
+            SizedBox(height: space.space3),
+            OrbitCard(
+              key: const Key('insights-coach-context'),
+              onTap: () => context.push('/insights/coach-context'),
+              child: Row(
                 children: [
-                  HabitsInsightCard(snapshot: snapshot),
-                  SizedBox(height: space.space3),
-                  FuelInsightCard(snapshot: snapshot),
-                  SizedBox(height: space.space3),
-                  MoneyInsightCard(snapshot: snapshot),
-                  SizedBox(height: space.space3),
-                  PlanInsightCard(snapshot: snapshot),
+                  const _IconTile(icon: LucideIcons.eye),
+                  SizedBox(width: space.space3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'What Coach sees',
+                          style: text.rowTitle.copyWith(color: colors.ink),
+                        ),
+                        Text(
+                          'Numbers and names only, never notes',
+                          style: text.caption.copyWith(color: colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    LucideIcons.chevronRight,
+                    size: space.space4,
+                    color: colors.muted,
+                  ),
                 ],
               ),
             ),
-            SizedBox(height: space.space4),
-            OutlinedButton.icon(
-              key: const Key('insights-coach-context'),
-              onPressed: () => context.push('/insights/coach-context'),
-              icon: const Icon(LucideIcons.eye, size: 18),
-              label: const Text('What Coach sees'),
-            ),
-            SizedBox(height: space.space3),
-            const _CoachRow(),
           ],
         ),
       ),
@@ -112,9 +111,113 @@ class InsightsScreen extends ConsumerWidget {
   }
 }
 
-/// Coach entry — opens the Phase 6b chat.
-class _CoachRow extends StatelessWidget {
-  const _CoachRow();
+/// The 34 px square icon tile (line fill, text-coloured icon).
+class _IconTile extends StatelessWidget {
+  const _IconTile({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: colors.line,
+        shape: orbitShape(radius.iconTile),
+      ),
+      child: SizedBox.square(
+        dimension: space.space6 + space.space3,
+        child: Icon(icon, size: space.space4, color: colors.ink),
+      ),
+    );
+  }
+}
+
+/// 2 x 2 stat tiles: completions, best streak, current streak, completion
+/// rate. Each value is "—" while the snapshot is loading.
+class _StatTiles extends StatelessWidget {
+  const _StatTiles({required this.window});
+
+  final InsightsWindow? window;
+
+  @override
+  Widget build(BuildContext context) {
+    final space = context.orbitSpace;
+    final pct = window?.completionPct;
+
+    Widget tile(String key, IconData icon, String value, String label) =>
+        Expanded(
+          child: _StatTile(
+            tileKey: Key(key),
+            icon: icon,
+            value: value,
+            label: label,
+          ),
+        );
+
+    return Column(
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              tile(
+                'insights-stat-completions',
+                LucideIcons.hash,
+                window == null ? '—' : '${window!.completions}',
+                'Completions',
+              ),
+              SizedBox(width: space.space3),
+              tile(
+                'insights-stat-best-streak',
+                LucideIcons.trophy,
+                window == null ? '—' : '${window!.bestStreak}',
+                'Best streak',
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: space.space3),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              tile(
+                'insights-stat-current-streak',
+                LucideIcons.flame,
+                window == null ? '—' : '${window!.currentStreak}',
+                'Current streak',
+              ),
+              SizedBox(width: space.space3),
+              tile(
+                'insights-stat-rate',
+                LucideIcons.percent,
+                pct == null ? '—' : '$pct%',
+                'Completion rate',
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.tileKey,
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final Key tileKey;
+  final IconData icon;
+  final String value;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -122,34 +225,371 @@ class _CoachRow extends StatelessWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
 
-    return Semantics(
-      button: true,
-      label: 'Coach',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => context.push('/insights/coach'),
-        child: OrbitCard(
-          key: const Key('insights-coach'),
-          child: Row(
-            children: [
-              Icon(LucideIcons.sparkles, size: 20, color: colors.habit),
-              SizedBox(width: space.space3),
-              Expanded(
-                child: Text(
-                  'Coach',
-                  style: text.rowTitle.copyWith(color: colors.ink),
-                ),
-              ),
-              Icon(LucideIcons.chevronRight, color: colors.muted, size: 18),
-            ],
-          ),
-        ),
+    return OrbitCard(
+      key: tileKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _IconTile(icon: icon),
+          SizedBox(height: space.space3),
+          Text(value, style: text.blockNumber.copyWith(color: colors.ink)),
+          Text(label, style: text.caption.copyWith(color: colors.muted)),
+        ],
       ),
     );
   }
 }
 
-/// Habit filter: "All" plus one chip per active habit. The selected chip is
+/// Consistency gauge (completion rate over the window) beside the weekday
+/// bars. Both cards stretch to the same height.
+class _ConsistencyAndBestDays extends StatelessWidget {
+  const _ConsistencyAndBestDays({required this.window});
+
+  final InsightsWindow? window;
+
+  @override
+  Widget build(BuildContext context) {
+    final space = context.orbitSpace;
+    final pct = window?.completionPct;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _ConsistencyCard(
+              fraction: pct == null ? 0 : pct / 100,
+              valueText: pct == null ? '—' : '$pct%',
+            ),
+          ),
+          SizedBox(width: space.space3),
+          Expanded(
+            child: _BestDaysCard(rates: window?.weekdayRates ?? const []),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConsistencyCard extends StatelessWidget {
+  const _ConsistencyCard({required this.fraction, required this.valueText});
+
+  final double fraction;
+  final String valueText;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+
+    return OrbitCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text('Consistency', style: text.label.copyWith(color: colors.ink)),
+          SizedBox(height: space.space2),
+          // A semicircle gauge: 120 x 72 in the mockup, so the ratio is 5:3.
+          AspectRatio(
+            aspectRatio: 5 / 3,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _GaugePainter(
+                      fraction: fraction.clamp(0.0, 1.0),
+                      track: colors.line,
+                      arc: colors.ink,
+                      stroke: space.space3,
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Text(
+                    valueText,
+                    style: text.blockNumber.copyWith(color: colors.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: space.space2),
+          Text('Last 90 days', style: text.small.copyWith(color: colors.muted)),
+        ],
+      ),
+    );
+  }
+}
+
+class _GaugePainter extends CustomPainter {
+  const _GaugePainter({
+    required this.fraction,
+    required this.track,
+    required this.arc,
+    required this.stroke,
+  });
+
+  final double fraction;
+  final Color track;
+  final Color arc;
+  final double stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = (size.width - stroke) / 2;
+    final center = Offset(size.width / 2, size.height - stroke / 2);
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawArc(rect, math.pi, math.pi, false, paint..color = track);
+    canvas.drawArc(
+      rect,
+      math.pi,
+      math.pi * fraction,
+      false,
+      paint..color = arc,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GaugePainter old) =>
+      old.fraction != fraction ||
+      old.track != track ||
+      old.arc != arc ||
+      old.stroke != stroke;
+}
+
+/// Mon..Sun completion bars. The best weekday takes the text colour, the
+/// rest the nearest grey token; a bar is 0 when that weekday had nothing due.
+class _BestDaysCard extends StatelessWidget {
+  const _BestDaysCard({required this.rates});
+
+  final List<double?> rates;
+
+  static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    var best = 0.0;
+    for (final rate in rates) {
+      if (rate != null && rate > best) best = rate;
+    }
+    final bestDay = best > 0 ? rates.indexOf(best) : -1;
+    final barMax = space.space6 * 2 + space.space2;
+
+    return OrbitCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Best days', style: text.label.copyWith(color: colors.ink)),
+          SizedBox(height: space.space3),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var day = 0; day < 7; day++) ...[
+                if (day > 0) SizedBox(width: space.space1),
+                Expanded(
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        height: barMax,
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: DecoratedBox(
+                            decoration: ShapeDecoration(
+                              color: day == bestDay
+                                  ? colors.ink
+                                  : colors.disabled,
+                              shape: orbitShape(radius.segment / 2),
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: best == 0 || rates[day] == null
+                                  ? 0
+                                  : barMax * (rates[day]! / best),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: space.space2),
+                      Text(
+                        _letters[day],
+                        style: text.small.copyWith(color: colors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "This week across Orbit": one row per area for the week snapshot. Each
+/// row opens the tab that owns the numbers, as the old cards did.
+class _ThisWeekCard extends ConsumerWidget {
+  const _ThisWeekCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final snapshot = ref
+        .watch(insightsSnapshotForPeriodProvider(InsightsPeriod.week))
+        .value;
+
+    final habits = snapshot?.habits;
+    final fuel = snapshot?.fuel;
+    final wallet = snapshot?.wallet;
+    final weightGrams = fuel?.weightChangeGrams;
+    final habitPct = habits?.completionPct;
+    final onTarget = fuel?.onTargetDays;
+
+    final rows = <_WeekRowData>[
+      _WeekRowData(
+        rowKey: 'insights-card-habits',
+        title: 'Habits',
+        value: habitPct == null ? '—' : '$habitPct%',
+        sub: habits == null
+            ? ''
+            : '${habits.doneDays} of ${habits.scheduledDays} done',
+        route: '/today',
+      ),
+      _WeekRowData(
+        rowKey: 'insights-card-fuel',
+        title: 'Fuel',
+        value: onTarget == null ? '—' : '$onTarget of ${fuel!.loggedDays} days',
+        sub: fuel?.averageKcal == null
+            ? 'Nothing logged yet'
+            : 'on calorie target',
+        route: '/fuel',
+      ),
+      _WeekRowData(
+        rowKey: 'insights-card-money',
+        title: 'Wallet',
+        value: wallet == null ? '—' : formatPaisa(wallet.spentPaisa),
+        sub: wallet == null
+            ? ''
+            : switch (wallet.monthUsage.state) {
+                BudgetState.over =>
+                  'Over budget by ${formatPaisa(-wallet.monthUsage.remaining)}',
+                BudgetState.none => 'No budget set',
+                _ => '${(wallet.monthUsage.ratio * 100).round()}% of budget',
+              },
+        subAlert: wallet?.monthUsage.state == BudgetState.over,
+        route: '/wallet',
+      ),
+      _WeekRowData(
+        rowKey: 'insights-card-weight',
+        title: 'Weight',
+        value: weightGrams == null ? '—' : '${kgSigned(weightGrams)} kg',
+        sub: weightGrams == null ? 'No weigh-ins this week' : 'this week',
+        route: '/fuel',
+      ),
+    ];
+
+    return OrbitCard(
+      padding: EdgeInsets.symmetric(horizontal: space.space4),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++)
+            _WeekRow(
+              data: rows[i],
+              showDivider: i < rows.length - 1,
+              subColor: rows[i].subAlert ? colors.alert : colors.muted,
+              titleStyle: text.bodyStrong.copyWith(color: colors.ink),
+              valueStyle: text.bodyStrong.copyWith(color: colors.ink),
+              subStyle: text.caption,
+              dividerColor: colors.surface2,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeekRowData {
+  const _WeekRowData({
+    required this.rowKey,
+    required this.title,
+    required this.value,
+    required this.sub,
+    required this.route,
+    this.subAlert = false,
+  });
+
+  final String rowKey;
+  final String title;
+  final String value;
+  final String sub;
+  final String route;
+  final bool subAlert;
+}
+
+class _WeekRow extends StatelessWidget {
+  const _WeekRow({
+    required this.data,
+    required this.showDivider,
+    required this.subColor,
+    required this.titleStyle,
+    required this.valueStyle,
+    required this.subStyle,
+    required this.dividerColor,
+  });
+
+  final _WeekRowData data;
+  final bool showDivider;
+  final Color subColor;
+  final TextStyle titleStyle;
+  final TextStyle valueStyle;
+  final TextStyle subStyle;
+  final Color dividerColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final space = context.orbitSpace;
+
+    return Column(
+      children: [
+        InkWell(
+          key: Key(data.rowKey),
+          onTap: () => context.go(data.route),
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: space.space3),
+            child: Row(
+              children: [
+                Expanded(child: Text(data.title, style: titleStyle)),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(data.value, style: valueStyle),
+                    Text(data.sub, style: subStyle.copyWith(color: subColor)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (showDivider) Divider(height: 1, color: dividerColor),
+      ],
+    );
+  }
+}
+
 /// inverted (accent fill). A filter whose habit was archived falls back to All.
 class _HabitFilterChips extends ConsumerWidget {
   const _HabitFilterChips();
