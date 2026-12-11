@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Add transaction</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#A1A1AA}a:hover{color:#F4F4F5}
+.sc::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #121214; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #F4F4F5">
+<div aria-hidden="true" style="padding: 44px 20px; font-size: 34px; font-weight: 800; color: #F4F4F5; opacity: 0.25">Wallet</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(8,8,10,0.7)"></div>
+<div role="dialog" aria-label="Add transaction" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 780px; background: #17171A; border-radius: 16px 16px 0 0; border-top: 1px solid #26262B; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: center; padding: 10px 0 2px"><span style="width: 40px; height: 4px; border-radius: 2px; background: #3A3A42"></span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 20px 12px"><h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.4px">Add transaction</h1><button aria-label="Close" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: #26262B; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+<div class="sc" style="overflow-y: auto; scrollbar-width: none; padding: 0 20px 12px; display: flex; flex-direction: column; gap: 16px">
+<div role="group" style="display: flex; background: #1E1E22; border-radius: 9px; padding: 4px; gap: 2px">
+<sc-for list="{{types}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="flex: 1; border: 0; cursor: pointer; font-size: 13px; font-weight: 700; height: 36px; border-radius: 6px; background: {{o.bg}}; color: {{o.fg}}">{{o.label}}</button></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0"><label for="amt" style="font-size: 12px; font-weight: 700; color: #A1A1AA">Amount</label>
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 22px; font-weight: 800; color: #A1A1AA">Rs</span><input id="amt" type="number" inputmode="decimal" placeholder="0" style="width: 180px; background: transparent; border: 0; outline: none; color: #F4F4F5; font-family: inherit; font-size: 48px; font-weight: 800; letter-spacing: -1px; text-align: left"></div></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-size: 12px; font-weight: 700; color: #A1A1AA">Category</span><div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{cats}}" as="o" hint-placeholder-count="6"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="height: 36px; padding: 0 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; background: {{o.bg}}; color: {{o.fg}}; border: 1.5px solid {{o.border}}">{{o.label}}</button></sc-for>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 6px; "><label for="note" style="font-size: 12px; font-weight: 700; color: #A1A1AA">Note</label><input id="note" type="text" placeholder="e.g. Momo at Thamel" style="width: 100%; box-sizing: border-box; height: 48px; border-radius: 10px; border: 1.5px solid #2A2A30; background: #1E1E22; color: #F4F4F5; padding: 0 14px; font-family: inherit; font-size: 15px; font-weight: 600; outline: none"></div>
+<button style="display: flex; align-items: center; justify-content: space-between; height: 48px; border-radius: 10px; border: 1.5px solid #2A2A30; background: #1E1E22; color: #F4F4F5; padding: 0 14px; cursor: pointer; font-size: 14px; font-weight: 700"><span style="color: #A1A1AA">Date</span><span style="display: flex; align-items: center; gap: 6px">Today, 11 Dec<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></button>
+</div>
+<div style="padding: 12px 20px 28px; border-top: 1px solid #222226"><button style="width: 100%; height: 52px; border-radius: 12px; border: 0; background: #F4F4F5; color: #141416; font-size: 15px; font-weight: 800; cursor: pointer">Save</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  opts(key, labels, cur) { return labels.map((l) => ({ label: l, on: l === cur, bg: l === cur ? '#F4F4F5' : 'transparent', fg: l === cur ? '#141416' : '#A1A1AA', border: l === cur ? '#F4F4F5' : '#2A2A30', pick: () => this.setState({ [key]: l }) })); }
+  constructor(p) { super(p); this.state = { type: 'Expense', cat: 'Food' }; }
+  renderVals() { const inc = this.state.type === 'Income';
+    return { types: this.opts('type', ['Expense', 'Income'], this.state.type),
+      cats: this.opts('cat', inc ? ['Salary', 'Freelance', 'Gift', '+ New'] : ['Food', 'Transport', 'Bills', 'Service', 'Shopping', '+ New'], this.state.cat) }; }
+}
+</script>
+</body>
+</html>

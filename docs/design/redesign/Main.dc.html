@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Today, redesign</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#A1A1AA}a:hover{color:#F4F4F5}
+.sc::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #121214; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #F4F4F5">
+
+<div class="sc" ref="{{scrollRef}}" onScroll="{{onScroll}}" style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none">
+
+<div style="{{barStyle}}">
+<sc-if value="{{compact}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; bottom: -36px; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(18,18,20,0.92) 0%, rgba(18,18,20,0.7) 55%, rgba(18,18,20,0) 100%); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); mask-image: linear-gradient(180deg, #000 50%, transparent 100%); -webkit-mask-image: linear-gradient(180deg, #000 50%, transparent 100%)"></div></sc-if>
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<sc-if value="{{notCompact}}" hint-placeholder-val="{{ true }}"><div style="font-size: 14px; font-weight: 600; color: #A1A1AA">Friday, 11 Dec</div></sc-if>
+<sc-if value="{{compact}}" hint-placeholder-val="{{ false }}"><h1 style="{{titleStyle}}">Today</h1></sc-if>
+<div style="display: flex; gap: 8px; flex-shrink: 0"><button aria-label="Focus timer" style="{{gearStyle}}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg></button><button aria-label="Notes" style="{{gearStyle}}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg></button><button aria-label="Settings" style="{{gearStyle}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+</div>
+<sc-if value="{{notCompact}}" hint-placeholder-val="{{ true }}"><h1 style="{{titleStyle}}">Today</h1></sc-if>
+</div>
+</div>
+
+<div style="padding: 4px 20px 140px; display: flex; flex-direction: column; gap: 10px">
+
+<sc-if value="{{heroAllDone}}" hint-placeholder-val="{{ false }}">
+<div style="background: {{done}}; color: #141416; border-radius: 12px; padding: 20px 22px; display: flex; align-items: center; gap: 16px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; font-weight: 800; opacity: 0.7">Habits today</span><span style="font-size: 32px; line-height: 38px; font-weight: 800; letter-spacing: -1px">All done</span><span style="font-size: 13px; font-weight: 700">{{total}} of {{total}} · streak now 5 days</span></div>
+<div style="width: 64px; height: 64px; border-radius: 32px; background: #141416; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="{{done}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+</div>
+</sc-if>
+<sc-if value="{{heroEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="background: #1E1E22; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Welcome to Orbit</span><span style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px">Your day starts here</span><span style="font-size: 13px; font-weight: 600; color: #A1A1AA; line-height: 1.45">Add a habit, log a meal or an expense, and Today fills in.</span></div>
+</sc-if>
+<sc-if value="{{heroNormal}}" hint-placeholder-val="{{ true }}">
+<div style="background: #1E1E22; border-radius: 12px; padding: 20px 20px 20px 22px; display: flex; align-items: center; gap: 16px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Habits today</span>
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 36px; line-height: 40px; font-weight: 800; letter-spacing: -1px">{{doneCount}} of {{total}}</span><span style="font-size: 14px; font-weight: 600; color: #A1A1AA">{{heroCaption}}</span></div>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="{{done}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>4 day streak</span>
+</div>
+<div style="position: relative; width: 76px; height: 76px; flex-shrink: 0">
+<svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="31" fill="none" stroke="#2A2A30" stroke-width="7"/><circle cx="38" cy="38" r="31" fill="none" stroke="{{done}}" stroke-width="7" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="{{ringOffset}}" transform="rotate(-90 38 38)" style="transition: stroke-dashoffset .4s ease"/></svg>
+<span style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">{{pct}}%</span>
+</div>
+</div>
+
+</sc-if>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="background: #1E1E22; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 34px; height: 34px; border-radius: 6px; background: #2A2A30; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Fuel</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 20px; font-weight: 800">Log food</span><span style="font-size: 12px; font-weight: 600; color: #A1A1AA">Nothing logged yet</span></div>
+</div>
+<div style="background: #1E1E22; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 34px; height: 34px; border-radius: 6px; background: #2A2A30; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Wallet</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 20px; font-weight: 800">Rs 100</span><span style="font-size: 12px; font-weight: 600; color: #A1A1AA">spent today</span></div>
+</div>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 800">Habits</h2>
+<div role="group" aria-label="History range" style="display: flex; background: #1E1E22; border-radius: 9px; padding: 4px; gap: 2px">
+<sc-for list="{{ranges}}" as="r" hint-placeholder-count="3">
+<button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="border: 0; cursor: pointer; font-size: 12px; font-weight: 700; padding: 0 14px; height: 32px; border-radius: 6px; background: {{r.bg}}; color: {{r.fg}}">{{r.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<sc-for list="{{habits}}" as="h" hint-placeholder-count="4">
+<div style="background: #1E1E22; border-radius: 10px; padding: 14px 14px 14px 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 48px; height: 48px; border-radius: 8px; background: {{accentSoft}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<sc-if value="{{h.iSteps}}" hint-placeholder-val="{{ false }}"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></sc-if>
+<sc-if value="{{h.iSun}}" hint-placeholder-val="{{ false }}"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></sc-if>
+<sc-if value="{{h.iTarget}}" hint-placeholder-val="{{ false }}"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></sc-if>
+<sc-if value="{{h.iCode}}" hint-placeholder-val="{{ false }}"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></sc-if>
+</svg>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<div style="font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{h.name}}</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #A1A1AA"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{done}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><span style="color: #F4F4F5; font-weight: 700">{{h.streak}}</span><span>·</span><span>{{h.sub}}</span></div>
+</div>
+<button onClick="{{h.toggle}}" aria-label="{{h.tickLabel}}" aria-pressed="{{h.done}}" style="width: 48px; height: 48px; border-radius: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: {{h.tickBg}}; border: 1.5px solid {{h.tickBorder}}; transition: background .2s">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{h.tickFg}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+</button>
+</div>
+<sc-if value="{{h.hasSteps}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: {{accent}}; padding-left: 2px">{{h.stepsText}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div>
+</sc-if>
+<div style="display: flex; gap: {{gap}}px; align-items: flex-end">
+<sc-for list="{{h.cells}}" as="c" hint-placeholder-count="7">
+<button onClick="{{c.peek}}" aria-label="{{c.aria}}" style="flex: 1; height: 24px; margin: -8px 0; padding: 0; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center"><span style="display: block; width: 100%; height: {{c.h}}px; border-radius: {{c.r}}px; background: {{c.bg}}; box-shadow: {{c.ring}}"></span></button>
+</sc-for>
+</div>
+<sc-if value="{{h.peekOn}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 10px; background: #26262B; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 700"><span style="flex: 1">{{h.peekText}}</span><button onClick="{{h.peekFix}}" style="height: 30px; padding: 0 10px; border-radius: 6px; border: 0; background: #F4F4F5; color: #141416; font-size: 12px; font-weight: 800; cursor: pointer">{{h.peekBtn}}</button><button onClick="{{h.peekClose}}" aria-label="Close day" style="width: 30px; height: 30px; border-radius: 6px; border: 0; background: transparent; color: #A1A1AA; cursor: pointer; font-size: 16px">×</button></div>
+</sc-if>
+</div>
+</sc-for>
+
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+<button style="height: 120px; border-radius: 10px; border: 1.5px dashed #3A3A42; background: transparent; color: #A1A1AA; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer"><span style="font-size: 15px; font-weight: 800; color: #F4F4F5">Add your first habit</span><span style="font-size: 12px; font-weight: 600">Start with one you already almost do</span></button>
+</sc-if>
+
+<sc-if value="{{hasTodos}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px"><h2 style="margin: 0; font-size: 18px; font-weight: 800">To-dos</h2><span style="font-size: 12px; font-weight: 700; color: #A1A1AA">{{todoLeft}} left · See all</span></div>
+<div style="background: #1E1E22; border-radius: 10px; padding: 4px 14px">
+<sc-for list="{{todos}}" as="t" hint-placeholder-count="2"><button onClick="{{t.toggle}}" aria-pressed="{{t.done}}" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 0; background: transparent; border: 0; border-bottom: {{t.bd}}; cursor: pointer; text-align: left; color: {{t.fg}}"><span style="width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid {{t.box}}; background: {{t.boxBg}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span style="font-size: 14px; font-weight: 600; text-decoration: {{t.strike}}">{{t.title}}</span></button></sc-for>
+</div>
+</sc-if>
+
+<button style="display: flex; align-items: center; gap: 10px; background: transparent; border: 0; color: #A1A1AA; font-size: 13px; font-weight: 700; padding: 10px 4px; cursor: pointer; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>Paused (1)</button>
+
+</div>
+</div>
+
+<sc-if value="{{menu}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeMenu}}" aria-hidden="true" style="position: absolute; inset: 0; z-index: 4; background: rgba(10,10,12,0.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px)"></div>
+<div style="position: absolute; right: 22px; bottom: {{dialBottom}}px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 12px">
+<sc-for list="{{createItems}}" as="it" hint-placeholder-count="3">
+<div style="position: relative; display: flex; align-items: center">
+<sc-if value="{{labelsOn}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; right: 62px; white-space: nowrap; background: #26262B; color: #F4F4F5; font-size: 12px; font-weight: 700; padding: 5px 9px; border-radius: 6px">{{it.label}}</span></sc-if>
+<button onClick="{{closeMenu}}" aria-label="{{it.label}}" style="width: 52px; height: 52px; border: 0; border-radius: 12px; background: {{accent}}; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 6px 18px rgba(0,0,0,0.35)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<sc-if value="{{it.iFood}}" hint-placeholder-val="{{ false }}"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></sc-if>
+<sc-if value="{{it.iWeight}}" hint-placeholder-val="{{ false }}"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></sc-if>
+<sc-if value="{{it.iExpense}}" hint-placeholder-val="{{ false }}"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></sc-if>
+<sc-if value="{{it.iHabit}}" hint-placeholder-val="{{ false }}"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></sc-if>
+<sc-if value="{{it.iTodo}}" hint-placeholder-val="{{ false }}"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></sc-if>
+<sc-if value="{{it.iPlan}}" hint-placeholder-val="{{ false }}"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="M16 19h6"/><path d="M19 16v6"/></sc-if>
+<sc-if value="{{it.iNote}}" hint-placeholder-val="{{ false }}"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></sc-if>
+</svg></button>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{labelsOn}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; right: 150px; bottom: {{noteLabelBottom}}px; z-index: 5; white-space: nowrap; background: #26262B; color: #F4F4F5; font-size: 12px; font-weight: 700; padding: 5px 9px; border-radius: 6px">Note</span></sc-if>
+<button onClick="{{closeMenu}}" aria-label="Note" style="position: absolute; right: 88px; bottom: {{noteBottom}}px; z-index: 5; width: 52px; height: 52px; border: 0; border-radius: 12px; background: {{accent}}; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 6px 18px rgba(0,0,0,0.35)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg></button>
+<div style="position: absolute; right: 88px; bottom: {{fabBottom}}px; height: 56px; z-index: 5; display: flex; align-items: center; gap: 12px">
+<div role="group" aria-label="Log" style="display: flex; align-items: center; gap: 12px">
+<sc-for list="{{logItems}}" as="it" hint-placeholder-count="3">
+<div style="position: relative; display: flex; justify-content: center"><sc-if value="{{labelsOn}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; bottom: 60px; white-space: nowrap; background: #26262B; color: #F4F4F5; font-size: 12px; font-weight: 700; padding: 5px 9px; border-radius: 6px">{{it.label}}</span></sc-if><button onClick="{{closeMenu}}" aria-label="{{it.label}}" style="width: 52px; height: 52px; border: 0; border-radius: 12px; background: {{accent}}; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 6px 18px rgba(0,0,0,0.35)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<sc-if value="{{it.iFood}}" hint-placeholder-val="{{ false }}"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></sc-if>
+<sc-if value="{{it.iWeight}}" hint-placeholder-val="{{ false }}"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></sc-if>
+<sc-if value="{{it.iExpense}}" hint-placeholder-val="{{ false }}"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></sc-if>
+<sc-if value="{{it.iHabit}}" hint-placeholder-val="{{ false }}"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></sc-if>
+<sc-if value="{{it.iTodo}}" hint-placeholder-val="{{ false }}"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></sc-if>
+<sc-if value="{{it.iPlan}}" hint-placeholder-val="{{ false }}"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="M16 19h6"/><path d="M19 16v6"/></sc-if>
+<sc-if value="{{it.iNote}}" hint-placeholder-val="{{ false }}"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></sc-if>
+</svg></button></div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<button onClick="{{toggleMenu}}" aria-label="{{fabLabel}}" aria-expanded="{{menu}}" style="{{fabStyle}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="{{fabIconStyle}}"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+
+<sc-if value="{{snackOn}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: absolute; left: 20px; right: 88px; bottom: {{snackBottom}}px; z-index: 7; background: #F4F4F5; color: #141416; border-radius: 10px; height: 48px; display: flex; align-items: center; padding: 0 6px 0 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); font-size: 14px; font-weight: 700"><span style="flex: 1">{{snackText}}</span><button onClick="{{undo}}" style="height: 36px; padding: 0 14px; border-radius: 8px; border: 0; background: #141416; color: #F4F4F5; font-size: 13px; font-weight: 800; cursor: pointer">Undo</button></div>
+</sc-if>
+<nav aria-label="Main" style="{{navStyle}}">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+<a href="#" aria-label="{{t.label}}" style="{{t.style}}">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{t.fg}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<sc-if value="{{t.iHome}}" hint-placeholder-val="{{ false }}"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></sc-if>
+<sc-if value="{{t.iPlan}}" hint-placeholder-val="{{ false }}"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></sc-if>
+<sc-if value="{{t.iFuel}}" hint-placeholder-val="{{ false }}"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></sc-if>
+<sc-if value="{{t.iWallet}}" hint-placeholder-val="{{ false }}"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></sc-if>
+<sc-if value="{{t.iIns}}" hint-placeholder-val="{{ false }}"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></sc-if>
+</svg>
+<sc-if value="{{notCompact}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; font-weight: 600; color: {{t.fg}}">{{t.label}}</span></sc-if>
+</a>
+</sc-for>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F4F4F5","options":["#F4F4F5","#D4D4D8","#A1A1AA"]},"doneColor":{"editor":"color","default":"#F4F4F5","options":["#F4F4F5","#7EE0B5","#F5C26B","#8CC8FF"]},"startState":{"editor":"enum","default":"normal","options":["normal","allDone","empty"]},"menuLabels":{"editor":"boolean","default":true},"startScrolled":{"editor":"boolean","default":false},"startMenu":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const ss = p.startState || 'normal';
+    this.state = { menu: !!p.startMenu, compact: false, range: 'week', peek: null, snack: null, fixed: {}, todo: { t1: false, t2: true, t3: false },
+      done: ss === 'allDone' ? { a: true, b: true, c: true, d: true } : { a: false, b: true, c: false, d: false }, empty: ss === 'empty' };
+  }
+  acc() { return this.props.accent ?? '#F4F4F5'; }
+  dn() { return this.props.doneColor ?? this.acc(); }
+  rgba(h, a) { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
+  rand(seed) { let s = seed; return () => { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+  hist(seed, rate) { const r = this.rand(seed); const out = []; for (let i = 0; i < 365; i++) out.push(r() < rate ? 1 : (r() < 0.25 ? 0.5 : 0)); return out; }
+  cells(id, seed, rate, doneToday) {
+    const h = this.hist(seed, rate); h[364] = doneToday ? 1 : 0;
+    const A = this.dn(); const col = (v) => v >= 1 ? A : v > 0 ? this.rgba(A, 0.45) : '#26262B';
+    const range = this.state.range;
+    if (range === 'week') {
+      const days = ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr'];
+      return days.map((d, i) => { const v = h[358 + i]; const today = i === 6;
+        return { h: 8, r: 4, bg: col(v), fg: 'transparent', label: '', ring: today ? '0 0 0 1.5px #F4F4F5' : 'none', v, day: ['Sat 5', 'Sun 6', 'Mon 7', 'Tue 8', 'Wed 9', 'Thu 10', 'Fri 11'][i] + ' Dec' }; });
+    }
+    if (range === 'month') {
+      return h.slice(335).map((v, i) => ({ h: 8, r: 3, bg: col(v), fg: 'transparent', label: '', ring: i === 29 ? '0 0 0 1.5px #F4F4F5' : 'none' }));
+    }
+    const out = [];
+    for (let m = 0; m < 12; m++) { const seg = h.slice(m * 30, m * 30 + 30); const avg = seg.reduce((a, b) => a + b, 0) / seg.length;
+      out.push({ h: 8, r: 4, bg: avg > 0.7 ? A : avg > 0.45 ? this.rgba(A, 0.6) : avg > 0.15 ? this.rgba(A, 0.3) : '#26262B', fg: 'transparent', label: '', ring: 'none' }); }
+    return out;
+  }
+  renderVals() {
+    const st = this.state; const c = st.compact; const A = this.acc(); const D = this.dn();
+    const defs = [
+      { id: 'a', name: 'Habits', icon: 'iSteps', streak: 1, sub: 'Daily', seed: 11, rate: 0.6, steps: true, stepsDone: 1, stepsTotal: 2 },
+      { id: 'b', name: 'Morning Run', icon: 'iSun', streak: 4, sub: 'Daily', seed: 23, rate: 0.75 },
+      { id: 'c', name: 'Test', icon: 'iTarget', streak: 2, sub: '12 / 20', seed: 37, rate: 0.55 },
+      { id: 'd', name: 'Projects', icon: 'iCode', streak: 0, sub: 'Mon to Fri', seed: 41, rate: 0.35 }
+    ];
+    const habits = defs.map((d) => { const done = !!st.done[d.id];
+      return { name: d.name, streak: done && d.streak === 0 ? 1 : d.streak, sub: d.sub, done: done,
+        iSteps: d.icon === 'iSteps', iSun: d.icon === 'iSun', iTarget: d.icon === 'iTarget', iCode: d.icon === 'iCode',
+        hasSteps: !!d.steps, stepsText: d.steps ? (done ? d.stepsTotal : d.stepsDone) + ' / ' + d.stepsTotal + ' steps' : '',
+        tickBg: done ? D : 'transparent', tickBorder: done ? D : '#3A3A42', tickFg: done ? '#141416' : '#A1A1AA',
+        tickLabel: (done ? 'Undo ' : 'Mark done: ') + d.name,
+        toggle: () => { clearTimeout(this.snT); this.setState({ done: { ...st.done, [d.id]: !done }, snack: done ? null : { id: d.id, name: d.name } }); if (!done) this.snT = setTimeout(() => this.setState({ snack: null }), 4000); },
+        ...(() => { const cs = this.cells(d.id, d.seed, d.rate, done); const pk = st.peek && st.peek.id === d.id ? st.peek.i : -1;
+          const label = (v) => v >= 1 ? 'Done' : v > 0 ? 'Partly done' : 'Missed';
+          cs.forEach((c, i) => { if (st.fixed[d.id + i]) { c.v = 1; c.bg = D; } c.aria = (c.day || '') + ': ' + label(c.v); c.peek = () => this.setState({ peek: pk === i ? null : { id: d.id, i } }); if (i === pk) c.ring = '0 0 0 2px #F4F4F5'; });
+          const pc = pk >= 0 ? cs[pk] : null;
+          return { cells: cs, peekOn: !!pc && st.range === 'week', peekText: pc ? pc.day + ' · ' + label(pc.v) : '', peekBtn: pc && pc.v >= 1 ? 'Undo' : 'Mark done',
+            peekFix: () => this.setState({ fixed: { ...st.fixed, [d.id + pk]: !(pc && pc.v >= 1) } }), peekClose: () => this.setState({ peek: null }) }; })() }; });
+    const shown = st.empty ? [] : habits; const doneCount = habits.filter((h) => h.done).length; const total = habits.length;
+    const todoDefs = [['t1', 'Pay internet bill'], ['t2', 'Email internship form'], ['t3', 'Buy protein']];
+    const todos = todoDefs.map(([k, title], i) => { const dn = !!st.todo[k]; return { title, done: dn, fg: dn ? '#8B8B93' : '#F4F4F5', strike: dn ? 'line-through' : 'none', box: dn ? '#8B8B93' : '#3A3A42', boxBg: dn ? '#8B8B93' : 'transparent', bd: i < 2 ? '1px solid #2A2A30' : '0', toggle: () => this.setState({ todo: { ...st.todo, [k]: !dn } }) }; });
+    const allDone = !st.empty && doneCount === total;
+    const ranges = [['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map(([k, l]) => ({ label: l, on: st.range === k,
+      bg: st.range === k ? '#F4F4F5' : 'transparent', fg: st.range === k ? '#141416' : '#A1A1AA', pick: () => this.setState({ range: k }) }));
+    const tabNames = [['Today', 'iHome'], ['Plan', 'iPlan'], ['Fuel', 'iFuel'], ['Wallet', 'iWallet'], ['Insights', 'iIns']];
+    const tabs = tabNames.map(([l, i], idx) => { const sel = idx === 0; const t = { label: l, fg: sel ? '#141416' : '#A1A1AA',
+      style: 'flex: ' + (sel && !c ? '1.3' : '1') + '; height: ' + (c ? 40 : 56) + 'px; border-radius: ' + (c ? 20 : 22) + 'px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; background: ' + (sel ? '#F4F4F5' : 'transparent') + '; transition: all .25s ease' };
+      tabNames.forEach(([, k]) => { t[k] = k === i; }); return t; });
+    return {
+      menu: st.menu, toggleMenu: () => this.setState({ menu: !st.menu }), closeMenu: () => this.setState({ menu: false }),
+      fabLabel: st.menu ? 'Close menu' : 'Create new',
+      fabIconStyle: 'transition: transform .25s ease; transform: rotate(' + (st.menu ? 45 : 0) + 'deg)',
+      fabBottom: c ? 84 : 102, noteBottom: (c ? 84 : 102) + 68, dialBottom: (c ? 84 : 102) + 68,
+      logItems: [ { label: 'Fuel', iFood: true }, { label: 'Weight', iWeight: true }, { label: 'Expense', iExpense: true } ],
+      createItems: [ { label: 'Plan entry', iPlan: true }, { label: 'To-do', iTodo: true }, { label: 'Habit', iHabit: true } ],
+      accent: A, accentSoft: this.rgba(A, 0.14), accentLine: this.rgba(A, 0.5),
+      ringOffset: (194.8 * (1 - doneCount / total)).toFixed(1),
+      compact: c, notCompact: !c, doneCount, total, habits: shown, ranges, tabs, done: D,
+      heroAllDone: allDone, heroEmpty: st.empty, heroNormal: !allDone && !st.empty, isEmpty: st.empty,
+      hasTodos: !st.empty, todos, todoLeft: todos.filter((t) => !t.done).length,
+      snackOn: !!st.snack, snackText: st.snack ? st.snack.name + ' done' : '', snackBottom: c ? 84 : 102,
+      undo: () => { const sn = st.snack; if (sn) this.setState({ done: { ...st.done, [sn.id]: false }, snack: null }); },
+      labelsOn: this.props.menuLabels !== false, noteLabelBottom: (c ? 84 : 102) + 68 + 14,
+      pct: Math.round(doneCount / total * 100),
+      heroCaption: doneCount === total ? 'all done' : (total - doneCount) + ' to go',
+      gap: st.range === 'month' ? 3 : st.range === 'year' ? 5 : 6,
+      scrollRef: (el) => { if (el && this.props.startScrolled && !this.did) { this.did = true; setTimeout(() => { el.scrollTop = 330; }, 50); } },
+      onScroll: (e) => { const nc = e.currentTarget.scrollTop > 40; if (nc !== st.compact) this.setState({ compact: nc }); },
+      barStyle: 'position: sticky; top: 0; z-index: 2; isolation: isolate; display: flex; align-items: ' + (c ? 'center' : 'flex-end') + '; gap: 12px; padding: ' + (c ? '16px 20px 10px' : '40px 20px 16px') + '; background: ' + (c ? 'transparent' : '#121214') + '; transition: padding .25s ease',
+      titleStyle: 'margin: 0; font-weight: 800; letter-spacing: -0.8px; font-size: ' + (c ? 28 : 34) + 'px; line-height: 1.05; transition: font-size .25s ease',
+      gearStyle: 'width: ' + (c ? 44 : 48) + 'px; height: ' + (c ? 44 : 48) + 'px; border-radius: 24px; border: 1px solid ' + (c ? 'rgba(255,255,255,0.08)' : 'transparent') + '; background: ' + (c ? 'rgba(30,30,34,0.72)' : '#1E1E22') + '; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: all .25s ease',
+      navStyle: 'position: absolute; bottom: ' + (c ? 16 : 20) + 'px; left: 50%; transform: translateX(-50%); width: ' + (c ? 236 : 350) + 'px; box-sizing: border-box; padding: 6px; display: flex; gap: 2px; background: #1B1B1F; border: 1px solid #26262B; border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); transition: all .28s ease; z-index: 3',
+      fabStyle: 'position: absolute; right: 20px; bottom: ' + (c ? 84 : 102) + 'px; width: 56px; height: 56px; border-radius: 12px; border: 0; background: ' + A + '; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.4); transition: bottom .28s ease; z-index: 6'
+    };
+  }
+}
+</script>
+</body>
+</html>

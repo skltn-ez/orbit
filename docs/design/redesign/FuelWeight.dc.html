@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Fuel, weight history</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#A1A1AA}a:hover{color:#F4F4F5}
+.sc::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #121214; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #F4F4F5">
+<div class="sc" style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none">
+<div style="padding: 40px 20px 14px; display: flex; align-items: center; gap: 12px">
+<a href="Fuel.dc.html" aria-label="Back to Fuel" style="width: 44px; height: 44px; border-radius: 9px; background: #1E1E22; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+<h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; flex: 1">Weight</h1>
+</div>
+<div style="padding: 0 20px 140px; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #1E1E22; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Latest</span><span style="font-size: 36px; line-height: 40px; font-weight: 800; letter-spacing: -1px">55.0 kg</span></div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-size: 12px; font-weight: 700; color: #A1A1AA">{{rangeLabel}}</span><span style="font-size: 15px; font-weight: 800">{{delta}}</span></div>
+</div>
+<div role="group" aria-label="Range" style="display: flex; background: #26262B; border-radius: 9px; padding: 4px; gap: 2px">
+<sc-for list="{{ranges}}" as="r" hint-placeholder-count="3"><button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="flex: 1; border: 0; cursor: pointer; font-size: 12px; font-weight: 700; height: 30px; border-radius: 6px; background: {{r.bg}}; color: {{r.fg}}">{{r.label}}</button></sc-for>
+</div>
+<svg width="310" height="170" viewBox="0 0 310 170" aria-label="Weight chart" role="img" style="width: 100%; height: 170px">
+<line x1="0" y1="10" x2="310" y2="10" stroke="#26262B"/><line x1="0" y1="85" x2="310" y2="85" stroke="#26262B"/><line x1="0" y1="160" x2="310" y2="160" stroke="#26262B"/>
+<path d="{{raw}}" fill="none" stroke="#5A5A62" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="{{avg}}" fill="none" stroke="#F4F4F5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<div style="display: flex; gap: 16px; font-size: 11px; font-weight: 700; color: #A1A1AA"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 2.5px; background: #F4F4F5; border-radius: 2px"></span>7-day average</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 1.5px; background: #5A5A62"></span>Daily</span></div>
+</div>
+<h2 style="margin: 14px 0 0; font-size: 18px; font-weight: 800">Entries</h2>
+<div style="background: #1E1E22; border-radius: 10px; padding: 4px 16px">
+<sc-for list="{{entries}}" as="e" hint-placeholder-count="6">
+<div style="display: flex; justify-content: space-between; align-items: center; height: 48px; border-bottom: 1px solid {{e.line}}"><span style="font-size: 14px; font-weight: 600; color: #A1A1AA">{{e.day}}</span><span style="font-size: 14px; font-weight: 800">{{e.kg}}</span></div>
+</sc-for>
+</div>
+</div>
+</div>
+<nav aria-label="Main" style="position: absolute; bottom: 20px; left: 20px; width: 350px; box-sizing: border-box; padding: 6px; display: flex; gap: 2px; background: #1B1B1F; border: 1px solid #26262B; border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); z-index: 3">
+<a href="Main.dc.html" aria-label="Today" style="flex: 1; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span style="font-size: 11px; font-weight: 600; color: #A1A1AA">Today</span></a>
+<a href="Plan.dc.html" aria-label="Plan" style="flex: 1; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg><span style="font-size: 11px; font-weight: 600; color: #A1A1AA">Plan</span></a>
+<a href="#" aria-label="Fuel" aria-current="page" style="flex: 1.3; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; background: #F4F4F5"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><span style="font-size: 11px; font-weight: 600; color: #141416">Fuel</span></a>
+<a href="#" aria-label="Wallet" style="flex: 1; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg><span style="font-size: 11px; font-weight: 600; color: #A1A1AA">Wallet</span></a>
+<a href="#" aria-label="Insights" style="flex: 1; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span style="font-size: 11px; font-weight: 600; color: #A1A1AA">Insights</span></a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { range: 30 }; }
+  renderVals() {
+    const N = this.state.range; const all = [];
+    for (let i = 0; i < 120; i++) all.push(57.2 - i * 0.018 + Math.sin(i * 1.3) * 0.25);
+    const pts = all.slice(120 - N); const mn = Math.min(...pts) - 0.1, mx = Math.max(...pts) + 0.1;
+    const xy = (v, i) => (i * 310 / (N - 1)).toFixed(1) + ' ' + (10 + (mx - v) / (mx - mn) * 150).toFixed(1);
+    const raw = pts.map((v, i) => (i ? 'L' : 'M') + xy(v, i)).join(' ');
+    const av = pts.map((v, i) => { const s = pts.slice(Math.max(0, i - 6), i + 1); return s.reduce((a, b) => a + b, 0) / s.length; });
+    const avg = av.map((v, i) => (i ? 'L' : 'M') + xy(v, i)).join(' ');
+    const d = (pts[N - 1] - pts[0]);
+    const days = ['Fri 11 Dec', 'Thu 10 Dec', 'Wed 9 Dec', 'Tue 8 Dec', 'Mon 7 Dec', 'Sun 6 Dec'];
+    const entries = days.map((x, i) => ({ day: x, kg: (i === 0 ? 55.0 : all[119 - i]).toFixed(1) + ' kg', line: i === days.length - 1 ? 'transparent' : '#26262B' }));
+    const ranges = [[30, '30 days'], [90, '90 days'], [120, 'All']].map(([k, l]) => ({ label: l, on: N === k,
+      bg: N === k ? '#F4F4F5' : 'transparent', fg: N === k ? '#141416' : '#A1A1AA', pick: () => this.setState({ range: k }) }));
+    return { raw, avg, ranges, entries, delta: (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1) + ' kg', rangeLabel: N === 120 ? 'All time' : 'Last ' + N + ' days' };
+  }
+}
+</script>
+</body>
+</html>

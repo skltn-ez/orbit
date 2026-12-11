@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Coach what-if</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#A1A1AA}a:hover{color:#F4F4F5}
+.sc::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #121214; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #F4F4F5; display: flex; flex-direction: column">
+<div style="padding: 40px 16px 10px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #1E1E22">
+<button aria-label="Back to Insights" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: #1E1E22; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; background: transparent"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+<div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1">Coach</h1><div style="display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: #A1A1AA"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Numbers and names only</div></div>
+<button aria-label="What Coach sees" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: #1E1E22; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+<button onClick="{{newChat}}" aria-label="New chat" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: #1E1E22; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
+</div>
+<div class="sc" style="flex: 1; overflow-y: auto; scrollbar-width: none; padding: 16px 20px 12px; display: flex; flex-direction: column; gap: 14px">
+<div style="align-self: flex-end; max-width: 80%; background: #F4F4F5; color: #141416; padding: 10px 14px; border-radius: 12px 12px 4px 12px; font-size: 14px; font-weight: 600; line-height: 1.4">How would Morning Run look if I only did 3 days a week?</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #E4E4E7"><b style="color: #F4F4F5">It depends on the schedule.</b> If Morning Run stays daily, 3 days a week drags your strength down. If you switch it to Mon, Wed, Fri, every run counts and your streak holds.</p>
+<div style="background: #1E1E22; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; font-weight: 800">Morning Run · what if</span><span style="font-size: 11px; font-weight: 700; color: #8B8B93">next 8 weeks</span></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{days}}" as="d" hint-placeholder-count="6"><button onClick="{{d.pick}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" style="flex: 1; height: 36px; border-radius: 8px; border: 0; cursor: pointer; font-size: 13px; font-weight: 800; background: {{d.bg}}; color: {{d.fg}}">{{d.l}}</button></sc-for></div>
+<div role="group" style="display: flex; background: #26262B; border-radius: 8px; padding: 3px"><sc-for list="{{scheds}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="flex: 1; border: 0; cursor: pointer; height: 32px; border-radius: 6px; font-size: 12px; font-weight: 800; background: {{o.bg}}; color: {{o.fg}}">{{o.label}}</button></sc-for></div>
+<svg viewBox="0 0 320 140" width="100%" height="140" role="img" aria-label="{{chartAria}}">
+<line x1="0" y1="20" x2="320" y2="20" stroke="#2A2A30" stroke-dasharray="3 4"/><line x1="0" y1="70" x2="320" y2="70" stroke="#2A2A30" stroke-dasharray="3 4"/><line x1="0" y1="120" x2="320" y2="120" stroke="#2A2A30"/>
+<text x="0" y="16" fill="#8B8B93" font-size="10" font-weight="700">100</text><text x="0" y="66" fill="#8B8B93" font-size="10" font-weight="700">50</text>
+<line x1="{{nowX}}" y1="14" x2="{{nowX}}" y2="120" stroke="#3A3A42"/><text x="{{nowLX}}" y="134" fill="#8B8B93" font-size="10" font-weight="700">today</text>
+<polyline points="{{past}}" fill="none" stroke="#F4F4F5" stroke-width="2.5" stroke-linejoin="round"/>
+<polyline points="{{keep}}" fill="none" stroke="#52525B" stroke-width="2" stroke-dasharray="4 4" stroke-linejoin="round"/>
+<polyline points="{{sim}}" fill="none" stroke="#F4F4F5" stroke-width="2.5" stroke-dasharray="1 0" stroke-linejoin="round" opacity="0.9"/>
+<circle cx="320" cy="{{simEndY}}" r="4" fill="#F4F4F5"/>
+</svg>
+<div style="display: flex; gap: 14px; font-size: 11px; font-weight: 700; color: #A1A1AA"><span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 2.5px; background: #F4F4F5"></span>{{simLabel}}</span><span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 0; border-top: 2px dashed #52525B"></span>Keep going daily</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="3"><div style="background: #26262B; border-radius: 8px; padding: 10px"><div style="font-size: 17px; font-weight: 800">{{s.v}}</div><div style="font-size: 11px; font-weight: 600; color: #A1A1AA; margin-top: 2px">{{s.l}}</div></div></sc-for>
+</div>
+<div style="font-size: 11px; font-weight: 600; color: #8B8B93; line-height: 1.4">Worked out on this phone with Orbit's habit rules. Coach only picked the card.</div>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #E4E4E7"><b style="color: #F4F4F5">My take:</b> if 3 days is what's realistic, change the schedule instead of skipping. Want me to open the habit to edit it?</p>
+</div>
+<div style="padding: 8px 0 24px; background: #121214; border-top: 1px solid #1E1E22">
+<div style="display: flex; gap: 8px; padding: 0 16px; align-items: flex-end">
+<label for="ask" style="position: absolute; left: -9999px">Ask Coach</label>
+<input id="ask" placeholder="Ask about habits, food or money" style="flex: 1; min-width: 0; height: 48px; border-radius: 12px; border: 1.5px solid #2A2A30; background: #1E1E22; color: #F4F4F5; padding: 0 14px; font-family: inherit; font-size: 14px; font-weight: 600; outline: none">
+<button onClick="{{send}}" aria-label="Send" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px; border: 0; background: #F4F4F5; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { n: 3, sched: 'Change schedule' }; }
+  str(arr) { // Orbit strength: 90 days, 12-day half-life
+    const out = []; for (let t = 0; t < arr.length; t++) { let w = 0, s = 0; for (let a = 0; a < 90 && t - a >= 0; a++) { const k = Math.pow(0.5, a / 12); w += k; s += k * arr[t - a].v; } out.push(w ? s / w * 100 : 0); } return out; }
+  renderVals() { const s = this.state, n = s.n, keepSched = s.sched === 'Keep daily';
+    const pat = [1, 0, 1, 0, 1, 0, 0]; const pick = (i) => { const order = [0, 2, 4, 1, 3, 5, 6]; return order.slice(0, n).includes(i % 7); };
+    const hist = []; for (let i = 0; i < 60; i++) hist.push({ v: (i * 7 + 3) % 10 < 8 ? 1 : 0 });
+    const fut = (mode) => { const a = []; for (let i = 0; i < 56; i++) { const did = mode === 'keep' ? ((i * 7 + 3) % 10 < 8) : pick(i); if (mode === 'sim' && !keepSched && !pick(i)) continue; a.push({ v: did ? 1 : 0 }); } return a; };
+    const keepS = this.str(hist.concat(fut('keep'))), simArr = hist.concat(fut('sim')), simS = this.str(simArr);
+    const X0 = 22, W = 298, H = (v) => (120 - v).toFixed(1);
+    const past = keepS.slice(0, 60), nowX = X0 + W * 0.5;
+    const pts = (arr, x0, x1) => arr.map((v, i) => (x0 + (x1 - x0) * i / Math.max(1, arr.length - 1)).toFixed(1) + ',' + H(v)).join(' ');
+    const simTail = simS.slice(59), keepTail = keepS.slice(59);
+    const end = simTail[simTail.length - 1], keepEnd = keepTail[keepTail.length - 1];
+    const comp = keepSched ? Math.round(n / 7 * 100) : 100;
+    return {
+      days: [2, 3, 4, 5, 6, 7].map((d) => ({ l: d === 7 ? 'Daily' : d + 'd', aria: d + ' days a week', on: n === d, bg: n === d ? '#F4F4F5' : '#26262B', fg: n === d ? '#141416' : '#A1A1AA', pick: () => this.setState({ n: d }) })),
+      scheds: ['Change schedule', 'Keep daily'].map((l) => ({ label: l === 'Change schedule' ? 'Schedule ' + n + ' days' : 'Keep it daily', on: s.sched === l, bg: s.sched === l ? '#F4F4F5' : 'transparent', fg: s.sched === l ? '#141416' : '#A1A1AA', pick: () => this.setState({ sched: l }) })),
+      past: pts(past, X0, nowX), keep: pts(keepTail, nowX, X0 + W), sim: pts(simTail, nowX, X0 + W), simEndY: H(end), nowX, nowLX: nowX - 14,
+      simLabel: n + ' days a week' + (keepSched ? ', schedule daily' : ', schedule ' + n + ' days'),
+      chartAria: 'Strength now ' + Math.round(past[59]) + ', in 8 weeks ' + Math.round(end) + ' with ' + n + ' days a week',
+      stats: [[Math.round(end) + '', 'Strength in 8 wk'], [comp + '%', 'Completion'], [keepSched && n < 7 ? 'Breaks' : 'Holds', 'Streak']].map(([v, l]) => ({ v, l })) }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Appearance</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#A1A1AA}a:hover{color:#F4F4F5}
+.sc::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #121214; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #F4F4F5">
+<div class="sc" style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 40px 16px 48px">
+<div style="display: flex; align-items: center; gap: 4px; margin: 0 -4px 14px"><button aria-label="Back" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><h1 style="flex: 1; min-width: 0; margin: 0 0 0 4px; font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -0.6px">Appearance</h1></div>
+<div style="background: #1E1E22; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 12px; font-weight: 700; color: #A1A1AA">Preview</span>
+<div style="background: {{bg}}; border-radius: {{rad}}px; padding: 12px; display: flex; align-items: center; gap: 12px">
+<div style="width: 44px; height: 44px; border-radius: {{radS}}px; background: {{tile}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{fg}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg></div>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700; color: {{fg}}">Morning Run</div><div style="display: flex; gap: 4px; margin-top: 8px"><sc-for list="{{strip}}" as="c" hint-placeholder-count="7"><span style="flex: 1; height: 6px; border-radius: 3px; background: {{c}}"></span></sc-for></div></div>
+<div style="width: 44px; height: 44px; border-radius: 22px; background: {{done}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3.3.3 1.5 1.3 2.8 2.5 2.8z"/></svg></div>
+</div>
+</div>
+<div style="margin: 22px 4px 8px; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: #8B8B93; text-transform: uppercase">Theme</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="6"><button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="background: #1E1E22; border-radius: 12px; border: 1.5px solid {{t.border}}; padding: 12px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; color: #F4F4F5; text-align: left">
+<div style="display: flex; gap: 0; border-radius: 6px; overflow: hidden; flex-shrink: 0"><sc-for list="{{t.sw}}" as="c" hint-placeholder-count="4"><span style="width: 14px; height: 28px; background: {{c}}"></span></sc-for></div>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700">{{t.n}}</div><div style="font-size: 12px; font-weight: 500; color: #A1A1AA; margin-top: 2px">{{t.d}}</div></div>
+<sc-if value="{{t.on}}" hint-placeholder-val="{{ false }}"><span style="width: 24px; height: 24px; border-radius: 12px; background: #F4F4F5; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></sc-if>
+</button></sc-for>
+</div>
+<div style="margin: 22px 4px 8px; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: #8B8B93; text-transform: uppercase">Done colour</div>
+<div style="background: #1E1E22; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 12px; font-weight: 500; color: #A1A1AA">Used only for done ticks, streaks and the ring. Everything else stays on the theme.</span>
+<div style="display: flex; gap: 10px"><sc-for list="{{dones}}" as="d" hint-placeholder-count="4"><button onClick="{{d.pick}}" aria-label="{{d.n}}" aria-pressed="{{d.on}}" style="flex: 1; height: 56px; border-radius: 10px; cursor: pointer; background: #26262B; border: 1.5px solid {{d.border}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #D4D4D8; font-size: 11px; font-weight: 700"><span style="width: 18px; height: 18px; border-radius: 9px; background: {{d.c}}"></span>{{d.n}}</button></sc-for></div>
+</div>
+<div style="margin: 22px 4px 8px; font-size: 11px; font-weight: 800; letter-spacing: 1.2px; color: #8B8B93; text-transform: uppercase">Corners</div>
+<div role="group" style="display: flex; background: #26262B; border-radius: 9px; padding: 4px; gap: 2px"><sc-for list="{{corners}}" as="o" hint-placeholder-count="2"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="flex: 1; border: 0; cursor: pointer; font-size: 13px; font-weight: 700; height: 40px; border-radius: 6px; background: {{o.bg}}; color: {{o.fg}}">{{o.label}}</button></sc-for></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  opts(key, labels, cur) { return labels.map((l) => ({ label: l, on: l === cur, bg: l === cur ? '#F4F4F5' : 'transparent', fg: l === cur ? '#141416' : '#A1A1AA', border: l === cur ? '#F4F4F5' : '#2A2A30', pick: () => this.setState({ [key]: l }) })); }
+  constructor(p) { super(p); this.state = { theme: 'Mono', done: 'White', corner: 'Tight' }; }
+  renderVals() { const s = this.state;
+    const T = [['Mono', 'Default. Greys and white, no area colours', ['#121214', '#1E1E22', '#A1A1AA', '#F4F4F5']],
+      ['Blocks', 'The old colourful look, area colours on', ['#C9B6FF', '#FFE08A', '#9BE8B5', '#9CC8FF']],
+      ['Catppuccin Mocha', 'Soft pastels', ['#1E1E2E', '#CBA6F7', '#A6E3A1', '#F9E2AF']],
+      ['Tokyo Night', 'Cool blues', ['#1A1B26', '#7AA2F7', '#9ECE6A', '#E0AF68']],
+      ['Nord', 'Arctic, muted', ['#2E3440', '#88C0D0', '#A3BE8C', '#EBCB8B']],
+      ['Gruvbox', 'Warm retro', ['#282828', '#FE8019', '#B8BB26', '#FABD2F']]];
+    const D = { White: '#F4F4F5', Mint: '#7EE0B5', Amber: '#F5C26B', Sky: '#8CC8FF' }; const dc = D[s.done];
+    const rand = [1, 1, 0, 1, 0.5, 1, 1];
+    return {
+      themes: T.map(([n, d, sw]) => ({ n, d, sw, on: s.theme === n, border: s.theme === n ? '#F4F4F5' : '#1E1E22', pick: () => this.setState({ theme: n }) })),
+      dones: Object.entries(D).map(([n, c]) => ({ n, c, on: s.done === n, border: s.done === n ? '#F4F4F5' : '#26262B', pick: () => this.setState({ done: n }) })),
+      corners: this.opts('corner', ['Tight', 'Soft'], s.corner),
+      done: dc, bg: '#26262B', tile: '#1E1E22', fg: '#F4F4F5', rad: s.corner === 'Tight' ? 10 : 18, radS: s.corner === 'Tight' ? 8 : 14,
+      strip: rand.map((v) => v >= 1 ? dc : v > 0 ? dc + '73' : '#3A3A42') }; }
+}
+</script>
+</body>
+</html>

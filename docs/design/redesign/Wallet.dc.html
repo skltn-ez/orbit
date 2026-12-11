@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit Wallet, redesign</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#121214}
+a{color:#A1A1AA}a:hover{color:#F4F4F5}
+.sc::-webkit-scrollbar{display:none}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #121214; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #F4F4F5">
+<div class="sc" style="position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none">
+<div style="padding: 40px 20px 6px; display: flex; align-items: center; justify-content: space-between">
+<h1 style="margin: 0; font-size: 34px; line-height: 1.05; font-weight: 800; letter-spacing: -0.8px">Wallet</h1>
+<button aria-label="More" style="width: 44px; height: 44px; border-radius: 9px; border: 0; background: #1E1E22; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="#F4F4F5" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+</div>
+<div style="padding: 6px 20px 12px; display: flex; align-items: center; justify-content: space-between">
+<button aria-label="Previous month" style="width: 40px; height: 40px; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+<span style="font-size: 16px; font-weight: 800">December 2026</span>
+<button aria-label="Next month" disabled style="width: 40px; height: 40px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A5A62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+</div>
+<div style="padding: 0 20px 140px; display: flex; flex-direction: column; gap: 10px">
+
+<div style="background: #1E1E22; border-radius: 12px; padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Spent this month</span>
+<span style="font-size: {{spentFs}}px; line-height: 42px; font-weight: 800; letter-spacing: -1px; white-space: nowrap">{{spent}}</span>
+<span style="font-size: 13px; font-weight: 700"><span style="color: #FCA5A5">Rs 3,370 over</span><span style="color: #A1A1AA"> Rs 5,000 budget</span></span>
+<div style="position: relative; height: 92px; margin-top: 10px; display: flex; align-items: flex-end; gap: 3px; border-bottom: 1px solid #2A2A30">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="31"><div style="flex: 1; height: {{b.h}}px; border-radius: 2px 2px 0 0; background: {{b.bg}}"></div></sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: #5A5A62"><span>1</span><span>8</span><span>15</span><span>22</span><span>31</span></div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="background: #1E1E22; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 700; color: #A1A1AA">Income</span><span style="font-size: 17px; font-weight: 800">Rs 20,000</span></div><div style="background: #1E1E22; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 700; color: #A1A1AA">Net</span><span style="font-size: 17px; font-weight: 800">+Rs 11,630</span></div>
+</div>
+
+<div style="background: #1E1E22; border-radius: 12px; padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 15px; font-weight: 800">Where it went</span>
+<div style="position: relative; width: 200px; height: 200px; align-self: center">
+<svg width="200" height="200" viewBox="0 0 200 200" role="img" aria-label="Spending by category: Service 81%, Bills 12%, Food 7%">
+<circle cx="100" cy="100" r="78" fill="none" stroke="#26262B" stroke-width="22"/>
+<sc-for list="{{arcs}}" as="a" hint-placeholder-count="3"><circle cx="100" cy="100" r="78" fill="none" stroke="{{a.color}}" stroke-width="22" stroke-linecap="round" stroke-dasharray="{{a.dash}}" stroke-dashoffset="{{a.offset}}" transform="rotate(-90 100 100)"/></sc-for>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-size: 11px; font-weight: 700; color: #A1A1AA">Total</span><span style="font-size: 26px; font-weight: 800; letter-spacing: -0.5px">Rs 8.4K</span></div>
+</div>
+<span style="font-size: 12px; font-weight: 700; color: #A1A1AA; margin-top: 4px">Breakdown</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; background: #26262B; border-radius: 8px; padding: 0 14px; height: 46px; font-size: 14px; font-weight: 700"><span style="width: 9px; height: 9px; border-radius: 3px; background: {{c.color}}"></span><span style="flex: 1">{{c.name}}</span><span style="font-size: 12px; color: #A1A1AA">{{c.share}}</span><span style="min-width: 74px; text-align: right">{{c.amt}}</span></div>
+</sc-for>
+</div>
+</div>
+
+<div style="background: #1E1E22; border-radius: 12px; padding: 18px 16px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 800">Budget</span>
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 14px; font-weight: 700">Overall</span><span style="background: rgba(252,165,165,0.14); color: #FCA5A5; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px">Rs 3,370 over</span></div>
+<div style="height: 6px; border-radius: 3px; background: #FCA5A5"></div>
+<span style="font-size: 12px; font-weight: 600; color: #A1A1AA">Rs 8,370 / Rs 5,000</span>
+</div>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: #A1A1AA; padding: 10px 2px 0"><span>{{g.day}}</span><span>{{g.total}}</span></div>
+<sc-for list="{{g.items}}" as="t" hint-placeholder-count="2">
+<div style="background: #1E1E22; border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<span style="width: 40px; height: 40px; border-radius: 8px; background: #2A2A30; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><sc-if value="{{t.i_food}}" hint-placeholder-val="{{ false }}"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></sc-if><sc-if value="{{t.i_bill}}" hint-placeholder-val="{{ false }}"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></sc-if><sc-if value="{{t.i_wrench}}" hint-placeholder-val="{{ false }}"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></sc-if></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 700">{{t.cat}}</span><span style="font-size: 12px; font-weight: 600; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.note}}</span></div>
+<span style="font-size: 15px; font-weight: 800">{{t.amt}}</span>
+</div>
+</sc-for>
+</sc-for>
+
+</div>
+</div>
+<button aria-label="Create new" style="position: absolute; right: 20px; bottom: 102px; width: 56px; height: 56px; border-radius: 12px; border: 0; background: #F4F4F5; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.4); z-index: 3"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+<nav aria-label="Main" style="position: absolute; bottom: 20px; left: 20px; width: 350px; box-sizing: border-box; padding: 6px; display: flex; gap: 2px; background: #1B1B1F; border: 1px solid #26262B; border-radius: 28px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); z-index: 3">
+<a href="Main.dc.html" aria-label="Today" style="flex: 1; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span style="font-size: 11px; font-weight: 600; color: #A1A1AA">Today</span></a>
+<a href="Plan.dc.html" aria-label="Plan" style="flex: 1; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg><span style="font-size: 11px; font-weight: 600; color: #A1A1AA">Plan</span></a>
+<a href="Fuel.dc.html" aria-label="Fuel" style="flex: 1; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><span style="font-size: 11px; font-weight: 600; color: #A1A1AA">Fuel</span></a>
+<a href="#" aria-label="Wallet" aria-current="page" style="flex: 1.3; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none; background: #F4F4F5"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#141416" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg><span style="font-size: 11px; font-weight: 600; color: #141416">Wallet</span></a>
+<a href="#" aria-label="Insights" style="flex: 1; height: 56px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span style="font-size: 11px; font-weight: 600; color: #A1A1AA">Insights</span></a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"bigAmount":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const rs = (n) => 'Rs ' + n.toLocaleString('en-IN');
+    const daily = { 9: 3550, 10: 4720, 11: 100 }; const max = 4720; const H = 84;
+    const bars = []; for (let d = 1; d <= 31; d++) { const v = daily[d] || 0;
+      bars.push({ h: v ? Math.max(3, Math.round(v / max * H)) : (d <= 11 ? 2 : 0), bg: d > 11 ? 'transparent' : v ? '#F4F4F5' : '#2A2A30' }); }
+    const C = [['Service', 6800, '#F4F4F5'], ['Bills', 1000, '#8A8A93'], ['Food', 570, '#55555C']];
+    const total = C.reduce((a, c) => a + c[1], 0); const L = 2 * Math.PI * 78; let acc = 0; const gap = 26;
+    const arcs = C.map((c) => { const len = c[1] / total * L; const a = { color: c[2], dash: Math.max(len - gap, 1).toFixed(1) + ' ' + L.toFixed(1), offset: (-(acc + gap / 2)).toFixed(1) }; acc += len; return a; });
+    const cats = C.map((c) => ({ name: c[0], color: c[2], amt: rs(c[1]), share: Math.round(c[1] / total * 100) + '%' }));
+    const T = [['Today', [['Food', 'Peanut', 100, 'food']]], ['Yesterday', [['Bills', "Mom's application fee", 1000, 'bill'], ['Service', 'Claude subscription', 3600, 'wrench'], ['Food', 'Redbull', 120, 'food']]]];
+    const groups = T.map(([day, its]) => ({ day, total: '−' + rs(its.reduce((a, x) => a + x[2], 0)),
+      items: its.map((x) => { const o = { cat: x[0], note: x[1], amt: '−' + rs(x[2]) }; ['food', 'bill', 'wrench'].forEach((k) => { o['i_' + k] = k === x[3]; }); return o; }) }));
+    const sp = this.props.bigAmount ? 'Rs 1,25,000.50' : 'Rs 8,370';
+    return { spent: sp, spentFs: sp.length > 12 ? 28 : sp.length > 9 ? 32 : 38, bars, arcs, cats, groups, budgetLine: Math.round(5000 / 31 / max * H) };
+  }
+}
+</script>
+</body>
+</html>
