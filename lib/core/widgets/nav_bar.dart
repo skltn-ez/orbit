@@ -1,7 +1,11 @@
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../motion/orbit_motion.dart';
 import '../theme/orbit_theme.dart';
 
 /// The five Orbit tabs, in order.
@@ -13,20 +17,20 @@ enum OrbitTab {
   insights;
 
   String get label => switch (this) {
-        OrbitTab.today => 'Today',
-        OrbitTab.plan => 'Plan',
-        OrbitTab.fuel => 'Fuel',
-        OrbitTab.wallet => 'Wallet',
-        OrbitTab.insights => 'Insights',
-      };
+    OrbitTab.today => 'Today',
+    OrbitTab.plan => 'Plan',
+    OrbitTab.fuel => 'Fuel',
+    OrbitTab.wallet => 'Wallet',
+    OrbitTab.insights => 'Insights',
+  };
 
   IconData get icon => switch (this) {
-        OrbitTab.today => LucideIcons.home,
-        OrbitTab.plan => LucideIcons.calendarDays,
-        OrbitTab.fuel => LucideIcons.flame,
-        OrbitTab.wallet => LucideIcons.wallet,
-        OrbitTab.insights => LucideIcons.barChart3,
-      };
+    OrbitTab.today => LucideIcons.home,
+    OrbitTab.plan => LucideIcons.calendarDays,
+    OrbitTab.fuel => LucideIcons.flame,
+    OrbitTab.wallet => LucideIcons.wallet,
+    OrbitTab.insights => LucideIcons.barChart3,
+  };
 }
 
 /// Orbit's floating nav bar: 68px tall, `surface-nav` fill, `nav-edge`
@@ -47,6 +51,7 @@ class OrbitNavBar extends StatefulWidget {
     required this.onSelected,
     this.onPreviewChanged,
     this.onPreviewEnded,
+    this.collapse,
     super.key,
   });
 
@@ -64,8 +69,17 @@ class OrbitNavBar extends StatefulWidget {
   /// must then restore [currentIndex]'s content.
   final ValueChanged<int?>? onPreviewEnded;
 
+  /// Collapse driver (0 = full pill with labels, 1 = icon-only pill),
+  /// normally `orbitCollapse` from `app/shell_state.dart`. Null means the
+  /// bar never collapses.
+  final ValueListenable<double>? collapse;
+
   /// Visual height of the bar; the shell insets it 16px from the edges.
   static const double height = 68;
+
+  /// Width of the collapsed icon-only pill, centred on screen. About the
+  /// spec's ~236, rounded up so every icon keeps a 48dp target.
+  static const double collapsedWidth = 244;
 
   @override
   State<OrbitNavBar> createState() => _OrbitNavBarState();
@@ -78,8 +92,7 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
 
   static const int _count = 5; // OrbitTab.values.length
 
-  int get _displayIndex =>
-      _preview >= 0 ? _preview : widget.currentIndex;
+  int get _displayIndex => _preview >= 0 ? _preview : widget.currentIndex;
 
   int _slotFor(double dx) {
     if (_itemWidth <= 0) return widget.currentIndex;
@@ -138,87 +151,125 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.orbitColors;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _itemWidth = constraints.maxWidth / _count;
-        final pillWidth = _itemWidth;
+    return ValueListenableBuilder<double>(
+      valueListenable: widget.collapse ?? _navBarNoCollapse,
+      builder: (context, collapseValue, _) {
+        final collapsed = collapseValue > 0.5;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            return TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: collapsed ? 1 : 0),
+              duration: OrbitMotion.of(context),
+              curve: OrbitMotion.curve,
+              builder: (context, t, _) {
+                // The pill shrinks to a centred icon-only strip; drag
+                // preview keeps working because item width tracks the
+                // animated pill width.
+                final pillWidth = lerpDouble(
+                  constraints.maxWidth,
+                  OrbitNavBar.collapsedWidth,
+                  t,
+                )!;
+                _itemWidth = pillWidth / _count;
+                final iconOnly = t > 0.5;
+                final colors = context.orbitColors;
+                final radius = context.orbitRadius;
 
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: _onDragStart,
-          onHorizontalDragUpdate: _onDragUpdate,
-          onHorizontalDragEnd: _onDragEnd,
-          onHorizontalDragCancel: _onDragCancel,
-          child: ClipRSuperellipse(
-            borderRadius: BorderRadius.circular(radius.navPill),
-            child: Container(
-              height: OrbitNavBar.height,
-              decoration: ShapeDecoration(
-                color: colors.surfaceNav,
-                shape: orbitShape(
-                  radius.navPill,
-                  side: BorderSide(color: colors.navEdge),
-                ),
-              ),
-              child: Stack(
-                children: [
-                  // Selection pill — slides between tabs, follows the finger.
-                  AnimatedPositioned(
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    curve: Curves.easeOut,
-                    left: _displayIndex * pillWidth,
-                    top: space.space1,
-                    bottom: space.space1,
-                    width: pillWidth,
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: colors.habit,
-                        shape: orbitShape(radius.navItem),
+                return SizedBox(
+                  height: OrbitNavBar.height,
+                  child: Center(
+                    child: SizedBox(
+                      width: pillWidth,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragStart: _onDragStart,
+                        onHorizontalDragUpdate: _onDragUpdate,
+                        onHorizontalDragEnd: _onDragEnd,
+                        onHorizontalDragCancel: _onDragCancel,
+                        child: ClipRSuperellipse(
+                          borderRadius: BorderRadius.circular(radius.navPill),
+                          child: Container(
+                            height: OrbitNavBar.height,
+                            decoration: ShapeDecoration(
+                              color: colors.surfaceNav,
+                              shape: orbitShape(
+                                radius.navPill,
+                                side: BorderSide(color: colors.navEdge),
+                              ),
+                            ),
+                            child: Stack(
+                              children: [
+                                // Selection pill — slides between tabs,
+                                // follows the finger.
+                                AnimatedPositioned(
+                                  duration: OrbitMotion.of(
+                                    context,
+                                    const Duration(milliseconds: 200),
+                                  ),
+                                  curve: OrbitMotion.curve,
+                                  left: _displayIndex * _itemWidth,
+                                  top: space.space1,
+                                  bottom: space.space1,
+                                  width: _itemWidth,
+                                  child: DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: colors.habit,
+                                      shape: orbitShape(radius.navItem),
+                                    ),
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    for (var i = 0; i < _count; i++)
+                                      Expanded(
+                                        child: _NavItem(
+                                          tab: OrbitTab.values[i],
+                                          active: i == _displayIndex,
+                                          iconOnly: iconOnly,
+                                          onTap: () {
+                                            if (i != widget.currentIndex) {
+                                              widget.onSelected(i);
+                                            }
+                                          },
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      for (var i = 0; i < _count; i++)
-                        Expanded(
-                          child: _NavItem(
-                            tab: OrbitTab.values[i],
-                            active: i == _displayIndex,
-                            onTap: () {
-                              if (i != widget.currentIndex) {
-                                widget.onSelected(i);
-                              }
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+                );
+              },
+            );
+          },
         );
       },
     );
   }
 }
 
+/// Shared zero driver for [OrbitNavBar.collapse] when none is supplied.
+final ValueNotifier<double> _navBarNoCollapse = ValueNotifier<double>(0);
+
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.tab,
     required this.active,
+    required this.iconOnly,
     required this.onTap,
   });
 
   final OrbitTab tab;
   final bool active;
+
+  /// Collapsed pill: icon only, no label (the semantics label stays).
+  final bool iconOnly;
   final VoidCallback onTap;
 
   @override
@@ -234,14 +285,16 @@ class _NavItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(tab.icon, size: 22, color: color),
-            const SizedBox(height: 2),
-            Text(tab.label, style: text.navLabel.copyWith(color: color)),
-          ],
-        ),
+        child: iconOnly
+            ? Center(child: Icon(tab.icon, size: 22, color: color))
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(tab.icon, size: 22, color: color),
+                  const SizedBox(height: 2),
+                  Text(tab.label, style: text.navLabel.copyWith(color: color)),
+                ],
+              ),
       ),
     );
   }

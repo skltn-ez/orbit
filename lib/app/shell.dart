@@ -56,15 +56,13 @@ class OrbitShell extends StatelessWidget {
                 // Always the committed index — the nav bar tracks the
                 // drag-preview slot internally and reports it via callbacks.
                 currentIndex: navigationShell.currentIndex,
-                onSelected: (i) => navigationShell.goBranch(
-                  i,
-                  initialLocation: i == navigationShell.currentIndex,
-                ),
+                collapse: orbitCollapse,
+                onSelected: (i) => _commitTab(navigationShell, i),
                 onPreviewChanged: (i) => orbitTabPreview.value = i,
                 onPreviewEnded: (i) {
                   orbitTabPreview.value = null;
                   if (i != null && i != navigationShell.currentIndex) {
-                    navigationShell.goBranch(i);
+                    _commitTab(navigationShell, i);
                   }
                 },
               ),
@@ -72,5 +70,16 @@ class OrbitShell extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Commits a tab switch: resets the scroll-collapse driver (restoring it
+  /// when Today is still scrolled past the threshold) and navigates.
+  static void _commitTab(StatefulNavigationShell shell, int index) {
+    orbitCollapse.value =
+        index == OrbitTab.today.index &&
+            orbitTodayScrollOffset.value > orbitCollapseThreshold
+        ? 1
+        : 0;
+    shell.goBranch(index, initialLocation: index == shell.currentIndex);
   }
 }
