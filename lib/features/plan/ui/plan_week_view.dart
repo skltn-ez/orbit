@@ -116,12 +116,14 @@ class _WeekDaySection extends StatelessWidget {
                         vertical: space.space1 / 2,
                       ),
                       decoration: BoxDecoration(
-                        color: colors.train,
+                        color: colors.blockFill(colors.train),
                         borderRadius: BorderRadius.circular(radius.radiusSm),
                       ),
                       child: Text(
                         'Today',
-                        style: text.caption.copyWith(color: colors.onBlock),
+                        style: text.caption.copyWith(
+                          color: colors.onBlockFill(colors.train),
+                        ),
                       ),
                     ),
                   ],

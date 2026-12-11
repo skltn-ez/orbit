@@ -313,7 +313,9 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
                       child: message.isUser
                           ? Text(
                               message.text,
-                              style: text.body.copyWith(color: colors.onBlock),
+                              style: text.body.copyWith(
+                                color: colors.onBlockFill(colors.habit),
+                              ),
                             )
                           : CoachReplyView(
                               text: message.text,
@@ -555,7 +557,7 @@ class _Bubble extends StatelessWidget {
           maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
         decoration: BoxDecoration(
-          color: isUser ? colors.habit : colors.surface,
+          color: isUser ? colors.blockFill(colors.habit) : colors.surface,
           borderRadius: BorderRadius.circular(radius.radiusMd),
         ),
         child: child,
