@@ -1,0 +1,31 @@
+#!/bin/sh
+# Rejects AI attribution lines in commit messages.
+# Rule: AGENTS.md "Commit identity" / docs/DECISIONS.md #10.
+# Lines starting with '#' (git comment lines) are ignored.
+
+msg="$1"
+[ -f "$msg" ] || exit 0
+
+# Robot emoji U+1F916 as raw UTF-8 bytes (keeps this script ASCII).
+robot=$(printf '\360\237\244\226')
+
+bad=0
+while IFS= read -r line; do
+  case $line in
+    \#*) continue ;;
+  esac
+  if printf '%s\n' "$line" | grep -qiE '^[[:space:]]*co-authored-by:' \
+    || printf '%s\n' "$line" | grep -qiE 'generated (with|by) .*(claude|devin|opencode|copilot|\bai\b)' \
+    || printf '%s\n' "$line" | grep -qiE 'noreply@anthropic\.com' \
+    || printf '%s\n' "$line" | grep -qiE 'devin-ai-integration' \
+    || printf '%s\n' "$line" | grep -qiE 'opencode\.ai' \
+    || printf '%s\n' "$line" | grep -qF "$robot"; then
+    printf 'commit-msg: rejected AI attribution line: %s\n' "$line" >&2
+    bad=1
+  fi
+done <<EOF
+$(grep -v '^#' "$msg")
+EOF
+
+[ "$bad" -eq 0 ] || exit 1
+exit 0
