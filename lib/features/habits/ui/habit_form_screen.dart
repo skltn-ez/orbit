@@ -321,8 +321,11 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
       _schedule = mode;
       if (mode == 'weekly') {
         // Keep the weekly count sensible: the previous mask's width, capped.
+        // A full-week mask (Daily) starts back at the default of 3.
         final count = _popcount(previous);
-        _weeklyCount = (count == 0 || count > 7 ? 3 : count).clamp(1, 7);
+        _weeklyCount = previous == _everyDayMask || count == 0
+            ? 3
+            : count.clamp(1, 7);
       }
       if (mode == 'custom') {
         // Entering Custom keeps the days the other modes implied.
