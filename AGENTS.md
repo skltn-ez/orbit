@@ -55,6 +55,10 @@ design source of truth). Repo: github.com/skltn-ez/orbit.
   Never set `--author`, never change `git config user.*`.
 - No "Co-authored-by:", "Generated with", "Devin" or any AI attribution
   lines in commit messages, PR titles/bodies, tags or release notes.
+- Install the commit-msg attribution guard once per clone:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-hooks.ps1`
+  (sets `core.hooksPath=.githooks`; `scripts/check.ps1` fails on
+  attribution lines in branch commits too).
 
 ## Branching
 
