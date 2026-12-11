@@ -107,3 +107,38 @@ String planCountdown(int daysAhead) => switch (daysAhead) {
   final clamped = minute.clamp(0, 1440);
   return (hour: clamped ~/ 60, minute: clamped % 60);
 }
+
+/// "Mo" … "Su", indexed by `weekdayOf(day) - 1`.
+const List<String> planWeekdayLetters = [
+  'Mo',
+  'Tu',
+  'We',
+  'Th',
+  'Fr',
+  'Sa',
+  'Su',
+];
+
+const List<String> _monthLong = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// "December 2026" — the Plan header month label for [day].
+String planMonthYear(String day) {
+  final (y, m, _) = _ymd(day);
+  return '${_monthLong[m - 1]} $y';
+}
+
+/// "7" for '2026-12-07' (no leading zero).
+String planDayNumber(String day) => int.parse(day.substring(8)).toString();
