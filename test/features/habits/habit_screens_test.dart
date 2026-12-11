@@ -218,6 +218,35 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('sheet fits 320px with 1.3x text and the keyboard open', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await pumpApp(tester);
+      await openAddForm(tester);
+
+      // Focus the name field, then simulate the keyboard covering the
+      // bottom ~40% of the screen: the sheet must scroll, not overflow.
+      await tester.tap(nameField());
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('New habit'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('habit-sheet-close')));
+      await tester.pumpAndSettle();
+      await disposeApp(tester);
+    });
+
     testWidgets('form validation: count needs a target, days required', (
       tester,
     ) async {
