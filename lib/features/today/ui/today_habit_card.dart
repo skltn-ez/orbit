@@ -8,6 +8,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/dash_strip.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../../habits/providers/habit_steps_providers.dart';
@@ -102,9 +103,29 @@ class TodayHabitCard extends ConsumerWidget {
     }
     if (_isCheck) {
       await _complete(ref);
+      if (!context.mounted) return;
+      // Captured now: the card may be gone by the time Undo is tapped.
+      final container = ProviderScope.containerOf(context);
+      showOrbitSnackBar(
+        context,
+        '${habit.name} done',
+        actionLabel: 'Undo',
+        onAction: () => _undoCompletion(container),
+      );
       return;
     }
     await HabitLogSheet.show(context, habit: habit, day: day, existingLog: log);
+  }
+
+  /// Reverts the tick from the snackbar. Reads today's log at tap time, so
+  /// it removes the row this tick wrote.
+  Future<void> _undoCompletion(ProviderContainer container) async {
+    final current = container
+        .read(todayHabitBoardProvider)
+        .value
+        ?.logsByHabit[habit.id];
+    if (current == null) return;
+    await container.read(habitRepositoryProvider).deleteHabitLog(current.id);
   }
 
   @override
