@@ -13,6 +13,22 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-11 — Orchestrator (Claude Code) — claude/orbit-redesign-orchestration-593579
+
+- Task: start the redesign (v0.19-v0.25): put the spec on main, plan phases 0-2.
+- Changed: `docs/redesign/REDESIGN-SPEC.md` + `docs/design/redesign/` mockups via
+  PR #29 (merged). Builder worktrees `C:\dev\orbit-devin` and `C:\dev\orbit-opencode`
+  (detached at origin/main). Task files in `C:\dev\orbit-tasks\` (README + 00..03).
+- Checks: docs only, no code changed.
+- Notes / assumptions: no `chore/dev-app-id` branch existed anywhere (local, remote,
+  worktrees), so task 00 creates it. `habits.icon` already exists since v2, so schema v8
+  only adds `focus_minutes` + `notes` + `focus_sessions` (FKs ON DELETE SET NULL). New
+  settings (done colour, corners, menu label opens, prefs) are `app_settings` keys, no
+  schema change. Mono maps habit/food/money/train blocks to #F4F4F5 with onBlock #141416
+  so the existing contrast rule holds; not-yet-restyled tabs show white blocks until
+  phase 4. Done colour absent = theme default (Mono white, other themes habit colour).
+  Corners Soft scales only the new radius fields. Builders never edit LOG/STATUS.
+
 ## 2026-12-11 — Devin — ship/habit-pause
 
 - Task: review, fix and ship `feat/habit-pause` (cf0180e, schema v7) as
