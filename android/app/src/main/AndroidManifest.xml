@@ -4,7 +4,7 @@
          request fails with a socket permission error. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="Orbit"
+        android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
