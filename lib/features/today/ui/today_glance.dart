@@ -9,20 +9,23 @@ import '../providers/today_providers.dart';
 
 /// The 2-column glance row under the hero: Fuel and Wallet.
 ///
-/// Each block is owned by its area colour and switches to that tab on tap.
+/// Mono: both blocks are plain `surface` cards with `ink` / `text2` text, no
+/// area colour. Each block switches to its tab on tap.
 class TodayGlanceRow extends StatelessWidget {
   const TodayGlanceRow({super.key});
 
   @override
   Widget build(BuildContext context) {
     final space = context.orbitSpace;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Expanded(child: _FuelBlock()),
-        SizedBox(width: space.space3),
-        const Expanded(child: _WalletBlock()),
-      ],
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Expanded(child: _FuelBlock()),
+          SizedBox(width: space.space3),
+          const Expanded(child: _WalletBlock()),
+        ],
+      ),
     );
   }
 }
@@ -32,15 +35,12 @@ class _FuelBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.orbitColors;
     final fuel = ref.watch(todayFuelProvider).value;
     return _GlanceBlock(
       key: const Key('glance-fuel'),
-      color: colors.food,
       icon: LucideIcons.utensils,
       label: 'Fuel',
       number: fuel?.number,
-      numberIsWord: fuel?.numberIsWord ?? false,
       caption: fuel?.caption,
       onTap: () => context.go('/fuel'),
     );
@@ -52,11 +52,9 @@ class _WalletBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.orbitColors;
     final spend = ref.watch(todaySpendProvider).value;
     return _GlanceBlock(
       key: const Key('glance-wallet'),
-      color: colors.money,
       icon: LucideIcons.wallet,
       label: 'Wallet',
       number: spend == null ? null : formatPaisa(spend.expensePaisa),
@@ -66,32 +64,27 @@ class _WalletBlock extends ConsumerWidget {
   }
 }
 
-/// One glance block: label + icon on top, the number at the bottom, a
-/// caption under it. Tall enough to read as a block, never overflowing.
+/// One glance block: icon tile and label on top, the number below, a caption
+/// under it. Both blocks in the row stretch to the same height.
 class _GlanceBlock extends StatelessWidget {
   const _GlanceBlock({
-    required this.color,
     required this.icon,
     required this.label,
     required this.number,
     required this.caption,
     required this.onTap,
-    this.numberIsWord = false,
     super.key,
   });
 
-  final Color color;
   final IconData icon;
   final String label;
   final String? number;
   final String? caption;
   final VoidCallback onTap;
 
-  /// The number is a word ("Log food") and takes the row-title style.
-  final bool numberIsWord;
-
-  /// Minimum block height from the mockup.
-  static const double minHeight = 112;
+  /// Icon tile edge (mockup: 34 px) and glyph size inside it.
+  static const double tileSize = 34;
+  static const double iconSize = 17;
 
   @override
   Widget build(BuildContext context) {
@@ -99,15 +92,16 @@ class _GlanceBlock extends StatelessWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
+    final shape = orbitShape(radius.card);
 
     return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(radius.radiusLg),
+      color: colors.surface,
+      shape: shape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        customBorder: shape,
         onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: minHeight),
+        child: Padding(
           padding: EdgeInsets.all(space.space4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,24 +109,31 @@ class _GlanceBlock extends StatelessWidget {
             children: [
               Row(
                 children: [
+                  Container(
+                    width: tileSize,
+                    height: tileSize,
+                    decoration: ShapeDecoration(
+                      color: colors.surface2,
+                      shape: orbitShape(radius.iconTile),
+                    ),
+                    child: Icon(icon, size: iconSize, color: colors.ink),
+                  ),
+                  SizedBox(width: space.space2),
                   Expanded(
                     child: Text(
                       label,
-                      style: text.label.copyWith(color: colors.onBlock),
+                      style: text.label.copyWith(color: colors.text2),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Icon(icon, size: 16, color: colors.onBlock),
                 ],
               ),
-              SizedBox(height: space.space4),
+              SizedBox(height: space.space3),
               if (number != null)
                 Text(
                   number!,
-                  style:
-                      (numberIsWord ? text.rowTitle : text.blockNumber)
-                          .copyWith(color: colors.onBlock),
+                  style: text.section.copyWith(color: colors.ink),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -140,7 +141,7 @@ class _GlanceBlock extends StatelessWidget {
                 SizedBox(height: space.space1),
                 Text(
                   caption!,
-                  style: text.caption.copyWith(color: colors.onBlock),
+                  style: text.caption.copyWith(color: colors.text2),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
