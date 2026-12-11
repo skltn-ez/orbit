@@ -31,6 +31,10 @@ class Habits extends Table {
   TextColumn get pausedFrom => text().nullable()();
   TextColumn get pausedUntil => text().nullable()();
 
+  /// "Done by Focus": minutes of focus that tick this habit. Added in
+  /// schema v8; null until the habit opts in.
+  IntColumn get focusMinutes => integer().nullable()();
+
   @override
   List<String> get customConstraints => [
     "CHECK (kind IN ('check', 'count', 'duration'))",
@@ -314,5 +318,55 @@ class HabitStepLogs extends Table {
   @override
   List<Set<Column>>? get uniqueKeys => [
     {stepId, day},
+  ];
+}
+
+/// One user note, optionally tagged to a habit or a Kathmandu day. Added in
+/// schema v8. `createdAt`/`updatedAt` are UTC milliseconds like every other
+/// instant; `dayKey` is a 'YYYY-MM-DD' Kathmandu day key or null.
+/// `habitId` uses ON DELETE SET NULL so deleting a habit never erases a
+/// note. Notes never leave the phone except inside the user's own backup.
+@TableIndex(name: 'idx_notes_updated', columns: {#updatedAt})
+@TableIndex(name: 'idx_notes_habit', columns: {#habitId})
+@TableIndex(name: 'idx_notes_day', columns: {#dayKey})
+class Notes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get createdAt => integer()();
+  IntColumn get updatedAt => integer()();
+  TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get body => text().withDefault(const Constant(''))();
+  IntColumn get pinned => integer().withDefault(const Constant(0))();
+  IntColumn get habitId => integer()
+      .nullable()
+      .references(Habits, #id, onDelete: KeyAction.setNull)();
+  TextColumn get dayKey => text().nullable()();
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK (pinned IN (0, 1))',
+  ];
+}
+
+/// One focus timer run (Timer, Pomodoro round or Flowtime session). Added in
+/// schema v8. `startedAt`/`endedAt` are UTC milliseconds; `endedAt` null
+/// means the session is still running or the app was killed mid-session —
+/// elapsed time is always derived from `startedAt`. `plannedMin` is null
+/// for Flowtime. `habitId` uses ON DELETE SET NULL like [Notes].
+@TableIndex(name: 'idx_focus_sessions_started', columns: {#startedAt})
+class FocusSessions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get startedAt => integer()();
+  IntColumn get endedAt => integer().nullable()();
+  IntColumn get plannedMin => integer().nullable()();
+  TextColumn get mode => text()();
+  IntColumn get habitId => integer()
+      .nullable()
+      .references(Habits, #id, onDelete: KeyAction.setNull)();
+  IntColumn get completed => integer().withDefault(const Constant(0))();
+
+  @override
+  List<String> get customConstraints => [
+    "CHECK (mode IN ('timer', 'pomodoro', 'flowtime'))",
+    'CHECK (completed IN (0, 1))',
   ];
 }

@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,10 +36,10 @@ void main() {
     await db.validateDatabaseSchema();
   });
 
-  test('fresh database opens at schemaVersion 7', () async {
+  test('fresh database opens at schemaVersion 8', () async {
     final db = AppDatabase.test(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(db.schemaVersion, 7);
+    expect(db.schemaVersion, 8);
     await db.customSelect('SELECT 1').get();
   });
 
@@ -76,5 +76,24 @@ void main() {
     expect(await db.select(db.todos).get(), isEmpty);
     expect(await db.select(db.habitSteps).get(), isEmpty);
     expect(await db.select(db.habitStepLogs).get(), isEmpty);
+  });
+
+  test('v8 notes and focus tables exist on a fresh database and start empty',
+      () async {
+    final db = AppDatabase.test(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.validateDatabaseSchema();
+    expect(await db.select(db.notes).get(), isEmpty);
+    expect(await db.select(db.focusSessions).get(), isEmpty);
+    // habits.focus_minutes exists and is null on a fresh habit.
+    final habitId = await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(name: 'Water', kind: 'check', createdAt: 1),
+        );
+    final habit = await (db.select(
+      db.habits,
+    )..where((t) => t.id.equals(habitId))).getSingle();
+    expect(habit.focusMinutes, isNull);
   });
 }
