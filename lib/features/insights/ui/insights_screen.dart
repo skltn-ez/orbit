@@ -573,12 +573,24 @@ class _WeekRow extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(child: Text(data.title, style: titleStyle)),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(data.value, style: valueStyle),
-                    Text(data.sub, style: subStyle.copyWith(color: subColor)),
-                  ],
+                // Flexible, so a long sub line wraps instead of overflowing
+                // the row at 320 px with 1.3x text.
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        data.value,
+                        style: valueStyle,
+                        textAlign: TextAlign.end,
+                      ),
+                      Text(
+                        data.sub,
+                        style: subStyle.copyWith(color: subColor),
+                        textAlign: TextAlign.end,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
