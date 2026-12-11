@@ -41,11 +41,11 @@ class CreateMenuItem {
 /// `THIRD_PARTY_NOTICES.md`.
 ///
 /// Closed it is the same 58x58 rounded square the other tabs use for their
-/// [AddFab] (`radius-md`), filled with the screen's area colour: one plus,
-/// no text, with [label] as its accessibility name. Open it is the same
-/// container grown up and left from its bottom-right corner into a `surface`
-/// panel (`radius-lg`, hairline border) holding a 3-column grid of [items],
-/// with a scrim behind it.
+/// [AddFab] (`fab` radius squircle), filled with the screen's area colour:
+/// one plus, no text, with [label] as its accessibility name. Open it is the
+/// same container grown up and left from its bottom-right corner into a
+/// `surface` panel (`card` squircle, `line` border) holding a 3-column grid
+/// of [items], with a scrim behind it.
 ///
 /// Place it as a `Positioned.fill` child of the screen's `Stack` and pass the
 /// same insets the screen uses for its [AddFab]; the pill then sits exactly
@@ -82,8 +82,9 @@ class CreateMenu extends StatefulWidget {
   /// Distance from the right edge; defaults to `space-5`, like the FAB.
   final double? right;
 
-  /// Diameter of the round close button in the panel header.
-  static const double closeButtonSize = 28;
+  /// Hit-area size of the close button in the panel header (48dp minimum;
+  /// the visible glyph stays small).
+  static const double closeButtonSize = 48;
 
   /// Stroke icon size inside a tile.
   static const double tileIconSize = 26;
@@ -160,7 +161,7 @@ class _CreateMenuState extends State<CreateMenu> {
           final fill = Color.lerp(widget.color, colors.surface, t)!;
           final width = lerpDouble(AddFab.size, panelWidth, t)!;
           final height = lerpDouble(AddFab.size, panelHeight, t)!;
-          final corner = lerpDouble(radius.radiusMd, radius.radiusLg, t)!;
+          final corner = lerpDouble(radius.fab, radius.card, t)!;
           final pillOpacity = (1 - t / 0.4).clamp(0.0, 1.0);
           final panelOpacity = ((t - 0.4) / 0.6).clamp(0.0, 1.0);
 
@@ -188,11 +189,13 @@ class _CreateMenuState extends State<CreateMenu> {
                   width: width,
                   height: height,
                   clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
+                  decoration: ShapeDecoration(
                     color: fill,
-                    borderRadius: BorderRadius.circular(corner),
-                    border: Border.all(
-                      color: colors.hairline.withValues(alpha: t),
+                    shape: orbitShape(
+                      corner,
+                      side: BorderSide(
+                        color: colors.line.withValues(alpha: t),
+                      ),
                     ),
                   ),
                   child: Stack(
@@ -320,9 +323,9 @@ class _CreateMenuState extends State<CreateMenu> {
           SizedBox(height: space.space3),
           Container(
             padding: EdgeInsets.all(space.space3),
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: colors.ground,
-              borderRadius: BorderRadius.circular(radius.radiusMd),
+              shape: orbitShape(radius.card),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -425,9 +428,9 @@ class _CreateTileState extends State<_CreateTile> {
             duration: duration,
             curve: OrbitMotion.curve,
             padding: EdgeInsets.symmetric(vertical: space.space2),
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: _pressed ? colors.hairline : colors.ground,
-              borderRadius: BorderRadius.circular(radius.radiusMd),
+              shape: orbitShape(radius.chip),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,

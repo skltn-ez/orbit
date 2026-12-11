@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../theme/orbit_theme.dart';
 
-/// Neutral `surface` card (`radius-md`, `space-4` padding) used for lists
-/// and sections that are not colour-owned blocks.
+/// Neutral `surface` card (`card` radius squircle, `space-4` padding, no
+/// border) used for lists and sections that are not colour-owned blocks.
 class OrbitCard extends StatelessWidget {
   const OrbitCard({
     required this.child,
@@ -15,6 +15,9 @@ class OrbitCard extends StatelessWidget {
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
+
+  /// Overrides the default `card` radius (callers still on the old radius
+  /// tokens pass them here until they are restyled).
   final double? borderRadius;
   final VoidCallback? onTap;
 
@@ -23,14 +26,15 @@ class OrbitCard extends StatelessWidget {
     final colors = context.orbitColors;
     final radius = context.orbitRadius;
     final space = context.orbitSpace;
-    final effectiveRadius = BorderRadius.circular(borderRadius ?? radius.radiusMd);
+    final shape = orbitShape(borderRadius ?? radius.card);
 
     return Material(
       color: colors.surface,
-      borderRadius: effectiveRadius,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: effectiveRadius,
+        customBorder: shape,
         child: Padding(
           padding: padding ?? EdgeInsets.all(space.space4),
           child: child,

@@ -25,6 +25,8 @@ void main() {
           ('ink', palette.ink, 'surface', palette.surface),
           ('muted', palette.muted, 'ground', palette.ground),
           ('muted', palette.muted, 'surface', palette.surface),
+          ('text3', palette.text3, 'ground', palette.ground),
+          ('text3', palette.text3, 'surface', palette.surface),
         ]) {
           final ratio = contrastRatio(text, background);
           expect(
@@ -40,23 +42,72 @@ void main() {
     }
   });
 
-  test('Blocks keeps today\'s token values exactly', () {
-    final colors = OrbitColors.fromPalette(OrbitPalette.blocks);
+  test('Mono matches the redesign spec values exactly', () {
+    final p = OrbitPalette.mono;
+    expect(p.id, 'mono');
+    expect(p.name, 'Mono');
+    expect(p.ground, const Color(0xFF121214));
+    expect(p.surface, const Color(0xFF1E1E22));
+    expect(p.surface2, const Color(0xFF26262B));
+    expect(p.line, const Color(0xFF2A2A30));
+    expect(p.hairline, const Color(0xFF2A2A30));
+    expect(p.surfaceNav, const Color(0xFF1B1B1F));
+    expect(p.navEdge, const Color(0xFF26262B));
+    expect(p.sheet, const Color(0xFF17171A));
+    expect(p.sheetEdge, const Color(0xFF26262B));
+    expect(p.ink, const Color(0xFFF4F4F5));
+    expect(p.muted, const Color(0xFFA1A1AA));
+    expect(p.text2, const Color(0xFFA1A1AA));
+    expect(p.text3, const Color(0xFF8B8B93));
+    expect(p.disabled, const Color(0xFF52525B));
+    expect(p.accent, const Color(0xFFF4F4F5));
+    expect(p.onAccent, const Color(0xFF141416));
+    expect(p.onBlock, const Color(0xFF141416));
+    expect(p.alert, const Color(0xFFFF8A7A));
+    expect(p.done, const Color(0xFFF4F4F5));
+    // Mono has no area colours: every block role is ink.
+    for (final role in ['habit', 'food', 'money', 'train']) {
+      expect(p.colorFor(role), const Color(0xFFF4F4F5), reason: role);
+    }
+    // OrbitColors.dark is the Mono palette.
+    final colors = OrbitColors.fromPalette(p);
     expect(colors.ground, OrbitColors.tokenValues['ground']);
     expect(colors.surface, OrbitColors.tokenValues['surface']);
-    expect(colors.surfaceNav, OrbitColors.tokenValues['surface-nav']);
-    expect(colors.hairline, OrbitColors.tokenValues['hairline']);
-    expect(colors.ink, OrbitColors.tokenValues['ink']);
-    expect(colors.muted, OrbitColors.tokenValues['muted']);
-    expect(colors.onBlock, OrbitColors.tokenValues['on-block']);
-    expect(colors.habit, OrbitColors.tokenValues['habit']);
-    expect(colors.habitMid, OrbitColors.tokenValues['habit-mid']);
-    expect(colors.habitLow, OrbitColors.tokenValues['habit-low']);
-    expect(colors.food, OrbitColors.tokenValues['food']);
-    expect(colors.money, OrbitColors.tokenValues['money']);
-    expect(colors.train, OrbitColors.tokenValues['train']);
-    expect(colors.alert, OrbitColors.tokenValues['alert']);
-    expect(colors.blockTrack, OrbitColors.tokenValues['block-track']);
+    expect(colors.surface2, OrbitColors.tokenValues['surface-2']);
+    expect(colors.text3, OrbitColors.tokenValues['text-3']);
+    expect(colors.done, OrbitColors.tokenValues['done']);
+    expect(colors.donePartial.a, closeTo(0.45, 0.01));
+  });
+
+  test('Blocks keeps its original area colours', () {
+    final p = OrbitPalette.blocks;
+    expect(p.id, 'blocks');
+    expect(p.habit, const Color(0xFFC4B5FD));
+    expect(p.food, const Color(0xFFFDE68A));
+    expect(p.money, const Color(0xFF86EFAC));
+    expect(p.train, const Color(0xFF93C5FD));
+    expect(p.alert, const Color(0xFFFCA5A5));
+    // Derived roles follow the Part-1 rules.
+    expect(p.line, p.hairline);
+    expect(p.text2, p.muted);
+    expect(p.text3, p.muted);
+    expect(p.accent, p.ink);
+    expect(p.onAccent, p.ground);
+    expect(p.done, p.habit);
+    expect(p.sheetEdge, p.surface2);
+    expect(p.navEdge, p.surface2);
+  });
+
+  test('non-Mono presets derive the new roles from their picks', () {
+    for (final p in OrbitPalette.presets.where((p) => p.id != 'mono')) {
+      expect(
+        p.surface2,
+        OrbitPalette.blend(p.surface, p.ink, 0.06),
+        reason: p.id,
+      );
+      expect(p.disabled, OrbitPalette.blend(p.muted, p.ground, 0.5));
+      expect(p.sheet, OrbitPalette.blend(p.ground, p.surface, 0.5));
+    }
   });
 
   group('derived colours', () {
@@ -193,6 +244,17 @@ void main() {
       expect(a.copyWith(train: other(a.train)), isNot(b));
       expect(a.copyWith(alert: other(a.alert)), isNot(b));
       expect(a.copyWith(blockTrack: other(a.blockTrack)), isNot(b));
+      expect(a.copyWith(surface2: other(a.surface2)), isNot(b));
+      expect(a.copyWith(line: other(a.line)), isNot(b));
+      expect(a.copyWith(sheet: other(a.sheet)), isNot(b));
+      expect(a.copyWith(sheetEdge: other(a.sheetEdge)), isNot(b));
+      expect(a.copyWith(navEdge: other(a.navEdge)), isNot(b));
+      expect(a.copyWith(text2: other(a.text2)), isNot(b));
+      expect(a.copyWith(text3: other(a.text3)), isNot(b));
+      expect(a.copyWith(disabled: other(a.disabled)), isNot(b));
+      expect(a.copyWith(accent: other(a.accent)), isNot(b));
+      expect(a.copyWith(onAccent: other(a.onAccent)), isNot(b));
+      expect(a.copyWith(done: other(a.done)), isNot(b));
     });
 
     test('OrbitPalette == covers every field', () {

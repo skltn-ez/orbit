@@ -138,6 +138,7 @@ void main() {
     expect(find.text('Create new'), findsOneWidget);
     expect(find.byIcon(LucideIcons.x), findsOneWidget);
     expect(tapped, isEmpty);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('the closed button keeps the Create new label for a11y', (
@@ -148,6 +149,7 @@ void main() {
 
     // Icon-only, so this label is the only name screen readers get.
     expect(find.bySemanticsLabel('Create new'), findsOneWidget);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
 
     handle.dispose();
   });
@@ -164,6 +166,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tapped, ['behind', 'behind-low']);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('the close button closes the panel', (tester) async {
@@ -176,6 +179,7 @@ void main() {
     expect(find.text('Food'), findsNothing);
     expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
     expect(tapped, isEmpty);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('tapping the scrim closes the panel without tapping behind', (
@@ -190,6 +194,7 @@ void main() {
 
     expect(find.text('Food'), findsNothing);
     expect(tapped, isEmpty);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('system Back closes the panel before the screen', (
@@ -205,6 +210,7 @@ void main() {
     expect(find.text('Food'), findsNothing);
     expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
     expect(tester.takeException(), isNull);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('a tile closes the menu and then calls onTap exactly once', (
@@ -220,6 +226,7 @@ void main() {
     expect(tapped, ['Expense']);
     expect(find.text('Expense'), findsNothing);
     expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('with animations disabled the panel flips in one frame', (
@@ -239,6 +246,7 @@ void main() {
     expect(tapped, ['Food']);
     expect(find.text('Food'), findsNothing);
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('morphs over 250 ms from pill width to panel width', (
@@ -257,6 +265,7 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 200));
     expect(menuWidth(tester), closeTo(360, 0.5));
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('no overflow at 320 px width with a 1.3 text scale', (
@@ -274,5 +283,6 @@ void main() {
     expect(tester.takeException(), isNull);
     // Panel = screen width - 2 * space-5.
     expect(menuWidth(tester), closeTo(280, 0.5));
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

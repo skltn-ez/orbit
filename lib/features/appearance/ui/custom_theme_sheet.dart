@@ -125,8 +125,8 @@ class _CustomThemeSheetState extends ConsumerState<CustomThemeSheet> {
 
   void _reset() {
     final preset =
-        OrbitPalette.byId(widget.resetPresetId ?? '') ?? OrbitPalette.blocks;
-    setState(() => _palette = OrbitPalette.blocks.copyFrom(preset));
+        OrbitPalette.byId(widget.resetPresetId ?? '') ?? OrbitPalette.mono;
+    setState(() => _palette = OrbitPalette.mono.copyFrom(preset));
   }
 
   Future<void> _save() async {

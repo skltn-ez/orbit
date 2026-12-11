@@ -45,6 +45,7 @@ void main() {
     for (final tab in OrbitTab.values) {
       expect(find.text(tab.label), findsOneWidget);
     }
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('tap selects a tab', (tester) async {
@@ -53,6 +54,7 @@ void main() {
 
     await tester.tap(find.text('Fuel'));
     expect(selected, OrbitTab.fuel.index);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('drag right highlights slots in order 0->1->2->3', (
@@ -87,6 +89,7 @@ void main() {
     expect(previews, [1, 2, 3]);
     expect(ended, 3);
     expect(endCalls, 1);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('drag left from slot 4 highlights decreasing slots', (
@@ -111,6 +114,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(previews, [3, 2]);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('release on a slot reports it for commit', (tester) async {
@@ -131,6 +135,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(ended, 2);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('leaving the bar vertically cancels the preview', (
@@ -159,6 +164,7 @@ void main() {
 
     expect(ended.last, isNull);
     expect(ended.whereType<int>(), isEmpty);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('one haptic tick per slot change', (tester) async {
@@ -190,5 +196,6 @@ void main() {
         .where((c) => c.method == 'HapticFeedback.vibrate')
         .toList();
     expect(haptics.length, 2);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

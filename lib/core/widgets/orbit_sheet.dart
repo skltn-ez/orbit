@@ -10,18 +10,28 @@ import '../theme/orbit_theme.dart';
 /// the Save button). `isScrollControlled: true` lets the sheet grow with
 /// its content; callers must pad the bottom by
 /// `MediaQuery.viewInsets.bottom` so Save stays above the keyboard.
+///
+/// Sheets draw on the `sheet` colour with a `sheet-top` squircle and a 1px
+/// `sheet-edge` line across the top.
 Future<T?> showOrbitSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
 }) {
+  final colors = context.orbitColors;
+  final sheetTop = context.orbitRadius.sheetTop;
   return showModalBottomSheet<T>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
-    backgroundColor: context.orbitColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    backgroundColor: colors.sheet,
+    shape: orbitSheetShape(sheetTop),
+    builder: (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(height: 1, color: colors.sheetEdge),
+        Flexible(child: builder(context)),
+      ],
     ),
-    builder: builder,
   );
 }

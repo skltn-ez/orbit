@@ -61,9 +61,9 @@ class Block extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(space.space4),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(radius.radiusLg),
+        shape: orbitShape(radius.radiusLg),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

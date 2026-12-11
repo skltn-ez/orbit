@@ -210,10 +210,12 @@ class _DonutChartState extends State<DonutChart>
                 horizontal: space.space1,
                 vertical: 2,
               ),
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: colors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.hairline),
+                shape: orbitShape(
+                  context.orbitRadius.chip,
+                  side: BorderSide(color: colors.line),
+                ),
               ),
               child: Text(
                 pct,

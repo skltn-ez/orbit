@@ -5,6 +5,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_palette.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/segmented_selector.dart';
 import '../providers/appearance_providers.dart';
 import 'custom_theme_sheet.dart';
 
@@ -21,17 +23,17 @@ class AppearanceScreen extends ConsumerWidget {
     var palette = state.custom;
     if (!state.hasCustom) {
       // Custom starts as a copy of the currently selected preset.
-      palette = OrbitPalette.blocks.copyFrom(state.palette);
+      palette = OrbitPalette.mono.copyFrom(state.palette);
       await controller.useCustom(palette);
     } else if (!state.isCustom) {
       await controller.selectCustom();
     }
     if (!context.mounted) return;
-    final fromId = palette.customFrom ?? OrbitPalette.blocks.id;
+    final fromId = palette.customFrom ?? OrbitPalette.mono.id;
     await showCustomThemeSheet(
       context,
       initial: palette,
-      resetPresetName: OrbitPalette.byId(fromId)?.name ?? 'Blocks',
+      resetPresetName: OrbitPalette.byId(fromId)?.name ?? 'Mono',
       resetPresetId: fromId,
     );
   }
@@ -43,11 +45,16 @@ class AppearanceScreen extends ConsumerWidget {
     final space = context.orbitSpace;
     final state =
         ref.watch(appearanceProvider).value ??
-        const AppearanceState(
-          presetId: 'blocks',
-          custom: OrbitPalette.blocks,
+        AppearanceState(
+          presetId: 'mono',
+          custom: OrbitPalette.mono,
         );
     final controller = ref.read(appearanceControllerProvider);
+    // The done colour actually in effect: the setting, or the theme's own
+    // default when the key is absent.
+    final doneColor = state.doneColour == null
+        ? state.palette.done
+        : orbitDoneColours[state.doneColour];
 
     return Scaffold(
       backgroundColor: colors.ground,
@@ -88,13 +95,138 @@ class AppearanceScreen extends ConsumerWidget {
               selected: state.isCustom,
               onTap: () => _openCustom(context, ref, state),
             ),
+            SizedBox(height: space.space5),
+            Text(
+              'Done colour',
+              style: text.label.copyWith(color: colors.text3),
+            ),
+            SizedBox(height: space.space3),
+            OrbitCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Used only for done ticks, streaks and the ring. '
+                    'Everything else stays on the theme.',
+                    style: text.caption.copyWith(color: colors.muted),
+                  ),
+                  SizedBox(height: space.space3),
+                  Row(
+                    children: [
+                      for (final entry in orbitDoneColours.entries) ...[
+                        if (entry.key != orbitDoneColours.keys.first)
+                          SizedBox(width: space.space2),
+                        Expanded(
+                          child: _DoneSwatch(
+                            key: Key('done-colour-${entry.key}'),
+                            name: entry.key,
+                            color: entry.value,
+                            selected: entry.value == doneColor,
+                            onTap: () =>
+                                controller.selectDoneColour(entry.key),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: space.space5),
+            Text(
+              'Corners',
+              style: text.label.copyWith(color: colors.text3),
+            ),
+            SizedBox(height: space.space3),
+            SegmentedSelector(
+              key: const Key('corners-selector'),
+              segments: const [
+                OrbitSegment(label: 'Tight'),
+                OrbitSegment(label: 'Soft'),
+              ],
+              selectedIndex: state.corners == 'soft' ? 1 : 0,
+              accentColor: colors.accent,
+              onSelected: (i) => controller.selectCorners(
+                orbitCornersOptions[i],
+              ),
+            ),
             SizedBox(height: space.space4),
             Text(
-              'Dark only. Themes recolour the same blocks — habits, Fuel, '
-              'Wallet, Plan and alerts keep their own colours.',
+              'Dark only. Mono is the default — greys and white, no area '
+              'colours. The other themes keep their area colours.',
               style: text.caption.copyWith(color: colors.muted),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One done-colour swatch: a `surface2` tile with the colour dot and name;
+/// the selected one gets an `ink` ring.
+class _DoneSwatch extends StatelessWidget {
+  const _DoneSwatch({
+    required this.name,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String name;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final label = name[0].toUpperCase() + name.substring(1);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: space.space2,
+            vertical: space.space3,
+          ),
+          decoration: ShapeDecoration(
+            color: colors.surface2,
+            shape: orbitShape(
+              radius.card,
+              side: BorderSide(
+                color: selected ? colors.ink : colors.line,
+                width: selected ? 1.5 : 1,
+              ),
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              SizedBox(height: space.space1),
+              Text(
+                label,
+                style: text.small.copyWith(color: colors.text2),
+              ),
+            ],
+          ),
         ),
       ),
     );

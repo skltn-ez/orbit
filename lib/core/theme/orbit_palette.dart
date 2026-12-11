@@ -14,12 +14,19 @@ import 'package:flutter/painting.dart';
 /// light mode.
 ///
 /// A preset only needs its base picks. [OrbitPalette.derived] computes the
-/// rest so a custom theme is eight picks, not fifteen:
+/// rest so a custom theme is eight picks, not twenty-three:
 /// - `surfaceNav` = ground blended 75% toward surface
 /// - `hairline` = surface blended 4% toward ink
 /// - `habitMid` = habit blended 35% toward ground
 /// - `habitLow` = habit blended 60% toward ground
 /// - `blockTrack` = onBlock at 18% alpha
+/// - `surface2` = surface blended 6% toward ink
+/// - `line` = hairline
+/// - `sheet` = ground blended 50% toward surface
+/// - `sheetEdge` = `navEdge` = surface2
+/// - `text2` = `text3` = muted
+/// - `disabled` = muted blended 50% toward ground
+/// - `accent` = ink, `onAccent` = ground, `done` = habit
 @immutable
 class OrbitPalette {
   const OrbitPalette({
@@ -40,6 +47,17 @@ class OrbitPalette {
     required this.train,
     required this.alert,
     required this.blockTrack,
+    required this.surface2,
+    required this.line,
+    required this.sheet,
+    required this.sheetEdge,
+    required this.navEdge,
+    required this.text2,
+    required this.text3,
+    required this.disabled,
+    required this.accent,
+    required this.onAccent,
+    required this.done,
     this.customFrom,
   });
 
@@ -61,15 +79,29 @@ class OrbitPalette {
     Color? hairline,
     Color? habitMid,
     Color? habitLow,
+    Color? surface2,
+    Color? line,
+    Color? sheet,
+    Color? sheetEdge,
+    Color? navEdge,
+    Color? text2,
+    Color? text3,
+    Color? disabled,
+    Color? accent,
+    Color? onAccent,
+    Color? done,
     String? customFrom,
   }) {
+    final resolvedSurfaceNav = surfaceNav ?? blend(ground, surface, 0.75);
+    final resolvedHairline = hairline ?? blend(surface, ink, 0.04);
+    final resolvedSurface2 = surface2 ?? blend(surface, ink, 0.06);
     return OrbitPalette(
       id: id,
       name: name,
       ground: ground,
       surface: surface,
-      surfaceNav: surfaceNav ?? blend(ground, surface, 0.75),
-      hairline: hairline ?? blend(surface, ink, 0.04),
+      surfaceNav: resolvedSurfaceNav,
+      hairline: resolvedHairline,
       ink: ink,
       muted: muted,
       onBlock: onBlock,
@@ -81,6 +113,17 @@ class OrbitPalette {
       train: train,
       alert: alert,
       blockTrack: onBlock.withValues(alpha: 0.18),
+      surface2: resolvedSurface2,
+      line: line ?? resolvedHairline,
+      sheet: sheet ?? blend(ground, surface, 0.5),
+      sheetEdge: sheetEdge ?? resolvedSurface2,
+      navEdge: navEdge ?? resolvedSurface2,
+      text2: text2 ?? muted,
+      text3: text3 ?? muted,
+      disabled: disabled ?? blend(muted, ground, 0.5),
+      accent: accent ?? ink,
+      onAccent: onAccent ?? ground,
+      done: done ?? habit,
       customFrom: customFrom,
     );
   }
@@ -107,29 +150,90 @@ class OrbitPalette {
   final Color alert;
   final Color blockTrack;
 
+  /// Inner tiles, segmented-control track, chips on cards.
+  final Color surface2;
+
+  /// Separators, input borders, empty strip cells.
+  final Color line;
+
+  /// Bottom-sheet fill.
+  final Color sheet;
+
+  /// Bottom-sheet top border.
+  final Color sheetEdge;
+
+  /// Floating nav pill border.
+  final Color navEdge;
+
+  /// Secondary text (hints, captions).
+  final Color text2;
+
+  /// Tertiary text (labels, axis) — never darker than this for contrast.
+  final Color text3;
+
+  /// Disabled controls and placeholder text.
+  final Color disabled;
+
+  /// Accent fill (FAB, selected segments, primary buttons).
+  final Color accent;
+
+  /// Text and icons on [accent].
+  final Color onAccent;
+
+  /// The theme's own done colour; the `theme.doneColour` setting overrides it.
+  final Color done;
+
+  /// Done at 45% alpha — partial progress, half-done strip cells.
+  Color get donePartial => done.withValues(alpha: 0.45);
+
   /// For a custom palette: the preset its picks were copied from. Null for
   /// built-in presets.
   final String? customFrom;
 
-  /// Blocks — the default, exactly the values in `docs/design/tokens.json`.
-  static const OrbitPalette blocks = OrbitPalette(
+  /// Mono — the default. Near-black greys only: no area colours, every block
+  /// role is `ink` and `done` is white (the `theme.doneColour` setting can
+  /// swap it for mint, amber or sky).
+  static final OrbitPalette mono = OrbitPalette.derived(
+    id: 'mono',
+    name: 'Mono',
+    ground: const Color(0xFF121214),
+    surface: const Color(0xFF1E1E22),
+    ink: const Color(0xFFF4F4F5),
+    muted: const Color(0xFFA1A1AA),
+    onBlock: const Color(0xFF141416),
+    habit: const Color(0xFFF4F4F5),
+    food: const Color(0xFFF4F4F5),
+    money: const Color(0xFFF4F4F5),
+    train: const Color(0xFFF4F4F5),
+    alert: const Color(0xFFFF8A7A),
+    surfaceNav: const Color(0xFF1B1B1F),
+    hairline: const Color(0xFF2A2A30),
+    surface2: const Color(0xFF26262B),
+    sheet: const Color(0xFF17171A),
+    text3: const Color(0xFF8B8B93),
+    disabled: const Color(0xFF52525B),
+    onAccent: const Color(0xFF141416),
+  );
+
+  /// Blocks — the original colourful look, exactly the values in
+  /// `docs/design/tokens.json` before the Mono redesign.
+  static final OrbitPalette blocks = OrbitPalette.derived(
     id: 'blocks',
     name: 'Blocks',
-    ground: Color(0xFF121214),
-    surface: Color(0xFF1E1E22),
-    surfaceNav: Color(0xFF1B1B1F),
-    hairline: Color(0xFF26262B),
-    ink: Color(0xFFF4F4F5),
-    muted: Color(0xFFA1A1AA),
-    onBlock: Color(0xFF141416),
-    habit: Color(0xFFC4B5FD),
-    habitMid: Color(0xFF8B7BD0),
-    habitLow: Color(0xFF5B4E8A),
-    food: Color(0xFFFDE68A),
-    money: Color(0xFF86EFAC),
-    train: Color(0xFF93C5FD),
-    alert: Color(0xFFFCA5A5),
-    blockTrack: Color(0x2E141416),
+    ground: const Color(0xFF121214),
+    surface: const Color(0xFF1E1E22),
+    ink: const Color(0xFFF4F4F5),
+    muted: const Color(0xFFA1A1AA),
+    onBlock: const Color(0xFF141416),
+    habit: const Color(0xFFC4B5FD),
+    food: const Color(0xFFFDE68A),
+    money: const Color(0xFF86EFAC),
+    train: const Color(0xFF93C5FD),
+    alert: const Color(0xFFFCA5A5),
+    surfaceNav: const Color(0xFF1B1B1F),
+    hairline: const Color(0xFF26262B),
+    habitMid: const Color(0xFF8B7BD0),
+    habitLow: const Color(0xFF5B4E8A),
   );
 
   /// Catppuccin Mocha (MIT, Copyright (c) 2021 Catppuccin).
@@ -199,8 +303,10 @@ class OrbitPalette {
     alert: const Color(0xFFFB5F4A), // bright red, lightened from #FB4934
   );
 
-  /// All built-in presets, in Appearance-screen order.
+  /// All built-in presets, in Appearance-screen order. Mono is the default
+  /// and comes first.
   static final List<OrbitPalette> presets = [
+    mono,
     blocks,
     catppuccin,
     tokyoNight,
@@ -313,7 +419,7 @@ class OrbitPalette {
   });
 
   /// Parses `theme.custom` JSON. Returns null on any invalid or missing
-  /// value, so the caller can fall back to Blocks.
+  /// value, so the caller can fall back to Mono.
   static OrbitPalette? fromJson(String raw) {
     try {
       final decoded = jsonDecode(raw);
@@ -360,7 +466,9 @@ class OrbitPalette {
       contrastRatio(ink, ground) >= 4.5 &&
       contrastRatio(ink, surface) >= 4.5 &&
       contrastRatio(muted, ground) >= 4.5 &&
-      contrastRatio(muted, surface) >= 4.5;
+      contrastRatio(muted, surface) >= 4.5 &&
+      contrastRatio(text3, ground) >= 4.5 &&
+      contrastRatio(text3, surface) >= 4.5;
 
   /// Roles whose text would be hard to read. 'ground' and 'surface' carry
   /// `ink`; 'ink' is checked against ground; every block role carries
@@ -400,10 +508,21 @@ class OrbitPalette {
           other.train == train &&
           other.alert == alert &&
           other.blockTrack == blockTrack &&
+          other.surface2 == surface2 &&
+          other.line == line &&
+          other.sheet == sheet &&
+          other.sheetEdge == sheetEdge &&
+          other.navEdge == navEdge &&
+          other.text2 == text2 &&
+          other.text3 == text3 &&
+          other.disabled == disabled &&
+          other.accent == accent &&
+          other.onAccent == onAccent &&
+          other.done == done &&
           other.customFrom == customFrom;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     name,
     ground,
@@ -421,8 +540,19 @@ class OrbitPalette {
     train,
     alert,
     blockTrack,
+    surface2,
+    line,
+    sheet,
+    sheetEdge,
+    navEdge,
+    text2,
+    text3,
+    disabled,
+    accent,
+    onAccent,
+    done,
     customFrom,
-  );
+  ]);
 
   /// Linear blend of two colours; [t] = 0 keeps [a], 1 keeps [b].
   static Color blend(Color a, Color b, double t) => Color.lerp(a, b, t)!;

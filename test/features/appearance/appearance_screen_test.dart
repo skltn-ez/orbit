@@ -7,8 +7,12 @@ import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/theme/orbit_palette.dart';
+import 'package:orbit/core/theme/orbit_radius.dart';
+import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/features/appearance/providers/appearance_providers.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
@@ -58,13 +62,16 @@ void main() {
         (widget.key! as ValueKey<String>).value.startsWith('theme-card-'),
   );
 
-  testWidgets('shows five presets and the Custom card', (tester) async {
+  testWidgets('shows six presets and the Custom card, Mono first', (
+    tester,
+  ) async {
     await pumpAppearance(tester);
 
     expect(find.text('Appearance'), findsWidgets);
     expect(find.text('Colour theme'), findsOneWidget);
-    expect(themeCards(), findsNWidgets(6));
+    expect(themeCards(), findsNWidgets(7));
     for (final id in [
+      'mono',
       'blocks',
       'catppuccin',
       'tokyo-night',
@@ -74,6 +81,7 @@ void main() {
     ]) {
       expect(find.byKey(Key('theme-card-$id')), findsOneWidget);
     }
+    expect(find.text('Mono'), findsOneWidget);
     expect(find.text('Nord'), findsOneWidget);
 
     await disposeApp(tester);
@@ -83,7 +91,7 @@ void main() {
     await pumpAppearance(tester);
     expect(
       tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
-      OrbitPalette.blocks.ground,
+      OrbitPalette.mono.ground,
     );
 
     await tester.tap(find.byKey(const Key('theme-card-nord')));
@@ -202,7 +210,7 @@ void main() {
     final custom = (await db.select(db.appSettings).get())
         .where((r) => r.key == 'theme.custom')
         .single;
-    expect(OrbitPalette.fromJson(custom.value)?.ground, OrbitPalette.blocks.ground);
+    expect(OrbitPalette.fromJson(custom.value)?.ground, OrbitPalette.mono.ground);
 
     await disposeApp(tester);
   });
@@ -229,7 +237,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(themeCards(), findsNWidgets(6));
+    expect(themeCards(), findsNWidgets(7));
 
     // Custom sheet.
     await tester.tap(find.byKey(const Key('theme-card-custom')));
@@ -242,6 +250,69 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('hex-field')), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('each done-colour swatch writes theme.doneColour', (
+    tester,
+  ) async {
+    await pumpAppearance(tester);
+
+    // Absent key: the theme's own default (Mono = white).
+    var colors = Theme.of(
+      tester.element(find.byType(Scaffold).last),
+    ).extension<OrbitColors>()!;
+    expect(colors.done, orbitDoneColours['white']);
+
+    for (final key in ['mint', 'amber', 'sky', 'white']) {
+      await tester.tap(find.byKey(Key('done-colour-$key')));
+      await tester.pumpAndSettle();
+
+      final row = (await db.select(db.appSettings).get())
+          .where((r) => r.key == themeDoneColourKey)
+          .single;
+      expect(row.value, key);
+      colors = Theme.of(
+        tester.element(find.byType(Scaffold).last),
+      ).extension<OrbitColors>()!;
+      expect(colors.done, orbitDoneColours[key]);
+      expect(colors.donePartial.a, closeTo(0.45, 0.01));
+    }
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('Corners Soft writes theme.corners and changes radii', (
+    tester,
+  ) async {
+    await pumpAppearance(tester);
+
+    var radius = Theme.of(
+      tester.element(find.byType(Scaffold).last),
+    ).extension<OrbitRadius>()!;
+    expect(radius.card, OrbitRadius.standard.card);
+
+    await tester.tap(find.text('Soft'));
+    await tester.pumpAndSettle();
+
+    final row = (await db.select(db.appSettings).get())
+        .where((r) => r.key == themeCornersKey)
+        .single;
+    expect(row.value, 'soft');
+    radius = Theme.of(
+      tester.element(find.byType(Scaffold).last),
+    ).extension<OrbitRadius>()!;
+    expect(radius.card, OrbitRadius.soft.card);
+    // The five legacy radii never change.
+    expect(radius.radiusLg, OrbitRadius.standard.radiusLg);
+
+    await tester.tap(find.text('Tight'));
+    await tester.pumpAndSettle();
+    radius = Theme.of(
+      tester.element(find.byType(Scaffold).last),
+    ).extension<OrbitRadius>()!;
+    expect(radius.card, OrbitRadius.standard.card);
 
     await disposeApp(tester);
   });

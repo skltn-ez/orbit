@@ -29,9 +29,10 @@ enum OrbitTab {
       };
 }
 
-/// Orbit's floating nav bar: 68px tall, `surface-nav` fill, `hairline`
-/// border, `radius-lg`. The active tab shows a `habit` pill with `on-block`
-/// icon and label; inactive tabs are `muted`.
+/// Orbit's floating nav bar: 68px tall, `surface-nav` fill, `nav-edge`
+/// border, `nav-pill` squircle. The active tab shows a `habit` pill
+/// (`nav-item` squircle) with `on-block` icon and label; inactive tabs are
+/// `muted`.
 ///
 /// Press-and-drag previews tabs live: the highlighted slot is the tab
 /// directly under the finger's x position (absolute position, not a swipe
@@ -153,15 +154,17 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
           onHorizontalDragUpdate: _onDragUpdate,
           onHorizontalDragEnd: _onDragEnd,
           onHorizontalDragCancel: _onDragCancel,
-          child: Container(
-            height: OrbitNavBar.height,
-            decoration: BoxDecoration(
-              color: colors.surfaceNav,
-              borderRadius: BorderRadius.circular(radius.radiusLg),
-              border: Border.all(color: colors.hairline),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius.radiusLg),
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.circular(radius.navPill),
+            child: Container(
+              height: OrbitNavBar.height,
+              decoration: ShapeDecoration(
+                color: colors.surfaceNav,
+                shape: orbitShape(
+                  radius.navPill,
+                  side: BorderSide(color: colors.navEdge),
+                ),
+              ),
               child: Stack(
                 children: [
                   // Selection pill — slides between tabs, follows the finger.
@@ -175,11 +178,9 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
                     bottom: space.space1,
                     width: pillWidth,
                     child: DecoratedBox(
-                      decoration: BoxDecoration(
+                      decoration: ShapeDecoration(
                         color: colors.habit,
-                        borderRadius: BorderRadius.circular(
-                          radius.radiusLg - space.space1,
-                        ),
+                        shape: orbitShape(radius.navItem),
                       ),
                     ),
                   ),

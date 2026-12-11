@@ -45,6 +45,7 @@ void main() {
 
     final number = tester.widget<Text>(find.text('1,800'));
     expect(number.style!.color, onBlock);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('Block without optional fields still lays out', (tester) async {
@@ -53,6 +54,7 @@ void main() {
     );
     expect(find.text('42'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('a live numberValue counts up instead of jumping', (
@@ -72,6 +74,7 @@ void main() {
     expect(find.byType(AnimatedNumber), findsOneWidget);
     expect(find.text('72%'), findsOneWidget);
     expect(find.text('ignored'), findsNothing);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }
 

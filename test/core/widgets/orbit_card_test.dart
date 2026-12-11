@@ -21,5 +21,6 @@ void main() {
     expect(find.text('Hello'), findsOneWidget);
     await tester.tap(find.text('Hello'));
     expect(tapped, 1);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

@@ -18,6 +18,11 @@ class OrbitApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = ref.watch(orbitPaletteProvider);
+    final appearance = ref.watch(appearanceProvider).value;
+    final doneColour = appearance?.doneColour == null
+        ? null
+        : orbitDoneColours[appearance!.doneColour];
+    final softCorners = appearance?.corners == 'soft';
     // MaterialApp installs its own MediaQuery, so read the platform flag as
     // the fallback: reduce motion must also make the theme switch instant.
     final reduceMotion =
@@ -36,7 +41,11 @@ class OrbitApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Orbit',
       debugShowCheckedModeBanner: false,
-      theme: buildOrbitTheme(palette),
+      theme: buildOrbitTheme(
+        palette,
+        doneColour,
+        softCorners,
+      ),
       themeAnimationDuration: reduceMotion
           ? Duration.zero
           : OrbitMotion.normal,
