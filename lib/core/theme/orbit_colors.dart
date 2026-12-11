@@ -38,6 +38,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     required this.accent,
     required this.onAccent,
     required this.done,
+    this.flatBlocks = false,
   });
 
   /// Copies every colour from [palette]. [done] overrides the palette's own
@@ -71,6 +72,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
         accent: palette.accent,
         onAccent: palette.onAccent,
         done: done ?? palette.done,
+        flatBlocks: palette.flatBlocks,
       );
 
   /// App background behind every screen.
@@ -154,6 +156,23 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
   /// [done] at 45% alpha — partial progress.
   Color get donePartial => done.withValues(alpha: 0.45);
 
+  /// True in Mono only: area blocks are flat `surface` cards with `ink`
+  /// text. See [OrbitPalette.flatBlocks].
+  final bool flatBlocks;
+
+  /// Fill for a card or hero background that carries text. [role] is an area
+  /// colour (habit, food, money, train, alert). In Mono every role except
+  /// alert becomes `surface`; alert keeps its coral fill.
+  Color blockFill(Color role) => flatBlocks && role != alert ? surface : role;
+
+  /// Text and icon colour on a [blockFill] of [role]. Mono uses `ink` on
+  /// flat blocks and `onAccent` on the coral alert fill; other themes use
+  /// `onBlock`.
+  Color onBlockFill(Color role) {
+    if (!flatBlocks) return onBlock;
+    return role == alert ? onAccent : ink;
+  }
+
   /// Raw token name → colour. Keys match `tokens.json` exactly. These are the
   /// Mono (default theme) values.
   static const Map<String, Color> tokenValues = {
@@ -220,7 +239,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
           other.disabled == disabled &&
           other.accent == accent &&
           other.onAccent == onAccent &&
-          other.done == done;
+          other.done == done &&
+          other.flatBlocks == flatBlocks;
 
   @override
   int get hashCode => Object.hashAll([
@@ -250,6 +270,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     accent,
     onAccent,
     done,
+    flatBlocks,
   ]);
 
   @override
@@ -280,8 +301,10 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     Color? accent,
     Color? onAccent,
     Color? done,
+    bool? flatBlocks,
   }) {
     return OrbitColors(
+      flatBlocks: flatBlocks ?? this.flatBlocks,
       ground: ground ?? this.ground,
       surface: surface ?? this.surface,
       surfaceNav: surfaceNav ?? this.surfaceNav,
@@ -341,6 +364,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       accent: Color.lerp(accent, other.accent, t)!,
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       done: Color.lerp(done, other.done, t)!,
+      flatBlocks: t < 0.5 ? flatBlocks : other.flatBlocks,
     );
   }
 }

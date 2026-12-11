@@ -59,6 +59,7 @@ class OrbitPalette {
     required this.onAccent,
     required this.done,
     this.customFrom,
+    this.flatBlocks = false,
   });
 
   /// Builds a palette from the base picks and derives the rest.
@@ -91,10 +92,12 @@ class OrbitPalette {
     Color? onAccent,
     Color? done,
     String? customFrom,
+    bool flatBlocks = false,
   }) {
     final resolvedSurfaceNav = surfaceNav ?? blend(ground, surface, 0.75);
     final resolvedHairline = hairline ?? blend(surface, ink, 0.04);
     final resolvedSurface2 = surface2 ?? blend(surface, ink, 0.06);
+    final resolvedDone = done ?? habit;
     return OrbitPalette(
       id: id,
       name: name,
@@ -106,8 +109,8 @@ class OrbitPalette {
       muted: muted,
       onBlock: onBlock,
       habit: habit,
-      habitMid: habitMid ?? blend(habit, ground, 0.35),
-      habitLow: habitLow ?? blend(habit, ground, 0.60),
+      habitMid: habitMid ?? blend(resolvedDone, ground, 0.35),
+      habitLow: habitLow ?? blend(resolvedDone, ground, 0.60),
       food: food,
       money: money,
       train: train,
@@ -123,8 +126,9 @@ class OrbitPalette {
       disabled: disabled ?? blend(muted, ground, 0.5),
       accent: accent ?? ink,
       onAccent: onAccent ?? ground,
-      done: done ?? habit,
+      done: resolvedDone,
       customFrom: customFrom,
+      flatBlocks: flatBlocks,
     );
   }
 
@@ -190,6 +194,11 @@ class OrbitPalette {
   /// built-in presets.
   final String? customFrom;
 
+  /// True only for Mono: area blocks (habit, food, money, train) paint as
+  /// `surface` with `ink` text, so no white block shows on a tab that is not
+  /// restyled yet. Alert keeps its coral fill. Never stored in custom JSON.
+  final bool flatBlocks;
+
   /// Mono — the default. Near-black greys only: no area colours, every block
   /// role is `ink` and `done` is white (the `theme.doneColour` setting can
   /// swap it for mint, amber or sky).
@@ -213,6 +222,7 @@ class OrbitPalette {
     text3: const Color(0xFF8B8B93),
     disabled: const Color(0xFF52525B),
     onAccent: const Color(0xFF141416),
+    flatBlocks: true,
   );
 
   /// Blocks — the original colourful look, exactly the values in
@@ -519,7 +529,8 @@ class OrbitPalette {
           other.accent == accent &&
           other.onAccent == onAccent &&
           other.done == done &&
-          other.customFrom == customFrom;
+          other.customFrom == customFrom &&
+          other.flatBlocks == flatBlocks;
 
   @override
   int get hashCode => Object.hashAll([
@@ -552,6 +563,7 @@ class OrbitPalette {
     onAccent,
     done,
     customFrom,
+    flatBlocks,
   ]);
 
   /// Linear blend of two colours; [t] = 0 keeps [a], 1 keeps [b].
