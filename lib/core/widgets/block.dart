@@ -98,10 +98,7 @@ class Block extends StatelessWidget {
               style: text.blockNumber.copyWith(color: on),
             )
           else
-            Text(
-              number!,
-              style: text.blockNumber.copyWith(color: on),
-            ),
+            Text(number!, style: text.blockNumber.copyWith(color: on)),
           if (caption != null) ...[
             SizedBox(height: space.space1),
             Text(
@@ -116,7 +113,9 @@ class Block extends StatelessWidget {
             AnimatedProgressBar(
               value: progress!,
               color: on,
-              trackColor: colors.blockTrack,
+              // on at 18% == blockTrack for coloured blocks; stays visible
+              // on Mono's flat surface blocks too.
+              trackColor: on.withValues(alpha: 0.18),
               borderRadius: radius.radiusSm,
             ),
           ],

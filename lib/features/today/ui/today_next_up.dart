@@ -58,7 +58,9 @@ class TodayNextUpCard extends ConsumerWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: colors.blockTrack,
+                    color: colors
+                        .onBlockFill(colors.train)
+                        .withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(radius.radiusSm),
                   ),
                   child: Icon(
