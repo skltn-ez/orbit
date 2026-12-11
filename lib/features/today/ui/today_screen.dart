@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,9 +11,11 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/motion/orbit_motion.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/create_menu.dart';
 import '../../../core/widgets/orbit_header_button.dart';
+import '../../../app/shell_state.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../../fuel/ui/food_entry_sheet.dart';
 import '../../fuel/ui/weight_sheet.dart';
@@ -57,6 +60,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     super.dispose();
   }
 
+  /// Mirrors the scroll offset into [orbitTodayScrollOffset] and flips
+  /// [orbitCollapse] past [orbitCollapseThreshold]. Only the outer list
+  /// reports (`depth == 0`).
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    final pixels = notification.metrics.pixels;
+    orbitTodayScrollOffset.value = pixels;
+    final collapsed = pixels > orbitCollapseThreshold ? 1.0 : 0.0;
+    if (orbitCollapse.value != collapsed) {
+      orbitCollapse.value = collapsed;
+    }
+    return false;
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
@@ -87,175 +104,181 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
           child: Stack(
             children: [
               Positioned.fill(
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    space.space5,
-                    _restHeaderHeight(context),
-                    space.space5,
-                    // Clears the floating nav bar *and* the Create new button.
-                    EmptyTabScaffold.navBarReserve +
-                        AddFab.size +
-                        space.space4 +
-                        space.space3,
-                  ),
-                  children: [
-                    // ---- update available (hidden unless a newer release) ----
-                    const UpdateBanner(),
-                    SizedBox(height: space.space3),
-
-                    // ---- lilac hero ----
-                    heroAsync.when(
-                      loading: () => const SizedBox.shrink(),
-                      error: (e, _) => Text('$e'),
-                      data: (hero) => TodayHeroCard(
-                        hero: hero,
-                        today: today,
-                        onAddHabit: () => context.push('/habit/new'),
-                      ),
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onScrollNotification,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      space.space5,
+                      _restHeaderHeight(context),
+                      space.space5,
+                      // Clears the floating nav bar *and* the Create new button.
+                      EmptyTabScaffold.navBarReserve +
+                          AddFab.size +
+                          space.space4 +
+                          space.space3,
                     ),
-                    SizedBox(height: space.space3),
+                    children: [
+                      // ---- update available (hidden unless a newer release) ----
+                      const UpdateBanner(),
+                      SizedBox(height: space.space3),
 
-                    // ---- area glance (Fuel / Wallet) ----
-                    const TodayGlanceRow(),
+                      // ---- lilac hero ----
+                      heroAsync.when(
+                        loading: () => const SizedBox.shrink(),
+                        error: (e, _) => Text('$e'),
+                        data: (hero) => TodayHeroCard(
+                          hero: hero,
+                          today: today,
+                          onAddHabit: () => context.push('/habit/new'),
+                        ),
+                      ),
+                      SizedBox(height: space.space3),
 
-                    // ---- next up (hidden when the day is clear) ----
-                    const TodayNextUpCard(),
-                    SizedBox(height: space.space4),
+                      // ---- area glance (Fuel / Wallet) ----
+                      const TodayGlanceRow(),
 
-                    // ---- habits ----
-                    Padding(
-                      padding: EdgeInsets.only(bottom: space.space2),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Habits',
-                              style: text.rowTitle.copyWith(
-                                color: colors.ink,
-                                fontWeight: FontWeight.w800,
+                      // ---- next up (hidden when the day is clear) ----
+                      const TodayNextUpCard(),
+                      SizedBox(height: space.space4),
+
+                      // ---- habits ----
+                      Padding(
+                        padding: EdgeInsets.only(bottom: space.space2),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Habits',
+                                style: text.rowTitle.copyWith(
+                                  color: colors.ink,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
-                          ),
-                          _ManageButton(),
-                        ],
-                      ),
-                    ),
-                    boardAsync.when(
-                      loading: () => const SizedBox.shrink(),
-                      error: (e, _) => Text('$e'),
-                      data: (board) {
-                        if (board.scheduled.isEmpty &&
-                            board.unscheduled.isEmpty &&
-                            board.paused.isEmpty &&
-                            !hasArchived) {
-                          return const SizedBox.shrink();
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final habit in board.scheduled)
-                              HabitTile(
-                                habit: habit,
-                                day: today,
-                                log: board.logsByHabit[habit.id],
-                              ),
-                            if (board.unscheduled.isNotEmpty) ...[
-                              InkWell(
-                                onTap: () => setState(
-                                  () => _showUnscheduled = !_showUnscheduled,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  context.orbitRadius.radiusSm,
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    vertical: space.space2,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        _showUnscheduled
-                                            ? LucideIcons.chevronDown
-                                            : LucideIcons.chevronRight,
-                                        size: 18,
-                                        color: colors.muted,
-                                      ),
-                                      SizedBox(width: space.space2),
-                                      Text(
-                                        'Not scheduled today (${board.unscheduled.length})',
-                                        style: text.caption.copyWith(
-                                          color: colors.muted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (_showUnscheduled)
-                                for (final habit in board.unscheduled)
-                                  HabitTile(
-                                    habit: habit,
-                                    day: today,
-                                    log: board.logsByHabit[habit.id],
-                                  ),
-                            ],
-                            if (board.paused.isNotEmpty) ...[
-                              InkWell(
-                                onTap: () =>
-                                    setState(() => _showPaused = !_showPaused),
-                                borderRadius: BorderRadius.circular(
-                                  context.orbitRadius.radiusSm,
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    vertical: space.space2,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        _showPaused
-                                            ? LucideIcons.chevronDown
-                                            : LucideIcons.chevronRight,
-                                        size: 18,
-                                        color: colors.muted,
-                                      ),
-                                      SizedBox(width: space.space2),
-                                      Text(
-                                        'Paused (${board.paused.length})',
-                                        style: text.caption.copyWith(
-                                          color: colors.muted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (_showPaused)
-                                for (final habit in board.paused)
-                                  HabitTile(
-                                    habit: habit,
-                                    day: today,
-                                    log: board.logsByHabit[habit.id],
-                                    paused: true,
-                                  ),
-                            ],
+                            _ManageButton(),
                           ],
-                        );
-                      },
-                    ),
-                    SizedBox(height: space.space6),
+                        ),
+                      ),
+                      boardAsync.when(
+                        loading: () => const SizedBox.shrink(),
+                        error: (e, _) => Text('$e'),
+                        data: (board) {
+                          if (board.scheduled.isEmpty &&
+                              board.unscheduled.isEmpty &&
+                              board.paused.isEmpty &&
+                              !hasArchived) {
+                            return const SizedBox.shrink();
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final habit in board.scheduled)
+                                HabitTile(
+                                  habit: habit,
+                                  day: today,
+                                  log: board.logsByHabit[habit.id],
+                                ),
+                              if (board.unscheduled.isNotEmpty) ...[
+                                InkWell(
+                                  onTap: () => setState(
+                                    () => _showUnscheduled = !_showUnscheduled,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    context.orbitRadius.radiusSm,
+                                  ),
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: space.space2,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          _showUnscheduled
+                                              ? LucideIcons.chevronDown
+                                              : LucideIcons.chevronRight,
+                                          size: 18,
+                                          color: colors.muted,
+                                        ),
+                                        SizedBox(width: space.space2),
+                                        Text(
+                                          'Not scheduled today (${board.unscheduled.length})',
+                                          style: text.caption.copyWith(
+                                            color: colors.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (_showUnscheduled)
+                                  for (final habit in board.unscheduled)
+                                    HabitTile(
+                                      habit: habit,
+                                      day: today,
+                                      log: board.logsByHabit[habit.id],
+                                    ),
+                              ],
+                              if (board.paused.isNotEmpty) ...[
+                                InkWell(
+                                  onTap: () => setState(
+                                    () => _showPaused = !_showPaused,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    context.orbitRadius.radiusSm,
+                                  ),
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: space.space2,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          _showPaused
+                                              ? LucideIcons.chevronDown
+                                              : LucideIcons.chevronRight,
+                                          size: 18,
+                                          color: colors.muted,
+                                        ),
+                                        SizedBox(width: space.space2),
+                                        Text(
+                                          'Paused (${board.paused.length})',
+                                          style: text.caption.copyWith(
+                                            color: colors.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (_showPaused)
+                                  for (final habit in board.paused)
+                                    HabitTile(
+                                      habit: habit,
+                                      day: today,
+                                      log: board.logsByHabit[habit.id],
+                                      paused: true,
+                                    ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                      SizedBox(height: space.space6),
 
-                    // ---- to-dos (docs/phase8/SPEC.md) ----
-                    TodosSection(today: today),
-                  ],
+                      // ---- to-dos (docs/phase8/SPEC.md) ----
+                      TodosSection(today: today),
+                    ],
+                  ),
                 ),
               ),
+              // ---- collapsed-only blur fade behind the header ----
+              const Positioned(top: 0, left: 0, right: 0, child: _HeaderFade()),
               // ---- sticky header: date + title + settings ----
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: _RestHeader(today: today),
+                child: _TodayHeader(today: today),
               ),
             ],
           ),
@@ -346,10 +369,14 @@ String _dateLine(String dayKey) {
       '${months[wall.month - 1]}';
 }
 
-/// Scaled line height of [style] at the current text scale.
+/// Scaled line height of [style] at the current text scale, rounded up the
+/// way RenderParagraph rounds it — the header boxes are fixed-height, so an
+/// underestimate by a fraction of a pixel overflows the Column inside.
 double _lineHeight(BuildContext context, TextStyle style) {
   final scaler = MediaQuery.textScalerOf(context);
-  return scaler.scale((style.fontSize ?? 12) * (style.height ?? 1));
+  return scaler
+      .scale((style.fontSize ?? 12) * (style.height ?? 1))
+      .ceilToDouble();
 }
 
 /// Height of the rest header: vertical padding, the tallest of the 48dp
@@ -416,6 +443,192 @@ class _RestHeader extends StatelessWidget {
           Text('Today', style: text.tabTitle.copyWith(color: colors.ink)),
         ],
       ),
+    );
+  }
+}
+
+/// Height of the collapsed header: vertical padding and the tallest of the
+/// 48dp button and the compact title.
+double _compactHeaderHeight(BuildContext context) {
+  final space = context.orbitSpace;
+  final text = context.orbitText;
+  final row = math.max(
+    OrbitHeaderButton.size,
+    _lineHeight(context, text.compactTitle),
+  );
+  return space.space4 + row + space.space3;
+}
+
+/// The sticky Today header. Crossfades between the rest layout (date +
+/// title) and the collapsed one-row layout as [orbitCollapse] animates;
+/// the box keeps the rest height so nothing below it moves.
+class _TodayHeader extends StatelessWidget {
+  const _TodayHeader({required this.today});
+
+  /// Kathmandu day key shown in the rest layout's date line.
+  final String today;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    return ValueListenableBuilder<double>(
+      valueListenable: orbitCollapse,
+      builder: (context, collapse, _) {
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: collapse > 0.5 ? 1 : 0),
+          duration: OrbitMotion.of(context),
+          curve: OrbitMotion.curve,
+          builder: (context, t, _) {
+            return SizedBox(
+              height: _restHeaderHeight(context),
+              child: Stack(
+                children: [
+                  // Opaque ground at rest; fades out so the blur shows.
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(
+                        color: colors.ground.withValues(alpha: 1 - t),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: 1 - t,
+                      child: IgnorePointer(
+                        ignoring: t > 0.5,
+                        child: ExcludeSemantics(
+                          excluding: t > 0.5,
+                          child: _RestHeader(today: today),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Opacity(
+                      opacity: t,
+                      child: IgnorePointer(
+                        ignoring: t < 0.5,
+                        child: ExcludeSemantics(
+                          excluding: t < 0.5,
+                          child: _CompactHeader(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// The collapsed header: "Today" (`compactTitle`) with the same buttons.
+class _CompactHeader extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        space.space5,
+        space.space4,
+        space.space5,
+        space.space3,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Today',
+              style: text.compactTitle.copyWith(color: colors.ink),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          SizedBox(width: space.space2),
+          OrbitHeaderButton(
+            key: const Key('today-settings-compact'),
+            icon: LucideIcons.settings,
+            label: 'Settings',
+            onTap: () => context.push('/settings'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Floating blur + ground fade shown only while the header is collapsed:
+/// `BackdropFilter` masked by a gradient that runs from `ground` to
+/// transparent over the header height plus a short tail below it.
+class _HeaderFade extends StatelessWidget {
+  const _HeaderFade();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    return ValueListenableBuilder<double>(
+      valueListenable: orbitCollapse,
+      builder: (context, collapse, _) {
+        return AnimatedOpacity(
+          opacity: collapse,
+          duration: OrbitMotion.of(context),
+          curve: OrbitMotion.curve,
+          child: IgnorePointer(
+            child: SizedBox(
+              height: _compactHeaderHeight(context) + 36,
+              width: double.infinity,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            colors.ground.withValues(alpha: 0.92),
+                            colors.ground.withValues(alpha: 0.7),
+                            colors.ground.withValues(alpha: 0),
+                          ],
+                          stops: const [0, 0.55, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (bounds) => const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white,
+                          Colors.white,
+                          Colors.transparent,
+                        ],
+                        stops: [0, 0.55, 1],
+                      ).createShader(bounds),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
