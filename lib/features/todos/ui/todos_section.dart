@@ -237,7 +237,7 @@ class _CardFooter extends StatelessWidget {
     final caption = text.caption;
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: space.space4),
         child: Row(
@@ -249,7 +249,9 @@ class _CardFooter extends StatelessWidget {
                 key: const Key('todo-see-all'),
                 onTap: onToggle,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minHeight: kMinInteractiveDimension,
+                  ),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -334,7 +336,9 @@ class _TodoRow extends StatelessWidget {
         onTap: onToggle,
         onLongPress: onEdit,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: space.space4,
