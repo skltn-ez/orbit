@@ -7,6 +7,7 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/plan/data/plan_repository.dart';
+import 'package:orbit/features/plan/ui/plan_next_up.dart';
 import 'package:orbit/features/plan/ui/plan_screen.dart';
 import '../../helpers/orbit_test_harness.dart';
 
@@ -33,20 +34,19 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  List<Override> overrides() => [
+  /// [at] moves the fixed clock (default: [fixedInstant]).
+  List<Override> overrides([DateTime? at]) => [
     appDatabaseProvider.overrideWithValue(db),
-    clockProvider.overrideWithValue(() => fixedInstant),
+    clockProvider.overrideWithValue(() => at ?? fixedInstant),
   ];
 
   /// 24-hour clock everywhere so the time-picker test does not depend on the
   /// AM/PM selector or the host locale.
-  Widget app(Widget home) => ProviderScope(
-    overrides: overrides(),
+  Widget app(Widget home, [DateTime? at]) => ProviderScope(
+    overrides: overrides(at),
     child: MaterialApp(
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(alwaysUse24HourFormat: true),
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
         child: child!,
       ),
       home: Scaffold(body: home),
@@ -54,12 +54,12 @@ void main() {
   );
 
   /// A tall surface so the add/edit sheet fits without scrolling.
-  Future<void> pumpPlan(WidgetTester tester) async {
+  Future<void> pumpPlan(WidgetTester tester, {DateTime? at}) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(app(const PlanScreen()));
+    await tester.pumpWidget(app(const PlanScreen(), at));
     await tester.pumpAndSettle();
   }
 
@@ -69,6 +69,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(() => db.close());
   }
+
+  /// Text inside the Day timeline. The Next up hero above it repeats the next
+  /// block's name and time, so timeline rows are found through their list.
+  Finder inTimeline(String text) => find.descendant(
+    of: find.byKey(const Key('plan-day-list')),
+    matching: find.text(text),
+  );
 
   Future<void> openSheet(WidgetTester tester) async {
     await tester.tap(find.byIcon(LucideIcons.plus));
@@ -132,21 +139,19 @@ void main() {
     ) async {
       await pumpPlan(tester);
 
-      expect(find.text('No classes or sessions yet.'), findsOneWidget);
-      expect(find.text('Add your first class'), findsOneWidget);
+      expect(find.text('Nothing scheduled'), findsOneWidget);
+      expect(find.text('Tap + to add a class or session'), findsOneWidget);
       expect(find.text('Nothing left today'), findsOneWidget);
       expect(find.text('Today'), findsWidgets);
       await disposeApp(tester);
     });
 
-    testWidgets('week segment shows "Nothing planned" for an empty week', (
-      tester,
-    ) async {
+    testWidgets('week segment shows "Free" for an empty week', (tester) async {
       await pumpPlan(tester);
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nothing planned'), findsNWidgets(7));
+      expect(find.text('Free'), findsNWidgets(7));
       await disposeApp(tester);
     });
   });
@@ -167,18 +172,19 @@ void main() {
       await tapSave(tester);
 
       // Wednesday (today): shown.
-      expect(find.text('DBMS'), findsOneWidget);
+      expect(inTimeline('DBMS'), findsOneWidget);
       expect(find.text('Room 204'), findsOneWidget);
-      expect(find.text('09:00 – 10:00'), findsOneWidget);
+      expect(inTimeline('09:00'), findsOneWidget);
+      expect(inTimeline('10:00'), findsOneWidget);
       expect(find.text('Class'), findsOneWidget);
 
       // Thursday: not shown.
       await tapNextDay(tester);
-      expect(find.text('DBMS'), findsNothing);
+      expect(inTimeline('DBMS'), findsNothing);
 
       // Friday: shown again.
       await tapNextDay(tester);
-      expect(find.text('DBMS'), findsOneWidget);
+      expect(inTimeline('DBMS'), findsOneWidget);
 
       await disposeApp(tester);
     });
@@ -197,7 +203,8 @@ void main() {
 
       await tapSave(tester);
 
-      expect(find.text('08:30 – 10:15'), findsOneWidget);
+      expect(inTimeline('08:30'), findsOneWidget);
+      expect(inTimeline('10:15'), findsOneWidget);
       final rows = await plan.getItems();
       expect(rows.single.startMinute, 8 * 60 + 30);
       expect(rows.single.endMinute, 10 * 60 + 15);
@@ -221,7 +228,7 @@ void main() {
       await tapSave(tester);
 
       // The day row and the exam strip card both carry the name.
-      expect(find.text('Database exam'), findsNWidgets(2));
+      expect(inTimeline('Database exam'), findsNWidgets(2));
       expect(find.text('Upcoming exams'), findsOneWidget);
       // The strip card says "today · 09:00".
       expect(find.text('today · 09:00'), findsOneWidget);
@@ -229,7 +236,7 @@ void main() {
       // A one-off is not repeated tomorrow: the day list is empty again (the
       // exam strip still lists it, which is the point of the strip).
       await tapNextDay(tester);
-      expect(find.text('No classes or sessions yet.'), findsOneWidget);
+      expect(find.text('Nothing scheduled'), findsOneWidget);
 
       await disposeApp(tester);
     });
@@ -245,14 +252,14 @@ void main() {
         validUntil: today,
       );
       await pumpPlan(tester);
-      expect(find.text('Semester class'), findsOneWidget);
+      expect(inTimeline('Semester class'), findsOneWidget);
 
       await tapNextDay(tester);
-      expect(find.text('Semester class'), findsNothing);
+      expect(inTimeline('Semester class'), findsNothing);
       await tapPrevDay(tester);
-      expect(find.text('Semester class'), findsOneWidget);
+      expect(inTimeline('Semester class'), findsOneWidget);
       await tapPrevDay(tester);
-      expect(find.text('Semester class'), findsNothing);
+      expect(inTimeline('Semester class'), findsNothing);
 
       await disposeApp(tester);
     });
@@ -277,7 +284,7 @@ void main() {
       await tester.enterText(find.byKey(const Key('plan-name')), 'Overlap');
       await tapSave(tester);
 
-      expect(find.text('Overlap'), findsOneWidget);
+      expect(inTimeline('Overlap'), findsOneWidget);
       // Both rows now carry the warning marker.
       expect(find.byKey(const Key('plan-conflict-marker')), findsNWidgets(2));
       await disposeApp(tester);
@@ -298,7 +305,7 @@ void main() {
 
       await tester.enterText(find.byKey(const Key('plan-name')), 'Touching');
       await tapSave(tester);
-      expect(find.text('Touching'), findsOneWidget);
+      expect(inTimeline('Touching'), findsOneWidget);
       expect(find.byKey(const Key('plan-conflict-marker')), findsNothing);
       await disposeApp(tester);
     });
@@ -310,10 +317,7 @@ void main() {
       await openSheet(tester);
       await tapSave(tester);
 
-      expect(
-        find.text('Give it a name (max 40 characters).'),
-        findsOneWidget,
-      );
+      expect(find.text('Give it a name (max 40 characters).'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -345,15 +349,15 @@ void main() {
       );
       await pumpPlan(tester);
 
-      await tester.tap(find.text('DBMS'));
+      await tester.tap(inTimeline('DBMS'));
       await tester.pumpAndSettle();
       expect(find.text('Edit entry'), findsOneWidget);
 
       await tester.enterText(find.byKey(const Key('plan-name')), 'DBMS II');
       await tapSave(tester);
 
-      expect(find.text('DBMS II'), findsOneWidget);
-      expect(find.text('DBMS'), findsNothing);
+      expect(inTimeline('DBMS II'), findsOneWidget);
+      expect(inTimeline('DBMS'), findsNothing);
       await disposeApp(tester);
     });
 
@@ -369,17 +373,17 @@ void main() {
       );
       await pumpPlan(tester);
 
-      await tester.tap(find.text('DBMS'));
+      await tester.tap(inTimeline('DBMS'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('plan-delete')));
       await tester.pumpAndSettle();
 
-      expect(find.text('DBMS'), findsNothing);
+      expect(inTimeline('DBMS'), findsNothing);
       expect(find.text('DBMS removed'), findsOneWidget);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(find.text('DBMS'), findsOneWidget);
+      expect(inTimeline('DBMS'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -395,15 +399,15 @@ void main() {
       );
       await pumpPlan(tester);
 
-      await tester.tap(find.text('Dentist'));
+      await tester.tap(inTimeline('Dentist'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('plan-delete')));
       await tester.pumpAndSettle();
-      expect(find.text('Dentist'), findsNothing);
+      expect(inTimeline('Dentist'), findsNothing);
 
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(find.text('Dentist'), findsOneWidget);
+      expect(inTimeline('Dentist'), findsOneWidget);
       await disposeApp(tester);
     });
   });
@@ -430,33 +434,31 @@ void main() {
       await tester.tap(find.text('Fri 13'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('plan-week-day-$today')), findsNothing);
-      expect(find.text('Fri 13 Mar'), findsOneWidget);
+      expect(find.text('Fri 13'), findsOneWidget);
       expect(find.text('Gym'), findsOneWidget);
       await disposeApp(tester);
     });
 
-    testWidgets('date steppers walk days and Today jumps back', (
-      tester,
-    ) async {
+    testWidgets('date steppers walk days and Today jumps back', (tester) async {
       await pumpPlan(tester);
       expect(find.text('Today'), findsWidgets);
       // No Today jump button while already on today.
       expect(find.byKey(const Key('plan-today')), findsNothing);
 
       await tapNextDay(tester);
-      expect(find.text('Tomorrow'), findsOneWidget);
+      expect(find.text('Thu 12'), findsOneWidget);
       expect(find.byKey(const Key('plan-today')), findsOneWidget);
 
       await tapNextDay(tester);
-      expect(find.text('Fri 13 Mar'), findsOneWidget);
+      expect(find.text('Fri 13'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('plan-today')));
       await tester.pumpAndSettle();
-      expect(find.text('Tomorrow'), findsNothing);
+      expect(find.text('Thu 12'), findsNothing);
       expect(find.byKey(const Key('plan-today')), findsNothing);
 
       await tapPrevDay(tester);
-      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Tue 10'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -469,7 +471,7 @@ void main() {
       await tapNextDay(tester);
       expect(find.byKey(const Key('plan-week-day-$today')), findsNothing);
       expect(find.byKey(const Key('plan-week-day-2026-03-16')), findsOneWidget);
-      expect(find.text('16 – 22 Mar'), findsOneWidget);
+      expect(find.text('Mon 16'), findsOneWidget);
 
       await disposeApp(tester);
     });
@@ -509,27 +511,225 @@ void main() {
       );
       // No pumpAndSettle: the minute tick never settles. Pump a few frames
       // until the first drift emission reaches the card.
-      final assembly = find.text('Next up · Assembly 09:00');
+      final hero = find.byKey(const Key('plan-next-up'));
+      Finder inHero(String text) =>
+          find.descendant(of: hero, matching: find.text(text));
+      final assembly = inHero('Assembly');
       for (var i = 0; i < 20 && assembly.evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(assembly, findsOneWidget);
+      expect(inHero('Next up'), findsOneWidget);
+      expect(inHero('09:00 – 09:30'), findsOneWidget);
 
       // 09:05 NPT — Assembly is running; the card keeps it as "Now".
       now = DateTime.utc(2026, 3, 11, 3, 20);
       await tester.pump(const Duration(minutes: 1));
       await tester.pump(const Duration(minutes: 1));
-      expect(find.text('Now · Assembly until 09:30'), findsOneWidget);
+      expect(inHero('Now'), findsOneWidget);
+      expect(inHero('Assembly'), findsOneWidget);
 
       // 09:35 NPT — Assembly has ended; Gym is next.
       now = DateTime.utc(2026, 3, 11, 3, 50);
       await tester.pump(const Duration(minutes: 1));
       await tester.pump(const Duration(minutes: 1));
-      expect(find.text('Next up · Gym 18:15'), findsOneWidget);
+      expect(inHero('Next up'), findsOneWidget);
+      expect(inHero('Gym'), findsOneWidget);
+      expect(inHero('18:15 – 19:15'), findsOneWidget);
 
       // Unmount first so the provider disposes and cancels the tick timer,
       // then close the database (DECISIONS #21).
       await disposeApp(tester);
+    });
+  });
+
+  group('timeline at fixed times', () {
+    // 15:20 NPT on Wed 11 Mar = 09:35 UTC.
+    final at1520 = DateTime.utc(2026, 3, 11, 9, 35);
+
+    /// Data Structures ended, FYP meeting running, Gym next.
+    Future<void> addSampleDay() async {
+      await plan.addEvent(
+        name: 'Data Structures',
+        kind: 'class',
+        day: today,
+        startMinute: 420, // 07:00
+        endMinute: 510, // 08:30
+      );
+      await plan.addEvent(
+        name: 'FYP meeting',
+        kind: 'other',
+        day: today,
+        startMinute: 900, // 15:00
+        endMinute: 960, // 16:00
+      );
+      await plan.addEvent(
+        name: 'Gym',
+        kind: 'training',
+        day: today,
+        startMinute: 1095, // 18:15
+        endMinute: 1155, // 19:15
+      );
+    }
+
+    testWidgets('NOW line sits between the running block and the next one', (
+      tester,
+    ) async {
+      await addSampleDay();
+      await pumpPlan(tester, at: at1520);
+
+      final nowLine = find.byKey(const Key('plan-now-line'));
+      expect(nowLine, findsOneWidget);
+      expect(
+        find.descendant(of: nowLine, matching: find.text('15:20')),
+        findsOneWidget,
+      );
+      final fypTop = tester.getTopLeft(inTimeline('FYP meeting')).dy;
+      final nowTop = tester.getTopLeft(nowLine).dy;
+      final gymTop = tester.getTopLeft(inTimeline('Gym')).dy;
+      expect(nowTop, greaterThan(fypTop));
+      expect(nowTop, lessThan(gymTop));
+      // Only the running block carries the NOW pill.
+      expect(find.byKey(const Key('plan-now-pill')), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('ended blocks fade and the running block does not', (
+      tester,
+    ) async {
+      await addSampleDay();
+      await pumpPlan(tester, at: at1520);
+
+      double opacityOf(String name) {
+        final faded = find.ancestor(
+          of: inTimeline(name),
+          matching: find.byType(Opacity),
+        );
+        return faded.evaluate().isEmpty
+            ? 1
+            : tester.widget<Opacity>(faded.first).opacity;
+      }
+
+      expect(opacityOf('Data Structures'), closeTo(0.45, 1e-9));
+      expect(opacityOf('FYP meeting'), 1);
+      expect(opacityOf('Gym'), 1);
+      await disposeApp(tester);
+    });
+
+    testWidgets(
+      'countdown ring is half full 30 minutes before the next block',
+      (tester) async {
+        // 17:45 NPT = 12:00 UTC; Gym starts at 18:15.
+        await plan.addEvent(
+          name: 'Gym',
+          kind: 'training',
+          day: today,
+          startMinute: 1095,
+          endMinute: 1155,
+        );
+        await pumpPlan(tester, at: DateTime.utc(2026, 3, 11, 12));
+
+        final ring = tester.widget<PlanCountdownRing>(
+          find.byType(PlanCountdownRing),
+        );
+        expect(ring.fraction, closeTo(0.5, 1e-9));
+        final hero = find.byKey(const Key('plan-next-up'));
+        expect(
+          find.descendant(of: hero, matching: find.text('in')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: hero, matching: find.text('30m')),
+          findsOneWidget,
+        );
+        await disposeApp(tester);
+      },
+    );
+
+    testWidgets('next-up hero is shown on Today only', (tester) async {
+      await addSampleDay();
+      await pumpPlan(tester, at: at1520);
+      expect(find.byKey(const Key('plan-next-up')), findsOneWidget);
+
+      await tapNextDay(tester);
+      expect(find.text('Thu 12'), findsOneWidget);
+      expect(find.byKey(const Key('plan-next-up')), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('320 px wide at 1.3x text: day and week fit without overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await plan.addEvent(
+        name: 'Software Engineering exam with a very long name',
+        kind: 'exam',
+        day: today,
+        startMinute: 540,
+        endMinute: 780,
+        location: 'Hall A, ground floor, north wing',
+      );
+      await plan.addEvent(
+        name: 'Data Structures',
+        kind: 'class',
+        day: today,
+        startMinute: 420,
+        endMinute: 510,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: overrides(),
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: const Scaffold(body: PlanScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-next-up')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key('plan-week-day-$today')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await disposeApp(tester);
+    });
+  });
+
+  group('countdown ring fraction', () {
+    test('full 60 or more minutes out, half at 30, empty at the start', () {
+      double fraction(int nowMinute) => planCountdownFraction(
+        running: false,
+        startMinute: 1095,
+        endMinute: 1155,
+        nowMinute: nowMinute,
+      );
+
+      expect(fraction(1095 - 90), 1);
+      expect(fraction(1095 - 60), 1);
+      expect(fraction(1095 - 30), closeTo(0.5, 1e-9));
+      expect(fraction(1095), 0);
+    });
+
+    test('a running block fills with its elapsed share', () {
+      expect(
+        planCountdownFraction(
+          running: true,
+          startMinute: 540,
+          endMinute: 570,
+          nowMinute: 555,
+        ),
+        closeTo(0.5, 1e-9),
+      );
     });
   });
 }

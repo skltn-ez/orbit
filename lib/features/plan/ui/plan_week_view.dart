@@ -5,8 +5,12 @@ import '../../../core/theme/orbit_theme.dart';
 import '../providers/plan_providers.dart';
 import 'plan_format.dart';
 
-/// Week view: Monday→Sunday sections for the week containing [monday], each
-/// listing that day's occurrences. Tapping a section opens it in Day view.
+const double _pastOpacity = 0.45;
+const double _todayBorder = 1.5;
+const double _timeColumnWidth = 42;
+
+/// Week view: Monday→Sunday cards for the week containing [monday], each
+/// listing that day's blocks. Tapping a card opens that day in Day view.
 class PlanWeekView extends ConsumerWidget {
   const PlanWeekView({
     required this.monday,
@@ -28,6 +32,7 @@ class PlanWeekView extends ConsumerWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final weekAsync = ref.watch(weekPlanProvider(monday));
+    final nowMinute = ref.watch(planNowMinuteProvider);
 
     return weekAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -48,14 +53,15 @@ class PlanWeekView extends ConsumerWidget {
           padding: EdgeInsets.only(bottom: space.space4),
           children: [
             for (final day in days) ...[
-              _WeekDaySection(
+              _WeekDayCard(
                 day: day,
                 today: today,
+                nowMinute: nowMinute,
                 occurrences: byDay[day] ?? const [],
                 onSelectDay: onSelectDay,
                 onEdit: onEdit,
               ),
-              SizedBox(height: space.space2),
+              SizedBox(height: space.space3),
             ],
           ],
         );
@@ -64,10 +70,11 @@ class PlanWeekView extends ConsumerWidget {
   }
 }
 
-class _WeekDaySection extends StatelessWidget {
-  const _WeekDaySection({
+class _WeekDayCard extends StatelessWidget {
+  const _WeekDayCard({
     required this.day,
     required this.today,
+    required this.nowMinute,
     required this.occurrences,
     required this.onSelectDay,
     required this.onEdit,
@@ -75,6 +82,7 @@ class _WeekDaySection extends StatelessWidget {
 
   final String day;
   final String today;
+  final int nowMinute;
   final List<PlanOccurrence> occurrences;
   final ValueChanged<String> onSelectDay;
   final ValueChanged<PlanOccurrence> onEdit;
@@ -86,97 +94,163 @@ class _WeekDaySection extends StatelessWidget {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     final isToday = day == today;
+    final shape = orbitShape(
+      radius.card,
+      side: isToday
+          ? BorderSide(color: colors.line, width: _todayBorder)
+          : null,
+    );
 
     return Material(
       key: Key('plan-week-day-$day'),
       color: colors.surface,
-      borderRadius: BorderRadius.circular(radius.radiusMd),
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
+        customBorder: shape,
         onTap: () => onSelectDay(day),
-        borderRadius: BorderRadius.circular(radius.radiusMd),
         child: Padding(
-          padding: EdgeInsets.all(space.space3),
+          padding: EdgeInsets.all(space.space3 + space.space1),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 children: [
-                  Text(
-                    '${planWeekdayName(weekdayOf(day))} '
-                    '${day.substring(8)}',
-                    style: text.label.copyWith(
-                      color: isToday ? colors.train : colors.ink,
+                  Flexible(
+                    child: Text(
+                      planShortDay(day),
+                      style: text.rowTitle.copyWith(
+                        color: colors.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (isToday) ...[
                     SizedBox(width: space.space2),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: space.space2,
-                        vertical: space.space1 / 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.blockFill(colors.train),
-                        borderRadius: BorderRadius.circular(radius.radiusSm),
-                      ),
-                      child: Text(
-                        'Today',
-                        style: text.caption.copyWith(
-                          color: colors.onBlockFill(colors.train),
-                        ),
-                      ),
-                    ),
+                    const _TodayPill(),
                   ],
+                  const Spacer(),
+                  Flexible(
+                    child: Text(
+                      planItemCount(occurrences.length),
+                      style: text.caption.copyWith(color: colors.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ],
               ),
-              if (occurrences.isEmpty) ...[
-                SizedBox(height: space.space1),
-                Text(
-                  'Nothing planned',
-                  style: text.body.copyWith(color: colors.muted),
-                ),
-              ] else
+              if (occurrences.isEmpty)
+                Padding(
+                  padding: EdgeInsets.only(top: space.space1),
+                  child: Text(
+                    'Free',
+                    style: text.body.copyWith(color: colors.muted),
+                  ),
+                )
+              else
                 for (final occurrence in occurrences)
-                  InkWell(
-                    onTap: () => onEdit(occurrence),
-                    child: Padding(
-                      padding: EdgeInsets.only(top: space.space1),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 3,
-                            height: 16,
-                            decoration: BoxDecoration(
-                              color: colors.train,
-                              borderRadius: BorderRadius.circular(
-                                radius.radiusSm,
-                              ),
-                            ),
-                          ),
-                          SizedBox(width: space.space2),
-                          SizedBox(
-                            width: 48,
-                            child: Text(
-                              formatMinutes(occurrence.startMinute),
-                              style: text.caption.copyWith(color: colors.muted),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              occurrence.name,
-                              style: text.body.copyWith(color: colors.ink),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
+                  _WeekItemLine(
+                    occurrence: occurrence,
+                    state: planItemState(
+                      occurrence,
+                      today: today,
+                      nowMinute: nowMinute,
                     ),
+                    onTap: () => onEdit(occurrence),
                   ),
             ],
           ),
         ),
       ),
     );
+  }
+}
+
+class _TodayPill extends StatelessWidget {
+  const _TodayPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space2,
+        vertical: space.space1 / 2,
+      ),
+      decoration: BoxDecoration(
+        color: colors.ink,
+        borderRadius: BorderRadius.circular(radius.segment),
+      ),
+      child: Text(
+        'TODAY',
+        style: text.small.copyWith(
+          color: colors.onAccent,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+/// One block inside a week card: start time, then the name. Ended blocks
+/// (and every block on an earlier day) are faded.
+class _WeekItemLine extends StatelessWidget {
+  const _WeekItemLine({
+    required this.occurrence,
+    required this.state,
+    required this.onTap,
+  });
+
+  final PlanOccurrence occurrence;
+  final PlanItemState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+
+    final line = InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.only(top: space.space1 + space.space1 / 2),
+        child: Row(
+          children: [
+            SizedBox(
+              width: _timeColumnWidth,
+              child: Text(
+                formatMinutes(occurrence.startMinute),
+                style: text.label.copyWith(color: colors.muted),
+              ),
+            ),
+            SizedBox(width: space.space2),
+            Expanded(
+              child: Text(
+                occurrence.name,
+                style: text.label.copyWith(
+                  color: colors.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return state == PlanItemState.past
+        ? Opacity(opacity: _pastOpacity, child: line)
+        : line;
   }
 }

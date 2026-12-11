@@ -1,4 +1,4 @@
-import '../../habits/engine/habit_engine.dart' show addDays, weekdayOf;
+import '../../habits/engine/habit_engine.dart' show weekdayOf;
 import '../engine/plan_engine.dart';
 
 /// Display helpers for the Plan tab. Formatting only — every date/time
@@ -59,29 +59,13 @@ String planLongDate(String day, String today) {
   return y == ty ? base : '$base $y';
 }
 
-/// "Today" / "Tomorrow" / "Yesterday" / "Wed 11 Mar" — the Day header label.
-String planDayLabel(String day, String today) {
-  if (day == today) return 'Today';
-  if (day == addDays(today, 1)) return 'Tomorrow';
-  if (day == addDays(today, -1)) return 'Yesterday';
-  return planLongDate(day, today);
-}
+/// "Mon 7" — a day's short label (weekday and day number, no leading zero).
+String planShortDay(String day) =>
+    '${planWeekdayName(weekdayOf(day))} ${planDayNumber(day)}';
 
-/// "10 – 16 Mar" (or "23 Feb – 1 Mar", "29 Dec 2025 – 4 Jan 2026").
-String planWeekLabel(String monday, String today) {
-  final sunday = addDays(monday, 6);
-  final (my, mm, md) = _ymd(monday);
-  final (sy, sm, sd) = _ymd(sunday);
-  final (ty, _, _) = _ymd(today);
-  final endYear = sy == ty ? '' : ' $sy';
-  if (my == sy && mm == sm) {
-    return '$md – $sd ${_monthShort[sm - 1]}$endYear';
-  }
-  if (my == sy) {
-    return '$md ${_monthShort[mm - 1]} – $sd ${_monthShort[sm - 1]}$endYear';
-  }
-  return '$md ${_monthShort[mm - 1]} $my – $sd ${_monthShort[sm - 1]}$endYear';
-}
+/// "Today" or "Mon 7" — the Day view heading.
+String planDayHeading(String day, String today) =>
+    day == today ? 'Today' : planShortDay(day);
 
 /// "Class" / "Training" / "Exam" / "Other".
 String planKindLabel(PlanKind kind) => switch (kind) {
@@ -106,4 +90,79 @@ String planCountdown(int daysAhead) => switch (daysAhead) {
 ({int hour, int minute}) planTimeOfDay(int minute) {
   final clamped = minute.clamp(0, 1440);
   return (hour: clamped ~/ 60, minute: clamped % 60);
+}
+
+/// "Mo" … "Su", indexed by `weekdayOf(day) - 1`.
+const List<String> planWeekdayLetters = [
+  'Mo',
+  'Tu',
+  'We',
+  'Th',
+  'Fr',
+  'Sa',
+  'Su',
+];
+
+const List<String> _monthLong = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// "December 2026" — the Plan header month label for [day].
+String planMonthYear(String day) {
+  final (y, m, _) = _ymd(day);
+  return '${_monthLong[m - 1]} $y';
+}
+
+/// "7" for '2026-12-07' (no leading zero).
+String planDayNumber(String day) => int.parse(day.substring(8)).toString();
+
+/// "1 item" / "3 items" / "" for an empty day (the count is blank then).
+String planItemCount(int count) => switch (count) {
+  0 => '',
+  1 => '1 item',
+  _ => '$count items',
+};
+
+/// "2h 55m" / "45m" / "2h" — time left for the countdown ring.
+String planRemaining(int minutes) {
+  final hours = minutes ~/ 60;
+  final mins = minutes % 60;
+  if (hours == 0) return '${mins}m';
+  return mins == 0 ? '${hours}h' : '${hours}h ${mins}m';
+}
+
+/// How a block reads against the current minute on its own day.
+enum PlanItemState { past, live, upcoming }
+
+/// Past = ended (every block on an earlier day); live = running now (today
+/// only); upcoming = the rest. Day keys compare as text (YYYY-MM-DD).
+PlanItemState planItemState(
+  PlanOccurrence occurrence, {
+  required String today,
+  required int nowMinute,
+}) {
+  final order = occurrence.day.compareTo(today);
+  if (order < 0) return PlanItemState.past;
+  if (order > 0) return PlanItemState.upcoming;
+  if (occurrence.endMinute <= nowMinute) return PlanItemState.past;
+  if (occurrence.startMinute <= nowMinute) return PlanItemState.live;
+  return PlanItemState.upcoming;
+}
+
+/// Index where the NOW line goes in [occurrences] (in start order): before
+/// the first block that starts after [nowMinute], or at the end.
+int planNowSlot(List<PlanOccurrence> occurrences, int nowMinute) {
+  final index = occurrences.indexWhere((o) => o.startMinute > nowMinute);
+  return index < 0 ? occurrences.length : index;
 }
