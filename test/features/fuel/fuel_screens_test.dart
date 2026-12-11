@@ -212,6 +212,76 @@ void main() {
     });
   });
 
+  group('restyle states', () {
+    testWidgets('hero: on target within 10%, ring shows percent', (
+      tester,
+    ) async {
+      await profile.saveProfile(kcalTarget: 2000);
+      await fuel.addFoodEntry(day: today, meal: 'lunch', name: 'A', kcal: 1900);
+      await pumpFuel(tester);
+
+      expect(find.text('On target'), findsWidgets); // status + macro tile
+      expect(find.text('95%'), findsOneWidget);
+      expect(find.text('/ 2,000 kcal'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('hero: left and macro totals from logged entries', (
+      tester,
+    ) async {
+      await profile.saveProfile(kcalTarget: 2000);
+      await fuel.addFoodEntry(
+        day: today,
+        meal: 'breakfast',
+        name: 'Poha',
+        kcal: 420,
+        proteinG: 12,
+        carbsG: 62,
+        fatG: 14,
+      );
+      await fuel.addFoodEntry(
+        day: today,
+        meal: 'lunch',
+        name: 'Dal',
+        kcal: 610,
+        proteinG: 38,
+        carbsG: 78.5,
+        fatG: 16,
+      );
+      await pumpFuel(tester);
+
+      expect(find.text('1,030 kcal'), findsNothing); // no such label
+      expect(find.text('970 kcal left'), findsOneWidget);
+      expect(find.text('50 g / 100 g'), findsNothing); // no protein target set
+      expect(find.text('50 g'), findsOneWidget); // protein total
+      expect(find.text('140.5 g'), findsOneWidget); // carbs
+      expect(find.text('30 g'), findsOneWidget); // fat
+      await disposeApp(tester);
+    });
+
+    testWidgets('meal Add row opens the food sheet', (tester) async {
+      await pumpFuel(tester);
+      await revealMeals(tester);
+      await tester.tap(find.text('Add dinner'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add food'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('meal Add row is at least 48 px tall', (tester) async {
+      await pumpFuel(tester);
+      await revealMeals(tester);
+      final size = tester.getSize(
+        find.ancestor(
+          of: find.text('Add dinner'),
+          matching: find.byType(InkWell),
+        ).first,
+      );
+      expect(size.height, greaterThanOrEqualTo(48));
+      await disposeApp(tester);
+    });
+  });
+
   group('7-day strip', () {
     Color cellColor(WidgetTester tester, int i) {
       final box = tester.widget<DecoratedBox>(
@@ -314,6 +384,14 @@ void main() {
       expect(find.textContaining('between 20 and 300'), findsOneWidget);
       await disposeApp(tester);
     });
+
+    testWidgets('weight card tap opens weight history', (tester) async {
+      await pumpAppOnFuel(tester);
+      await tester.tap(find.text('Weight').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Last 30 days'), findsOneWidget);
+      await disposeApp(tester);
+    });
   });
 
   group('weight history screen', () {
@@ -336,6 +414,92 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WeightChart), findsOneWidget);
       expect(find.text('70.0 kg'), findsWidgets);
+      await disposeApp(tester);
+    });
+  });
+
+  group('history filters and layout', () {
+    /// 320 px wide, 1.3x text. Overflow fails a test on its own.
+    Future<void> pumpAt320(WidgetTester tester, Widget home) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: overrides(),
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(1.3),
+                ),
+                child: home,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('30 / 90 / All change the range', (tester) async {
+      await fuel.upsertWeightEntry(day: today, weightGrams: 70000);
+      await fuel.upsertWeightEntry(day: '2026-03-01', weightGrams: 71000);
+      await fuel.upsertWeightEntry(day: '2025-12-01', weightGrams: 80000);
+      await tester.pumpWidget(app(const WeightScreen()));
+      await tester.pumpAndSettle();
+
+      // 30 days: the December weigh-in is outside the window.
+      expect(find.text('Low 70.0 kg'), findsOneWidget);
+      expect(find.text('High 71.0 kg'), findsOneWidget);
+
+      await tester.tap(find.text('90 days'));
+      await tester.pumpAndSettle();
+      expect(find.text('Last 90 days'), findsOneWidget);
+      expect(find.text('High 71.0 kg'), findsOneWidget);
+
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+      expect(find.text('All time'), findsOneWidget);
+      expect(find.text('High 80.0 kg'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('history chart draws the 7-day average legend', (
+      tester,
+    ) async {
+      await fuel.upsertWeightEntry(day: today, weightGrams: 70000);
+      await tester.pumpWidget(app(const WeightScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('7-day average'), findsOneWidget);
+      expect(find.text('Daily'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('fuel tab fits 320 px at 1.3x text', (tester) async {
+      await profile.saveProfile(kcalTarget: 2000);
+      await fuel.addFoodEntry(
+        day: today,
+        meal: 'breakfast',
+        name: 'Poha with peanuts and extra spice',
+        kcal: 420,
+        proteinG: 12,
+        carbsG: 62,
+        fatG: 14,
+      );
+      await fuel.upsertWeightEntry(day: today, weightGrams: 55000);
+      await pumpAt320(tester, const Scaffold(body: FuelScreen()));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await disposeApp(tester);
+    });
+
+    testWidgets('weight history fits 320 px at 1.3x text', (tester) async {
+      await fuel.upsertWeightEntry(day: today, weightGrams: 55000);
+      await fuel.upsertWeightEntry(day: '2026-03-10', weightGrams: 55200);
+      await pumpAt320(tester, const WeightScreen());
+      expect(tester.takeException(), isNull);
       await disposeApp(tester);
     });
   });
