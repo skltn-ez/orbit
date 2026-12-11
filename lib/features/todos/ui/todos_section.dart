@@ -302,17 +302,23 @@ class _AddRow extends StatelessWidget {
     return InkWell(
       key: const Key('todo-add-row'),
       onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: space.space4,
-          vertical: _TodosSectionState.rowVerticalPadding,
-        ),
-        child: Row(
-          children: [
-            Icon(LucideIcons.plus, size: 18, color: colors.muted),
-            SizedBox(width: space.space2),
-            Text('Add a to-do', style: text.body.copyWith(color: colors.muted)),
-          ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: space.space4,
+            vertical: _TodosSectionState.rowVerticalPadding,
+          ),
+          child: Row(
+            children: [
+              Icon(LucideIcons.plus, size: 18, color: colors.muted),
+              SizedBox(width: space.space2),
+              Text(
+                'Add a to-do',
+                style: text.body.copyWith(color: colors.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );

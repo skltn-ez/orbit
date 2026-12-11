@@ -94,8 +94,8 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
     await ref
         .read(habitRepositoryProvider)
         .upsertHabitLog(habitId: _habit.id, day: widget.day, value: value);
-    // The tick's haptic fires on the not-done -> done edge only, matching
-    // HabitTile._onTap; _clear (undo) never vibrates.
+    // The tick's haptic fires on the not-done -> done edge only;
+    // _clear (undo) never vibrates.
     if (!wasDone && _doneOn(value)) {
       await HapticFeedback.lightImpact();
     }

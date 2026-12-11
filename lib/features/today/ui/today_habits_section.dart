@@ -104,14 +104,21 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
     final view = ref.watch(habitStripViewProvider);
     final rows = ref.watch(habitStripDataProvider).value?.rows ?? const {};
     final boardAsync = ref.watch(todayHabitBoardProvider);
+    // Archived habits keep the section (and its Manage button) reachable
+    // even when no active habit is left — same rule the old Today had.
+    final hasArchived =
+        ref.watch(allHabitsProvider).value?.any((h) => h.archivedAt != null) ??
+        false;
 
     return boardAsync.when(
       loading: () => const SizedBox.shrink(),
       error: (e, _) => Text('$e'),
       data: (board) {
-        if (board.scheduled.isEmpty &&
-            board.unscheduled.isEmpty &&
-            board.paused.isEmpty) {
+        final hasCards =
+            board.scheduled.isNotEmpty ||
+            board.unscheduled.isNotEmpty ||
+            board.paused.isNotEmpty;
+        if (!hasCards && !hasArchived) {
           return const SizedBox.shrink();
         }
 
@@ -127,8 +134,10 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ---- header ----
+            // Top margin 14 from the previous section: the screen's 10 px
+            // gap plus this 4 px.
             Padding(
-              padding: EdgeInsets.only(bottom: space.space2),
+              padding: EdgeInsets.only(top: space.space1, bottom: space.space2),
               child: Row(
                 children: [
                   Expanded(
@@ -153,13 +162,15 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
             ),
 
             // ---- one view switch for every card ----
-            SegmentedSelector(
-              segments: _segments,
-              selectedIndex: view.index,
-              accentColor: colors.accent,
-              onSelected: _onViewSelected,
-            ),
-            SizedBox(height: space.space3),
+            if (hasCards) ...[
+              SegmentedSelector(
+                segments: _segments,
+                selectedIndex: view.index,
+                accentColor: colors.accent,
+                onSelected: _onViewSelected,
+              ),
+              SizedBox(height: space.space3),
+            ],
 
             // ---- cards ----
             for (final habit in board.scheduled) card(habit),

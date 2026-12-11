@@ -8,12 +8,12 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
-import 'package:orbit/features/habits/ui/habit_tile.dart';
+import 'package:orbit/features/today/ui/today_habit_card.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
-/// The applied motion on Today: the habit tick pops once and settles, and it
-/// never leaves a ticker behind.
+/// The applied motion on Today: the habit card pops once when it turns done
+/// and settles, and it never leaves a ticker behind.
 void main() {
   // 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
   final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
@@ -52,18 +52,18 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
-  /// Current scale of the habit tile's pop.
+  /// Current scale of the habit card's pop.
   double tileScale(WidgetTester tester) => tester
       .widget<ScaleTransition>(
         find.descendant(
-          of: find.byType(HabitTile),
+          of: find.byType(TodayHabitCard),
           matching: find.byType(ScaleTransition),
         ),
       )
       .scale
       .value;
 
-  testWidgets('checking a habit pops the tile once, then settles at 1', (
+  testWidgets('checking a habit pops the card once, then settles at 1', (
     tester,
   ) async {
     useOrbitMotion(true);
@@ -75,7 +75,7 @@ void main() {
     await pumpApp(tester);
     expect(tileScale(tester), 1);
 
-    final action = find.byKey(const Key('habit-action-1'));
+    final action = find.byKey(const Key('habit-card-tick-1'));
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();
     await tester.tap(action);
@@ -101,7 +101,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('with animations disabled the tile never scales', (
+  testWidgets('with animations disabled the card never scales', (
     tester,
   ) async {
     await repo.createHabit(
@@ -111,7 +111,7 @@ void main() {
     );
     await pumpApp(tester);
 
-    final action = find.byKey(const Key('habit-action-1'));
+    final action = find.byKey(const Key('habit-card-tick-1'));
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();
     await tester.tap(action);

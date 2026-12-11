@@ -125,8 +125,8 @@ void main() {
           unit: 'min',
         );
     await pumpApp(tester);
-    // Today is the default tab; the row's ring opens the log sheet.
-    final action = find.byKey(const Key('habit-action-1'));
+    // Today is the default tab; the card's tick opens the log sheet.
+    final action = find.byKey(const Key('habit-card-tick-1'));
     await tester.ensureVisible(action);
     await tester.pumpAndSettle();
     await tester.tap(action);
@@ -141,7 +141,8 @@ void main() {
     );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('20 / 30 min'), findsOneWidget);
+    final logs = await db.select(db.habitLogs).get();
+    expect(logs.single.value, 20);
     await disposeApp(tester);
   });
 
