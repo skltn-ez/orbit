@@ -35,6 +35,9 @@ class TodosSection extends ConsumerStatefulWidget {
 class _TodosSectionState extends ConsumerState<TodosSection> {
   bool _showDone = false;
 
+  /// "See all" expands the card to every open to-do; "Show less" folds it.
+  bool _expanded = false;
+
   /// To-dos ticked in the last few frames. `watchOpen` drops a row the
   /// instant `doneAt` is set, which would unmount it before [PopOnChange]
   /// can play — these stay rendered as done for one pop, then fold into
@@ -110,13 +113,23 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
         if (!_justDone.containsKey(t.id)) t,
     ];
 
+    final openCount = board?.open.length ?? 0;
+    final canToggle = openCount > visibleOpenCount;
+
     final rows = <Widget>[
-      for (final todo in open.take(visibleOpenCount))
+      for (final todo in _expanded ? open : open.take(visibleOpenCount))
         _TodoRow(
           todo: todo,
           today: widget.today,
           onToggle: () => _toggle(todo),
           onEdit: () => _openSheet(todo),
+        ),
+      if (openCount > 0)
+        _CardFooter(
+          left: openCount,
+          expanded: _expanded,
+          canToggle: canToggle,
+          onToggle: () => setState(() => _expanded = !_expanded),
         ),
       if (_showDone)
         for (final todo in done)
@@ -197,6 +210,62 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: space.space4),
       child: Container(height: 1, color: colors.hairline),
+    );
+  }
+}
+
+/// "n left" under the open to-dos, plus "· See all" or "· Show less" when
+/// there are more than [_TodosSectionState.visibleOpenCount] open.
+class _CardFooter extends StatelessWidget {
+  const _CardFooter({
+    required this.left,
+    required this.expanded,
+    required this.canToggle,
+    required this.onToggle,
+  });
+
+  final int left;
+  final bool expanded;
+  final bool canToggle;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final caption = text.caption;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: space.space4),
+        child: Row(
+          children: [
+            Text('$left left', style: caption.copyWith(color: colors.text3)),
+            if (canToggle) ...[
+              Text(' · ', style: caption.copyWith(color: colors.text3)),
+              InkWell(
+                key: const Key('todo-see-all'),
+                onTap: onToggle,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      expanded ? 'Show less' : 'See all',
+                      style: caption.copyWith(
+                        color: colors.text2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
