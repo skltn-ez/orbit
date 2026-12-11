@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/orbit_theme.dart';
-import '../engine/fuel_engine.dart' show movingAverageGrams;
 import '../providers/fuel_providers.dart';
 import 'weight_chart.dart';
 
@@ -39,7 +38,7 @@ class WeightTrendCard extends ConsumerWidget {
       children: [
         WeightChart(
           points: dashboard.series30d,
-          movingAverage: movingAverageGrams(dashboard.series30d),
+          movingAverage: calendarAverageGrams(dashboard.series30d),
           height: 88,
         ),
         SizedBox(height: space.space1),

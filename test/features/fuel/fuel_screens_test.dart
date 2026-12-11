@@ -269,7 +269,8 @@ void main() {
       await tester.tap(find.text('72.4 kg'));
       await tester.pumpAndSettle();
       expect(find.text('Weight'), findsWidgets);
-      await tester.tap(find.text('72.4 kg'));
+      // History shows the latest value in the hero too: tap the entry row.
+      await tester.tap(find.text('72.4 kg').last);
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('weight-kg')), '72.1');
       await tester.tap(find.text('Save'));
@@ -306,7 +307,7 @@ void main() {
 
       for (var i = 1; i <= 10; i++) {
         await fuel.upsertWeightEntry(
-          day: '2026-03-${(10 - i).toString().padLeft(2, '0')}',
+          day: '2026-03-${(11 - i).toString().padLeft(2, '0')}',
           weightGrams: 70000 + i * 100,
         );
       }

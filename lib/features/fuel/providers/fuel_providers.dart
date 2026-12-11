@@ -78,6 +78,29 @@ Stream<R> _combineLatest<A, B, R>(
   return controller.stream;
 }
 
+/// Trailing 7-day mean per weigh-in, aligned to [series]: for each point,
+/// the mean of the weigh-ins whose day falls in the [days] calendar days
+/// ending on it. Days without a weigh-in are skipped, never counted as zero
+/// (DECISIONS #22). Null only for an empty window, which cannot happen for
+/// a valid point.
+List<double?> calendarAverageGrams(List<WeightPoint> series, {int days = 7}) {
+  return [
+    for (final p in series)
+      () {
+        final from = addDays(p.day, -(days - 1));
+        var sum = 0;
+        var n = 0;
+        for (final q in series) {
+          if (q.day.compareTo(from) >= 0 && q.day.compareTo(p.day) <= 0) {
+            sum += q.weightGrams;
+            n++;
+          }
+        }
+        return n == 0 ? null : sum / n;
+      }(),
+  ];
+}
+
 /// The single-row profile (body stats + daily targets).
 final profileProvider = StreamProvider<ProfileData?>(
   (ref) => ref.watch(profileRepositoryProvider).watchProfile(),
