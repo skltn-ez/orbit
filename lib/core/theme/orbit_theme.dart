@@ -50,6 +50,14 @@ ThemeData buildOrbitTheme([
   );
 }
 
+/// The four selectable done colours for the `theme.doneColour` setting.
+const Map<String, Color> orbitDoneColours = {
+  'white': Color(0xFFF4F4F5),
+  'mint': Color(0xFF7EE0B5),
+  'amber': Color(0xFFF5C26B),
+  'sky': Color(0xFF8CC8FF),
+};
+
 /// The Orbit squircle shape for cards, tiles, pills and buttons. Features
 /// never build corner shapes by hand — always go through this helper (or
 /// [orbitSheetShape] for bottom sheets) so the superellipse stays consistent.

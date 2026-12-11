@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/providers.dart';
 import '../../../core/theme/orbit_palette.dart';
+import '../../../core/theme/orbit_theme.dart';
 import '../../settings/data/settings_repository.dart';
 
 /// `theme.preset` — a preset id or `custom`.
@@ -21,14 +21,6 @@ const themeCornersKey = 'theme.corners';
 
 /// `theme.monoMigrated` — `1` once the one-time switch to Mono has run.
 const themeMonoMigratedKey = 'theme.monoMigrated';
-
-/// The selectable done colours and their swatch values.
-const Map<String, Color> orbitDoneColours = {
-  'white': Color(0xFFF4F4F5),
-  'mint': Color(0xFF7EE0B5),
-  'amber': Color(0xFFF5C26B),
-  'sky': Color(0xFF8CC8FF),
-};
 
 /// The selectable corner settings, in display order.
 const List<String> orbitCornersOptions = ['tight', 'soft'];

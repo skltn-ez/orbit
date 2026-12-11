@@ -10,6 +10,7 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/theme/orbit_palette.dart';
 import 'package:orbit/core/theme/orbit_radius.dart';
+import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/appearance/providers/appearance_providers.dart';
 
