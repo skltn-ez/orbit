@@ -13,6 +13,27 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-11 — Orchestrator (Claude Code) — ship/v0.19.0
+
+- Task: ship redesign phases 0-3 as v0.19.0 (0.19.0+27).
+- Merged: #30 debug builds install as "Orbit Dev" (com.sira.orbit.dev; release key check only
+  for release tasks); #31 commit-msg hook + check.ps1 step rejecting AI attribution lines
+  (`scripts/install-hooks.ps1`, core.hooksPath=.githooks installed); #33 schema v8 (`notes`,
+  `focus_sessions`, `habits.focus_minutes`, FKs ON DELETE SET NULL, DECISIONS #37); #32 Mono
+  theme (new default, one-time switch for existing installs, done colour, corners, new
+  colour/radius/text tokens, squircle shapes, 48dp targets); #34/#37 to-dos card (3 rows,
+  "n left · See all" in the header, expands in place); #35 hero (ring, all done, new user,
+  Mono glance cards); #36 habit cards + dash strip + W/M/Y + tap-a-day + snackbar helper;
+  #38 Mono flat blocks (untouched tabs show surface cards, contrast test); #39 Today
+  header/collapse/nav shrink/speed dial + integration.
+- Builders: Devin (dangerous mode) and Claude Haiku subagents; OpenCode retired after its
+  run mode could not commit or run flutter. Owner decisions live in
+  `C:\dev\orbit-tasks\QUESTIONS.md` (Notes/Focus buttons and the speed-dial Note slot hidden
+  until built; old themes kept; on-device schema checks dropped by the owner).
+- Release fixes: update-check test fixtures bumped (next version 0.20.0).
+- Checks: analyze ✅ · tests 783 passed, 1 skipped · build/install below.
+- Left open: Next up card stays on Today (QUESTIONS #8, awaiting owner).
+
 ## 2026-12-11 — Orchestrator (Claude Code) — claude/orbit-redesign-orchestration-593579
 
 - Task: start the redesign (v0.19-v0.25): put the spec on main, plan phases 0-2.
