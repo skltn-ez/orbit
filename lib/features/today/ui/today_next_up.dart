@@ -42,7 +42,7 @@ class TodayNextUpCard extends ConsumerWidget {
       padding: EdgeInsets.only(top: space.space3),
       child: Material(
         key: const Key('today-next-up'),
-        color: colors.train,
+        color: colors.blockFill(colors.train),
         borderRadius: BorderRadius.circular(radius.radiusMd),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -58,13 +58,15 @@ class TodayNextUpCard extends ConsumerWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: colors.blockTrack,
+                    color: colors
+                        .onBlockFill(colors.train)
+                        .withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(radius.radiusSm),
                   ),
                   child: Icon(
                     LucideIcons.calendarDays,
                     size: 20,
-                    color: colors.onBlock,
+                    color: colors.onBlockFill(colors.train),
                   ),
                 ),
                 SizedBox(width: space.space3),
@@ -76,7 +78,7 @@ class TodayNextUpCard extends ConsumerWidget {
                       Text(
                         label,
                         style: text.caption.copyWith(
-                          color: colors.onBlock,
+                          color: colors.onBlockFill(colors.train),
                           fontWeight: FontWeight.w700,
                         ),
                         maxLines: 1,
@@ -85,7 +87,9 @@ class TodayNextUpCard extends ConsumerWidget {
                       SizedBox(height: space.space1),
                       Text(
                         next.name,
-                        style: text.rowTitle.copyWith(color: colors.onBlock),
+                        style: text.rowTitle.copyWith(
+                          color: colors.onBlockFill(colors.train),
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -96,7 +100,7 @@ class TodayNextUpCard extends ConsumerWidget {
                 Text(
                   right,
                   style: text.caption.copyWith(
-                    color: colors.onBlock,
+                    color: colors.onBlockFill(colors.train),
                     fontWeight: FontWeight.w700,
                   ),
                   maxLines: 1,

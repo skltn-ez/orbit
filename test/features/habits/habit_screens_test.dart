@@ -98,7 +98,7 @@ void main() {
   );
 
   Future<void> openAddForm(WidgetTester tester) async {
-    await tester.tap(find.text('Add a habit'));
+    await tester.tap(find.text('Add your first habit'));
     await tester.pumpAndSettle();
     expect(find.text('New habit'), findsOneWidget);
   }
@@ -117,10 +117,10 @@ void main() {
     scheduleMask: mask,
   );
 
-  testWidgets('empty state offers Add a habit in the hero', (tester) async {
+  testWidgets('empty state offers Add your first habit in the hero', (tester) async {
     await pumpApp(tester);
-    expect(find.text('No habits yet'), findsOneWidget);
-    expect(find.text('Add a habit'), findsOneWidget);
+    expect(find.text('Welcome to Orbit'), findsOneWidget);
+    expect(find.text('Add your first habit'), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -275,6 +275,10 @@ void main() {
     expect(find.text('Not scheduled today (1)'), findsOneWidget);
     expect(find.text('Friday review'), findsNothing);
 
+    await Scrollable.ensureVisible(tester.element(find.text('Not scheduled today (1)')), alignment: 0.5);
+
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Not scheduled today (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Friday review'), findsOneWidget);
@@ -321,6 +325,8 @@ void main() {
     expect(find.textContaining('of 1'), findsNothing);
 
     // Manage again -> Archived section -> Unarchive.
+    await Scrollable.ensureVisible(tester.element(find.text('Manage')), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Manage'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Unarchive'));
@@ -443,6 +449,10 @@ void main() {
     expect(find.text('Travel'), findsNothing);
     // The paused habit leaves the hero/summary counts.
     expect(find.textContaining('of 1'), findsNothing);
+
+    await Scrollable.ensureVisible(tester.element(find.text('Paused (1)')), alignment: 0.5);
+
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Paused (1)'));
     await tester.pumpAndSettle();

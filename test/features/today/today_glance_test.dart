@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/plan/providers/plan_providers.dart';
 import 'package:orbit/features/today/providers/today_providers.dart';
@@ -182,6 +184,82 @@ void main() {
 
       expect(find.byKey(const Key('today-next-up')), findsNothing);
       expect(find.textContaining('Next up'), findsNothing);
+    });
+  });
+
+  group('Mono glance cards', () {
+    List<Override> nowOverrides() => [
+      todayFuelProvider.overrideWithValue(
+        const AsyncValue.data(
+          TodayFuel(eatenKcal: 950, kcalLeft: null, hasEntries: true),
+        ),
+      ),
+      todaySpendProvider.overrideWith(
+        (ref) => Stream.value(const TodaySpend(125000)),
+      ),
+    ];
+
+    testWidgets('both cards are plain surface, with no area colour', (
+      tester,
+    ) async {
+      await pump(tester, const TodayGlanceRow(), overrides: nowOverrides());
+
+      final context = tester.element(find.byKey(const Key('glance-fuel')));
+      for (final key in ['glance-fuel', 'glance-wallet']) {
+        final card = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byKey(Key(key)),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(card.color, context.orbitColors.surface, reason: key);
+      }
+    });
+
+    testWidgets('tapping a card opens its tab', (tester) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: TodayGlanceRow()),
+          ),
+          GoRoute(
+            path: '/fuel',
+            builder: (_, _) => const Scaffold(body: Text('fuel tab')),
+          ),
+          GoRoute(
+            path: '/wallet',
+            builder: (_, _) => const Scaffold(body: Text('wallet tab')),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            clockProvider.overrideWithValue(() => fixedInstant),
+            nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+            ...nowOverrides(),
+          ],
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            theme: buildOrbitTheme(),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('glance-fuel')));
+      await tester.pumpAndSettle();
+      expect(find.text('fuel tab'), findsOneWidget);
+
+      router.go('/');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('glance-wallet')));
+      await tester.pumpAndSettle();
+      expect(find.text('wallet tab'), findsOneWidget);
     });
   });
 }

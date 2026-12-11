@@ -124,13 +124,6 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
           onToggle: () => _toggle(todo),
           onEdit: () => _openSheet(todo),
         ),
-      if (openCount > 0)
-        _CardFooter(
-          left: openCount,
-          expanded: _expanded,
-          canToggle: canToggle,
-          onToggle: () => setState(() => _expanded = !_expanded),
-        ),
       if (_showDone)
         for (final todo in done)
           _TodoRow(
@@ -144,12 +137,28 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'To-dos',
-          style: text.rowTitle.copyWith(
-            color: colors.ink,
-            fontWeight: FontWeight.w800,
-          ),
+        Row(
+          children: [
+            Text(
+              'To-dos',
+              style: text.rowTitle.copyWith(
+                color: colors.ink,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            if (openCount > 0)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _CardHeaderCount(
+                    left: openCount,
+                    expanded: _expanded,
+                    canToggle: canToggle,
+                    onToggle: () => setState(() => _expanded = !_expanded),
+                  ),
+                ),
+              ),
+          ],
         ),
         SizedBox(height: space.space2),
 
@@ -214,10 +223,11 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
   }
 }
 
-/// "n left" under the open to-dos, plus "· See all" or "· Show less" when
-/// there are more than [_TodosSectionState.visibleOpenCount] open.
-class _CardFooter extends StatelessWidget {
-  const _CardFooter({
+/// "n left" on the card header row, plus "· See all" or "· Show less" when
+/// there are more than [_TodosSectionState.visibleOpenCount] open. The count
+/// may ellipsize; the header title beside it never does.
+class _CardHeaderCount extends StatelessWidget {
+  const _CardHeaderCount({
     required this.left,
     required this.expanded,
     required this.canToggle,
@@ -233,41 +243,45 @@ class _CardFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
-    final space = context.orbitSpace;
     final caption = text.caption;
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: space.space4),
-        child: Row(
-          children: [
-            Text('$left left', style: caption.copyWith(color: colors.text3)),
-            if (canToggle) ...[
-              Text(' · ', style: caption.copyWith(color: colors.text3)),
-              InkWell(
-                key: const Key('todo-see-all'),
-                onTap: onToggle,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: kMinInteractiveDimension,
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            '$left left',
+            style: caption.copyWith(color: colors.text3),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (canToggle) ...[
+          Text(' · ', style: caption.copyWith(color: colors.text3)),
+          InkWell(
+            key: const Key('todo-see-all'),
+            onTap: onToggle,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: kMinInteractiveDimension,
+                minWidth: kMinInteractiveDimension,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  expanded ? 'Show less' : 'See all',
+                  style: caption.copyWith(
+                    color: colors.text2,
+                    fontWeight: FontWeight.w700,
                   ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      expanded ? 'Show less' : 'See all',
-                      style: caption.copyWith(
-                        color: colors.text2,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ],
-          ],
-        ),
-      ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
