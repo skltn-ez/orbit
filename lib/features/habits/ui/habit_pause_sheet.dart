@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
@@ -256,8 +257,7 @@ class _DateRow extends StatelessWidget {
         ),
         if (onClear != null)
           IconButton(
-            icon: const Icon(Icons.close, size: 18),
-            color: colors.muted,
+            icon: Icon(LucideIcons.x, size: 18, color: colors.muted),
             onPressed: onClear,
           ),
       ],
