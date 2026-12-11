@@ -59,10 +59,13 @@ String planLongDate(String day, String today) {
   return y == ty ? base : '$base $y';
 }
 
+/// "Mon 7" — a day's short label (weekday and day number, no leading zero).
+String planShortDay(String day) =>
+    '${planWeekdayName(weekdayOf(day))} ${planDayNumber(day)}';
+
 /// "Today" or "Mon 7" — the Day view heading.
-String planDayHeading(String day, String today) => day == today
-    ? 'Today'
-    : '${planWeekdayName(weekdayOf(day))} ${planDayNumber(day)}';
+String planDayHeading(String day, String today) =>
+    day == today ? 'Today' : planShortDay(day);
 
 /// "Class" / "Training" / "Exam" / "Other".
 String planKindLabel(PlanKind kind) => switch (kind) {

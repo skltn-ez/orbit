@@ -144,14 +144,14 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('week segment shows "Nothing planned" for an empty week', (
+    testWidgets('week segment shows "Free" for an empty week', (
       tester,
     ) async {
       await pumpPlan(tester);
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Nothing planned'), findsNWidgets(7));
+      expect(find.text('Free'), findsNWidgets(7));
       await disposeApp(tester);
     });
   });
