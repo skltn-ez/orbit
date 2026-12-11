@@ -7,7 +7,8 @@ import 'orbit_palette.dart';
 /// token; `test/theme/token_test.dart` enforces that.
 ///
 /// A theme is built from an [OrbitPalette] (see `orbit_palette.dart`), so
-/// Appearance can recolour every token at runtime.
+/// Appearance can recolour every token at runtime. [OrbitColors.dark] is the
+/// default Mono palette.
 @immutable
 class OrbitColors extends ThemeExtension<OrbitColors> {
   const OrbitColors({
@@ -26,37 +27,62 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     required this.train,
     required this.alert,
     required this.blockTrack,
+    required this.surface2,
+    required this.line,
+    required this.sheet,
+    required this.sheetEdge,
+    required this.navEdge,
+    required this.text2,
+    required this.text3,
+    required this.disabled,
+    required this.accent,
+    required this.onAccent,
+    required this.done,
   });
 
-  /// Copies every colour from [palette].
-  factory OrbitColors.fromPalette(OrbitPalette palette) => OrbitColors(
-    ground: palette.ground,
-    surface: palette.surface,
-    surfaceNav: palette.surfaceNav,
-    hairline: palette.hairline,
-    ink: palette.ink,
-    muted: palette.muted,
-    onBlock: palette.onBlock,
-    habit: palette.habit,
-    habitMid: palette.habitMid,
-    habitLow: palette.habitLow,
-    food: palette.food,
-    money: palette.money,
-    train: palette.train,
-    alert: palette.alert,
-    blockTrack: palette.blockTrack,
-  );
+  /// Copies every colour from [palette]. [done] overrides the palette's own
+  /// done colour (the `theme.doneColour` setting); null keeps the theme
+  /// default.
+  factory OrbitColors.fromPalette(OrbitPalette palette, {Color? done}) =>
+      OrbitColors(
+        ground: palette.ground,
+        surface: palette.surface,
+        surfaceNav: palette.surfaceNav,
+        hairline: palette.hairline,
+        ink: palette.ink,
+        muted: palette.muted,
+        onBlock: palette.onBlock,
+        habit: palette.habit,
+        habitMid: palette.habitMid,
+        habitLow: palette.habitLow,
+        food: palette.food,
+        money: palette.money,
+        train: palette.train,
+        alert: palette.alert,
+        blockTrack: palette.blockTrack,
+        surface2: palette.surface2,
+        line: palette.line,
+        sheet: palette.sheet,
+        sheetEdge: palette.sheetEdge,
+        navEdge: palette.navEdge,
+        text2: palette.text2,
+        text3: palette.text3,
+        disabled: palette.disabled,
+        accent: palette.accent,
+        onAccent: palette.onAccent,
+        done: done ?? palette.done,
+      );
 
   /// App background behind every screen.
   final Color ground;
 
-  /// Neutral cards, list rows, segmented-control track, chat bubbles.
+  /// Neutral cards, list rows, chat bubbles.
   final Color surface;
 
   /// Floating nav bar fill.
   final Color surfaceNav;
 
-  /// Nav bar border, empty heatmap cells, dividers.
+  /// Nav bar border (legacy role — new code uses [navEdge]).
   final Color hairline;
 
   /// Primary text on ground and surface.
@@ -68,7 +94,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
   /// All text and icons on colour blocks and selected pills.
   final Color onBlock;
 
-  /// Habits, streaks, coach, selected nav/segmented pill (lilac).
+  /// Habits, streaks, coach, selected nav/segmented pill.
   final Color habit;
 
   /// Heatmap medium intensity.
@@ -77,13 +103,13 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
   /// Heatmap low intensity.
   final Color habitLow;
 
-  /// Fuel: nutrition blocks, calorie hero, add-food FAB (yellow).
+  /// Fuel: nutrition blocks, calorie hero, add-food FAB.
   final Color food;
 
-  /// Wallet: budget hero, income figures, add-transaction FAB (green).
+  /// Wallet: budget hero, income figures, add-transaction FAB.
   final Color money;
 
-  /// Training, workouts, classes and calendar events (blue).
+  /// Training, workouts, classes and calendar events.
   final Color train;
 
   /// Over budget, over target, destructive actions. Never decorative.
@@ -92,27 +118,76 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
   /// Progress-bar track drawn on top of a colour block.
   final Color blockTrack;
 
-  /// Raw token name → colour. Keys match `tokens.json` exactly.
+  /// Inner tiles, segmented-control track, chips on cards.
+  final Color surface2;
+
+  /// Separators, input borders, empty strip cells.
+  final Color line;
+
+  /// Bottom-sheet fill.
+  final Color sheet;
+
+  /// Bottom-sheet top border.
+  final Color sheetEdge;
+
+  /// Floating nav pill border.
+  final Color navEdge;
+
+  /// Secondary text (hints, captions).
+  final Color text2;
+
+  /// Tertiary text (labels, axis) — never darker than this for contrast.
+  final Color text3;
+
+  /// Disabled controls and placeholder text.
+  final Color disabled;
+
+  /// Accent fill (FAB, selected segments, primary buttons).
+  final Color accent;
+
+  /// Text and icons on [accent].
+  final Color onAccent;
+
+  /// Done ticks, done strip cells, rings, streak flame ONLY.
+  final Color done;
+
+  /// [done] at 45% alpha — partial progress.
+  Color get donePartial => done.withValues(alpha: 0.45);
+
+  /// Raw token name → colour. Keys match `tokens.json` exactly. These are the
+  /// Mono (default theme) values.
   static const Map<String, Color> tokenValues = {
     'ground': Color(0xFF121214),
     'surface': Color(0xFF1E1E22),
+    'surface-2': Color(0xFF26262B),
+    'line': Color(0xFF2A2A30),
     'surface-nav': Color(0xFF1B1B1F),
-    'hairline': Color(0xFF26262B),
+    'hairline': Color(0xFF2A2A30),
     'ink': Color(0xFFF4F4F5),
     'muted': Color(0xFFA1A1AA),
+    'text-2': Color(0xFFA1A1AA),
+    'text-3': Color(0xFF8B8B93),
+    'disabled': Color(0xFF52525B),
     'on-block': Color(0xFF141416),
-    'habit': Color(0xFFC4B5FD),
-    'habit-mid': Color(0xFF8B7BD0),
-    'habit-low': Color(0xFF5B4E8A),
-    'food': Color(0xFFFDE68A),
-    'money': Color(0xFF86EFAC),
-    'train': Color(0xFF93C5FD),
-    'alert': Color(0xFFFCA5A5),
+    'habit': Color(0xFFF4F4F5),
+    'habit-mid': Color(0xFFA5A5A6),
+    'habit-low': Color(0xFF6C6C6E),
+    'food': Color(0xFFF4F4F5),
+    'money': Color(0xFFF4F4F5),
+    'train': Color(0xFFF4F4F5),
+    'alert': Color(0xFFFF8A7A),
     'block-track': Color(0x2E141416),
+    'sheet': Color(0xFF17171A),
+    'sheet-edge': Color(0xFF26262B),
+    'nav-edge': Color(0xFF26262B),
+    'accent': Color(0xFFF4F4F5),
+    'on-accent': Color(0xFF141416),
+    'done': Color(0xFFF4F4F5),
+    'done-partial': Color(0x73F4F4F5),
   };
 
-  /// The default theme's colours, built from [OrbitPalette.blocks].
-  static final OrbitColors dark = OrbitColors.fromPalette(OrbitPalette.blocks);
+  /// The default theme's colours, built from [OrbitPalette.mono].
+  static final OrbitColors dark = OrbitColors.fromPalette(OrbitPalette.mono);
 
   /// Value equality: `buildOrbitTheme` must not look like a new theme on
   /// every build, or `AnimatedTheme` would animate on unrelated rebuilds.
@@ -134,10 +209,21 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
           other.money == money &&
           other.train == train &&
           other.alert == alert &&
-          other.blockTrack == blockTrack;
+          other.blockTrack == blockTrack &&
+          other.surface2 == surface2 &&
+          other.line == line &&
+          other.sheet == sheet &&
+          other.sheetEdge == sheetEdge &&
+          other.navEdge == navEdge &&
+          other.text2 == text2 &&
+          other.text3 == text3 &&
+          other.disabled == disabled &&
+          other.accent == accent &&
+          other.onAccent == onAccent &&
+          other.done == done;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     ground,
     surface,
     surfaceNav,
@@ -153,7 +239,18 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     train,
     alert,
     blockTrack,
-  );
+    surface2,
+    line,
+    sheet,
+    sheetEdge,
+    navEdge,
+    text2,
+    text3,
+    disabled,
+    accent,
+    onAccent,
+    done,
+  ]);
 
   @override
   OrbitColors copyWith({
@@ -172,6 +269,17 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     Color? train,
     Color? alert,
     Color? blockTrack,
+    Color? surface2,
+    Color? line,
+    Color? sheet,
+    Color? sheetEdge,
+    Color? navEdge,
+    Color? text2,
+    Color? text3,
+    Color? disabled,
+    Color? accent,
+    Color? onAccent,
+    Color? done,
   }) {
     return OrbitColors(
       ground: ground ?? this.ground,
@@ -189,6 +297,17 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       train: train ?? this.train,
       alert: alert ?? this.alert,
       blockTrack: blockTrack ?? this.blockTrack,
+      surface2: surface2 ?? this.surface2,
+      line: line ?? this.line,
+      sheet: sheet ?? this.sheet,
+      sheetEdge: sheetEdge ?? this.sheetEdge,
+      navEdge: navEdge ?? this.navEdge,
+      text2: text2 ?? this.text2,
+      text3: text3 ?? this.text3,
+      disabled: disabled ?? this.disabled,
+      accent: accent ?? this.accent,
+      onAccent: onAccent ?? this.onAccent,
+      done: done ?? this.done,
     );
   }
 
@@ -211,6 +330,17 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       train: Color.lerp(train, other.train, t)!,
       alert: Color.lerp(alert, other.alert, t)!,
       blockTrack: Color.lerp(blockTrack, other.blockTrack, t)!,
+      surface2: Color.lerp(surface2, other.surface2, t)!,
+      line: Color.lerp(line, other.line, t)!,
+      sheet: Color.lerp(sheet, other.sheet, t)!,
+      sheetEdge: Color.lerp(sheetEdge, other.sheetEdge, t)!,
+      navEdge: Color.lerp(navEdge, other.navEdge, t)!,
+      text2: Color.lerp(text2, other.text2, t)!,
+      text3: Color.lerp(text3, other.text3, t)!,
+      disabled: Color.lerp(disabled, other.disabled, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      done: Color.lerp(done, other.done, t)!,
     );
   }
 }
