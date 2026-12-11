@@ -5,7 +5,6 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
-import 'package:orbit/features/fuel/engine/fuel_engine.dart' show WeightPoint;
 import 'package:orbit/features/fuel/providers/fuel_providers.dart';
 import 'package:orbit/features/profile/data/profile_repository.dart';
 
