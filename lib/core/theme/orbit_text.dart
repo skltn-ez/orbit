@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 /// Every style uses Plus Jakarta Sans (bundled as an asset font).
 /// `tokenValues` must contain every type style;
 /// `test/theme/token_test.dart` enforces that.
+///
+/// Styles carry no colour: callers pick `ink`/`muted`/`text2`/`text3` via
+/// `copyWith`, so every theme recolours them for free.
 @immutable
 class OrbitText extends ThemeExtension<OrbitText> {
   const OrbitText({
@@ -15,6 +18,16 @@ class OrbitText extends ThemeExtension<OrbitText> {
     required this.label,
     required this.caption,
     required this.navLabel,
+    required this.tabTitle,
+    required this.compactTitle,
+    required this.pageTitle,
+    required this.sheetTitle,
+    required this.section,
+    required this.cardTitle,
+    required this.bodyM,
+    required this.bodyStrong,
+    required this.labelS,
+    required this.small,
   });
 
   /// 40/42, weight 800, -1px tracking. Key numbers on hero blocks.
@@ -40,6 +53,36 @@ class OrbitText extends ThemeExtension<OrbitText> {
 
   /// 11/11, weight 600. Nav bar labels.
   final TextStyle navLabel;
+
+  /// 34/42, weight 800, -0.8px tracking. Today tab title.
+  final TextStyle tabTitle;
+
+  /// 28/34, weight 800. Collapsed header title.
+  final TextStyle compactTitle;
+
+  /// 26/32, weight 800. Pushed page titles.
+  final TextStyle pageTitle;
+
+  /// 22/28, weight 800. Bottom-sheet titles.
+  final TextStyle sheetTitle;
+
+  /// 18/24, weight 800. Section headings.
+  final TextStyle section;
+
+  /// 16/20, weight 700. Card titles.
+  final TextStyle cardTitle;
+
+  /// 14/20, weight 500. Body medium.
+  final TextStyle bodyM;
+
+  /// 14/20, weight 600. Emphasised body.
+  final TextStyle bodyStrong;
+
+  /// 12/16, weight 700. Small labels.
+  final TextStyle labelS;
+
+  /// 11/14, weight 700. Smallest text (badges, hints).
+  final TextStyle small;
 
   static const String fontFamily = 'PlusJakartaSans';
 
@@ -83,6 +126,21 @@ class OrbitText extends ThemeExtension<OrbitText> {
     label: _style(size: 13, height: 16, weight: FontWeight.w700),
     caption: _style(size: 12, height: 16, weight: FontWeight.w600),
     navLabel: _style(size: 11, height: 11, weight: FontWeight.w600),
+    tabTitle: _style(
+      size: 34,
+      height: 42,
+      weight: FontWeight.w800,
+      letterSpacing: -0.8,
+    ),
+    compactTitle: _style(size: 28, height: 34, weight: FontWeight.w800),
+    pageTitle: _style(size: 26, height: 32, weight: FontWeight.w800),
+    sheetTitle: _style(size: 22, height: 28, weight: FontWeight.w800),
+    section: _style(size: 18, height: 24, weight: FontWeight.w800),
+    cardTitle: _style(size: 16, height: 20, weight: FontWeight.w700),
+    bodyM: _style(size: 14, height: 20, weight: FontWeight.w500),
+    bodyStrong: _style(size: 14, height: 20, weight: FontWeight.w600),
+    labelS: _style(size: 12, height: 16, weight: FontWeight.w700),
+    small: _style(size: 11, height: 14, weight: FontWeight.w700),
   );
 
   /// Raw token name → style. Keys match the style names in `tokens.json`.
@@ -95,6 +153,16 @@ class OrbitText extends ThemeExtension<OrbitText> {
         'label': standard.label,
         'caption': standard.caption,
         'nav-label': standard.navLabel,
+        'tab-title': standard.tabTitle,
+        'compact-title': standard.compactTitle,
+        'page-title': standard.pageTitle,
+        'sheet-title': standard.sheetTitle,
+        'section': standard.section,
+        'card-title': standard.cardTitle,
+        'body-m': standard.bodyM,
+        'body-strong': standard.bodyStrong,
+        'label-s': standard.labelS,
+        'small': standard.small,
       };
 
   @override
@@ -107,6 +175,16 @@ class OrbitText extends ThemeExtension<OrbitText> {
     TextStyle? label,
     TextStyle? caption,
     TextStyle? navLabel,
+    TextStyle? tabTitle,
+    TextStyle? compactTitle,
+    TextStyle? pageTitle,
+    TextStyle? sheetTitle,
+    TextStyle? section,
+    TextStyle? cardTitle,
+    TextStyle? bodyM,
+    TextStyle? bodyStrong,
+    TextStyle? labelS,
+    TextStyle? small,
   }) {
     return OrbitText(
       heroNumber: heroNumber ?? this.heroNumber,
@@ -117,6 +195,16 @@ class OrbitText extends ThemeExtension<OrbitText> {
       label: label ?? this.label,
       caption: caption ?? this.caption,
       navLabel: navLabel ?? this.navLabel,
+      tabTitle: tabTitle ?? this.tabTitle,
+      compactTitle: compactTitle ?? this.compactTitle,
+      pageTitle: pageTitle ?? this.pageTitle,
+      sheetTitle: sheetTitle ?? this.sheetTitle,
+      section: section ?? this.section,
+      cardTitle: cardTitle ?? this.cardTitle,
+      bodyM: bodyM ?? this.bodyM,
+      bodyStrong: bodyStrong ?? this.bodyStrong,
+      labelS: labelS ?? this.labelS,
+      small: small ?? this.small,
     );
   }
 
@@ -132,6 +220,16 @@ class OrbitText extends ThemeExtension<OrbitText> {
       label: TextStyle.lerp(label, other.label, t)!,
       caption: TextStyle.lerp(caption, other.caption, t)!,
       navLabel: TextStyle.lerp(navLabel, other.navLabel, t)!,
+      tabTitle: TextStyle.lerp(tabTitle, other.tabTitle, t)!,
+      compactTitle: TextStyle.lerp(compactTitle, other.compactTitle, t)!,
+      pageTitle: TextStyle.lerp(pageTitle, other.pageTitle, t)!,
+      sheetTitle: TextStyle.lerp(sheetTitle, other.sheetTitle, t)!,
+      section: TextStyle.lerp(section, other.section, t)!,
+      cardTitle: TextStyle.lerp(cardTitle, other.cardTitle, t)!,
+      bodyM: TextStyle.lerp(bodyM, other.bodyM, t)!,
+      bodyStrong: TextStyle.lerp(bodyStrong, other.bodyStrong, t)!,
+      labelS: TextStyle.lerp(labelS, other.labelS, t)!,
+      small: TextStyle.lerp(small, other.small, t)!,
     );
   }
 }
