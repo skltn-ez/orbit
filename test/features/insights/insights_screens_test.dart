@@ -7,6 +7,7 @@ import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/coach/providers/coach_providers.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
@@ -84,11 +85,17 @@ void main() {
     }
   }
 
-  Future<GoRouter> pumpInsights(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(900, 2600);
+  Future<GoRouter> pumpInsights(
+    WidgetTester tester, {
+    double width = 900,
+    double textScale = 1,
+  }) async {
+    tester.view.physicalSize = Size(width, 2600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     final router = buildOrbitRouter();
     router.go('/insights');
@@ -114,6 +121,10 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
+  /// The text inside one keyed stat tile or summary row.
+  Finder within(String key, String text) =>
+      find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
+
   Future<int> categoryId(String name) async {
     final rows = await wallet.watchCategories(kind: 'expense').first;
     return rows.firstWhere((c) => c.name == name).id;
@@ -121,6 +132,10 @@ void main() {
 
   /// The documented worked example: habits, food, weight, money and plan,
   /// each carrying a note that must never reach the screen.
+  ///
+  /// Sleep 7h (daily) is done on Monday and missed on Tuesday. Gym (Mon, Wed,
+  /// Fri) is done on Monday. Today (Wednesday) is pending, so it counts for
+  /// nothing: 3 scheduled days, 2 done.
   Future<void> seedAll() async {
     final foodCategory = await categoryId('Food');
     final sleep = await habits.createHabit(name: 'Sleep 7h', kind: 'check');
@@ -174,40 +189,36 @@ void main() {
   }
 
   group('empty app', () {
-    testWidgets('four cards, honest empty lines and no fake numbers', (
+    testWidgets('tiles and summary show dashes and honest empty lines', (
       tester,
     ) async {
       await pumpInsights(tester);
 
       expect(find.text('Insights'), findsWidgets);
+      expect(find.byKey(const Key('insights-heatmap')), findsOneWidget);
+      // Nothing scheduled: zero completions, and no rate to divide by.
+      expect(within('insights-stat-completions', '0'), findsOneWidget);
+      expect(within('insights-stat-rate', '—'), findsOneWidget);
       expect(find.byKey(const Key('insights-card-habits')), findsOneWidget);
       expect(find.byKey(const Key('insights-card-fuel')), findsOneWidget);
       expect(find.byKey(const Key('insights-card-money')), findsOneWidget);
-      expect(find.byKey(const Key('insights-card-plan')), findsOneWidget);
+      expect(find.byKey(const Key('insights-card-weight')), findsOneWidget);
 
-      expect(
-        find.text('No habits yet. Tap to add your first.'),
-        findsOneWidget,
-      );
-      expect(find.text('Nothing logged yet. Tap to add food.'), findsOneWidget);
-      expect(find.text('No transactions yet.'), findsOneWidget);
-      expect(
-        find.text('Nothing planned yet. Tap to add a class.'),
-        findsOneWidget,
-      );
+      expect(find.text('Nothing logged yet'), findsOneWidget);
+      expect(find.text('No budget set'), findsOneWidget);
+      expect(find.text('No weigh-ins this week'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await disposeApp(tester);
     });
 
-    testWidgets('Coach row opens the coach chat', (tester) async {
+    testWidgets('Ask Coach opens the coach chat', (tester) async {
       await pumpInsights(tester);
 
-      expect(find.text('Coach'), findsOneWidget);
-      expect(find.byKey(const Key('insights-coach')), findsOneWidget);
+      expect(find.text('Ask Coach'), findsOneWidget);
       expect(find.text('Coming soon'), findsNothing);
 
-      await tester.tap(find.byKey(const Key('insights-coach')));
+      await tester.tap(find.byKey(const Key('insights-ask-coach')));
       // Phase 6b: the chat screen opens on top. No key store is overridden
       // here, so secure storage errors into the friendly no-key card.
       await pumpUntil(
@@ -222,7 +233,7 @@ void main() {
   });
 
   group('seeded data', () {
-    testWidgets('cards show the period numbers in their area colours', (
+    testWidgets('stat tiles and the summary show the seeded numbers', (
       tester,
     ) async {
       // Seeding touches real drift futures/streams, so it runs outside the
@@ -230,79 +241,107 @@ void main() {
       await tester.runAsync(seedAll);
       await pumpInsights(tester);
 
-      // Habits: 2 of 3 scheduled days (Mon done, Tue missed, today pending).
-      expect(find.text('67%'), findsOneWidget);
-      expect(find.textContaining('2 of 3 scheduled days'), findsOneWidget);
+      // Completions 2 of 3 scheduled days; rate 67%; streaks 1 and 1.
+      expect(within('insights-stat-completions', '2'), findsOneWidget);
+      expect(within('insights-stat-rate', '67%'), findsOneWidget);
+      expect(within('insights-stat-best-streak', '1'), findsOneWidget);
+      expect(within('insights-stat-current-streak', '1'), findsOneWidget);
 
-      // Fuel: 1900 kcal on one logged day, on target, -0.3 kg.
-      expect(find.text('1900 kcal'), findsOneWidget);
-      expect(find.textContaining('1 of 1 on target'), findsOneWidget);
-      expect(find.textContaining('-0.3 kg'), findsOneWidget);
+      expect(within('insights-card-habits', '67%'), findsOneWidget);
+      expect(within('insights-card-habits', '2 of 3 done'), findsOneWidget);
 
-      // Money: Rs 650 spent against a Rs 500 month budget -> over, coral.
-      expect(find.text('Rs 650'), findsOneWidget);
-      expect(find.textContaining('Top Food'), findsOneWidget);
-      expect(find.textContaining('Over budget by Rs 150'), findsOneWidget);
+      // Fuel: 1900 kcal on one logged day, on target.
+      expect(within('insights-card-fuel', '1 of 1 days'), findsOneWidget);
+      expect(within('insights-card-fuel', 'on calorie target'), findsOneWidget);
 
-      // Plan: one class-shaped session… here a training plus one exam.
-      expect(find.text('0 classes'), findsOneWidget);
-      expect(find.textContaining('1 training · 1 exam'), findsOneWidget);
-      expect(
-        find.textContaining('Next Database exam in 0 days'),
-        findsOneWidget,
+      // Wallet: Rs 650 spent against a Rs 500 month budget -> over, coral.
+      expect(within('insights-card-money', 'Rs 650'), findsOneWidget);
+      final overText = tester.widget<Text>(
+        within('insights-card-money', 'Over budget by Rs 150'),
       );
+      final colors = Theme.of(
+        tester.element(find.byType(InsightsScreen)),
+      ).extension<OrbitColors>()!;
+      expect(overText.style?.color, colors.alert);
 
-      // The over-budget card takes the coral alert colour, nothing else does.
-      final moneyBlock = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byKey(const Key('insights-card-money')),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      final habitsBlock = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byKey(const Key('insights-card-habits')),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      expect(moneyBlock.decoration, isNot(equals(habitsBlock.decoration)));
+      expect(within('insights-card-weight', '-0.3 kg'), findsOneWidget);
 
       await disposeApp(tester);
     });
 
-    testWidgets('the period switch changes the numbers', (tester) async {
-      await tester.runAsync(() async {
-        final foodCategory = await categoryId('Food');
-        // Outside the week, inside the last 30 days.
-        await wallet.addTransaction(
-          day: '2026-02-20',
-          amountPaisa: 30000,
-          kind: 'expense',
-          categoryId: foodCategory,
-        );
-        await wallet.addTransaction(
-          day: monday,
-          amountPaisa: 10000,
-          kind: 'expense',
-          categoryId: foodCategory,
-        );
-      });
-
+    testWidgets('the chip filter changes the stats and the heatmap', (
+      tester,
+    ) async {
+      await tester.runAsync(seedAll);
       await pumpInsights(tester);
-      expect(find.text('Rs 100'), findsOneWidget);
 
-      await tester.tap(find.text('30 days'));
-      await pumpUntil(tester, find.text('Rs 400'));
-      expect(find.text('Rs 400'), findsOneWidget);
-      expect(find.text('Rs 100'), findsNothing);
+      // Gym: one scheduled day (Monday), done.
+      await tester.tap(find.text('Gym'));
+      await pumpUntil(tester, within('insights-stat-rate', '100%'));
+      expect(within('insights-stat-rate', '100%'), findsOneWidget);
+      expect(within('insights-stat-completions', '1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('insights-heatmap')),
+          matching: find.text('Gym'),
+        ),
+        findsOneWidget,
+      );
 
-      await tester.tap(find.text('Week'));
-      await pumpUntil(tester, find.text('Rs 100'));
-      expect(find.text('Rs 100'), findsOneWidget);
+      // Sleep 7h: two scheduled days (Monday done, Tuesday missed).
+      await tester.tap(find.text('Sleep 7h'));
+      await pumpUntil(tester, within('insights-stat-rate', '50%'));
+      expect(within('insights-stat-rate', '50%'), findsOneWidget);
+
+      // All brings back the combined numbers and the All title.
+      await tester.tap(find.text('All'));
+      await pumpUntil(tester, within('insights-stat-rate', '67%'));
+      expect(within('insights-stat-rate', '67%'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('insights-heatmap')),
+          matching: find.text('All habits'),
+        ),
+        findsOneWidget,
+      );
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('heatmap cells use the done and empty level tokens', (
+      tester,
+    ) async {
+      await tester.runAsync(seedAll);
+      await pumpInsights(tester);
+
+      final colors = Theme.of(
+        tester.element(find.byType(InsightsScreen)),
+      ).extension<OrbitColors>()!;
+      // Monday: both habits done (level 3). Tuesday: Sleep missed and no
+      // Gym due, so the day is empty (level 0).
+      final fills = <Color>{
+        for (final box in tester.widgetList<DecoratedBox>(
+          find.descendant(
+            of: find.byKey(const Key('insights-heatmap')),
+            matching: find.byType(DecoratedBox),
+          ),
+        ))
+          if (box.decoration case ShapeDecoration(:final color?)) color,
+      };
+      expect(fills, containsAll(<Color>[colors.done, colors.line]));
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('the weekday bars show all seven days', (tester) async {
+      await tester.runAsync(seedAll);
+      await pumpInsights(tester);
+
+      for (final letter in ['M', 'T', 'W', 'F']) {
+        expect(find.text(letter), findsWidgets);
+      }
+      expect(find.text('S'), findsNWidgets(2));
+      expect(find.text('Best days'), findsOneWidget);
 
       await disposeApp(tester);
     });
@@ -312,24 +351,19 @@ void main() {
     for (final (key, path) in [
       ('insights-card-habits', '/today'),
       ('insights-card-fuel', '/fuel'),
-      ('insights-card-wallet', '/wallet'),
-      ('insights-card-plan', '/plan'),
+      ('insights-card-money', '/wallet'),
+      ('insights-card-weight', '/fuel'),
     ]) {
       testWidgets('tapping $key opens $path', (tester) async {
-        // The wallet key is spelled like the card it belongs to.
-        final cardKey = key == 'insights-card-wallet'
-            ? 'insights-card-money'
-            : key;
         final router = await pumpInsights(tester);
 
-        await tester.tap(find.byKey(Key(cardKey)));
+        await tester.tap(find.byKey(Key(key)));
         await pumpUntil(
           tester,
           find.text(switch (path) {
             '/today' => 'Today',
             '/fuel' => 'Fuel',
-            '/wallet' => 'Wallet',
-            _ => 'Plan',
+            _ => 'Wallet',
           }),
         );
         expect(router.routerDelegate.currentConfiguration.uri.path, path);
@@ -373,20 +407,60 @@ void main() {
       await tester.runAsync(seedAll);
       await pumpInsights(tester);
 
-      // The provider is the single source of truth for that text.
       final container = ProviderScope.containerOf(
         tester.element(find.byType(InsightsScreen)),
       );
-      final expected = container.read(coachContextProvider)!;
 
       await tester.tap(find.byKey(const Key('insights-coach-context')));
       await pumpUntil(tester, find.byKey(const Key('coach-context-text')));
+      // The provider is the single source of truth for that text. It is
+      // read once the coach screen is listening, so it has resolved.
+      final expected = container.read(coachContextProvider)!;
       expect(
         tester
             .widget<SelectableText>(find.byKey(const Key('coach-context-text')))
             .data,
         expected,
       );
+
+      await disposeApp(tester);
+    });
+  });
+
+  group('privacy', () {
+    testWidgets('no note, food name or plan note appears on any card', (
+      tester,
+    ) async {
+      await tester.runAsync(seedAll);
+      await pumpInsights(tester);
+
+      final shown = [
+        for (final widget in tester.widgetList<Text>(find.byType(Text)))
+          widget.data ?? '',
+      ];
+      for (final secret in [
+        secretFoodName,
+        secretTxnNote,
+        secretHabitNote,
+        secretPlanNote,
+      ]) {
+        expect(shown.any((line) => line.contains(secret)), isFalse);
+      }
+
+      await disposeApp(tester);
+    });
+  });
+
+  group('layout', () {
+    testWidgets('320 px at 1.3x text scale lays out without overflow', (
+      tester,
+    ) async {
+      await tester.runAsync(seedAll);
+      await pumpInsights(tester, width: 320, textScale: 1.3);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('insights-stat-rate')), findsOneWidget);
+      expect(find.byKey(const Key('insights-coach-context')), findsOneWidget);
 
       await disposeApp(tester);
     });
