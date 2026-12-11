@@ -48,19 +48,41 @@ android {
     }
 
     buildTypes {
+        // Debug/profile builds install next to the real app as "Orbit Dev"
+        // (package com.sira.orbit.dev) so dev builds never touch real data.
+        debug {
+            applicationIdSuffix = ".dev"
+        }
+        getByName("profile").applicationIdSuffix = ".dev"
         release {
             // Release builds MUST be signed with the Orbit upload key.
             // android/key.properties is gitignored and points at
             // C:/Users/skltn/keys/orbit.jks. If it is missing the build fails
-            // here instead of silently falling back to the debug key.
-            signingConfig = if (rootProject.file("key.properties").exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                throw GradleException(
-                    "android/key.properties not found — release builds require the Orbit signing key."
-                )
-            }
+            // before an APK is produced instead of silently falling back to
+            // the debug key. The check runs at task-graph time so debug and
+            // profile builds do not need the file.
+            signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+// Fail closed only when a release task actually runs: any release task
+// (assembleRelease, bundleRelease, packageRelease, installRelease) throws
+// before producing an APK when android/key.properties is missing.
+val releaseTaskNames = setOf(
+    "assembleRelease",
+    "bundleRelease",
+    "packageRelease",
+    "installRelease"
+)
+gradle.taskGraph.whenReady {
+    val needsReleaseKey = allTasks.any { task ->
+        task.project == project && task.name in releaseTaskNames
+    }
+    if (needsReleaseKey && !rootProject.file("key.properties").exists()) {
+        throw GradleException(
+            "android/key.properties not found - release builds require the Orbit signing key."
+        )
     }
 }
 
