@@ -7,6 +7,7 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/plan/data/plan_repository.dart';
+import 'package:orbit/features/plan/ui/plan_next_up.dart';
 import 'package:orbit/features/plan/ui/plan_screen.dart';
 import '../../helpers/orbit_test_harness.dart';
 
@@ -33,15 +34,16 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  List<Override> overrides() => [
+  /// [at] moves the fixed clock (default: [fixedInstant]).
+  List<Override> overrides([DateTime? at]) => [
     appDatabaseProvider.overrideWithValue(db),
-    clockProvider.overrideWithValue(() => fixedInstant),
+    clockProvider.overrideWithValue(() => at ?? fixedInstant),
   ];
 
   /// 24-hour clock everywhere so the time-picker test does not depend on the
   /// AM/PM selector or the host locale.
-  Widget app(Widget home) => ProviderScope(
-    overrides: overrides(),
+  Widget app(Widget home, [DateTime? at]) => ProviderScope(
+    overrides: overrides(at),
     child: MaterialApp(
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
@@ -52,12 +54,12 @@ void main() {
   );
 
   /// A tall surface so the add/edit sheet fits without scrolling.
-  Future<void> pumpPlan(WidgetTester tester) async {
+  Future<void> pumpPlan(WidgetTester tester, {DateTime? at}) async {
     tester.view.physicalSize = const Size(900, 2400);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(app(const PlanScreen()));
+    await tester.pumpWidget(app(const PlanScreen(), at));
     await tester.pumpAndSettle();
   }
 
@@ -144,9 +146,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('week segment shows "Free" for an empty week', (
-      tester,
-    ) async {
+    testWidgets('week segment shows "Free" for an empty week', (tester) async {
       await pumpPlan(tester);
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
@@ -540,6 +540,196 @@ void main() {
       // Unmount first so the provider disposes and cancels the tick timer,
       // then close the database (DECISIONS #21).
       await disposeApp(tester);
+    });
+  });
+
+  group('timeline at fixed times', () {
+    // 15:20 NPT on Wed 11 Mar = 09:35 UTC.
+    final at1520 = DateTime.utc(2026, 3, 11, 9, 35);
+
+    /// Data Structures ended, FYP meeting running, Gym next.
+    Future<void> addSampleDay() async {
+      await plan.addEvent(
+        name: 'Data Structures',
+        kind: 'class',
+        day: today,
+        startMinute: 420, // 07:00
+        endMinute: 510, // 08:30
+      );
+      await plan.addEvent(
+        name: 'FYP meeting',
+        kind: 'other',
+        day: today,
+        startMinute: 900, // 15:00
+        endMinute: 960, // 16:00
+      );
+      await plan.addEvent(
+        name: 'Gym',
+        kind: 'training',
+        day: today,
+        startMinute: 1095, // 18:15
+        endMinute: 1155, // 19:15
+      );
+    }
+
+    testWidgets('NOW line sits between the running block and the next one', (
+      tester,
+    ) async {
+      await addSampleDay();
+      await pumpPlan(tester, at: at1520);
+
+      final nowLine = find.byKey(const Key('plan-now-line'));
+      expect(nowLine, findsOneWidget);
+      expect(
+        find.descendant(of: nowLine, matching: find.text('15:20')),
+        findsOneWidget,
+      );
+      final fypTop = tester.getTopLeft(inTimeline('FYP meeting')).dy;
+      final nowTop = tester.getTopLeft(nowLine).dy;
+      final gymTop = tester.getTopLeft(inTimeline('Gym')).dy;
+      expect(nowTop, greaterThan(fypTop));
+      expect(nowTop, lessThan(gymTop));
+      // Only the running block carries the NOW pill.
+      expect(find.byKey(const Key('plan-now-pill')), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('ended blocks fade and the running block does not', (
+      tester,
+    ) async {
+      await addSampleDay();
+      await pumpPlan(tester, at: at1520);
+
+      double opacityOf(String name) {
+        final faded = find.ancestor(
+          of: inTimeline(name),
+          matching: find.byType(Opacity),
+        );
+        return faded.evaluate().isEmpty
+            ? 1
+            : tester.widget<Opacity>(faded.first).opacity;
+      }
+
+      expect(opacityOf('Data Structures'), closeTo(0.45, 1e-9));
+      expect(opacityOf('FYP meeting'), 1);
+      expect(opacityOf('Gym'), 1);
+      await disposeApp(tester);
+    });
+
+    testWidgets(
+      'countdown ring is half full 30 minutes before the next block',
+      (tester) async {
+        // 17:45 NPT = 12:00 UTC; Gym starts at 18:15.
+        await plan.addEvent(
+          name: 'Gym',
+          kind: 'training',
+          day: today,
+          startMinute: 1095,
+          endMinute: 1155,
+        );
+        await pumpPlan(tester, at: DateTime.utc(2026, 3, 11, 12));
+
+        final ring = tester.widget<PlanCountdownRing>(
+          find.byType(PlanCountdownRing),
+        );
+        expect(ring.fraction, closeTo(0.5, 1e-9));
+        final hero = find.byKey(const Key('plan-next-up'));
+        expect(
+          find.descendant(of: hero, matching: find.text('in')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: hero, matching: find.text('30m')),
+          findsOneWidget,
+        );
+        await disposeApp(tester);
+      },
+    );
+
+    testWidgets('next-up hero is shown on Today only', (tester) async {
+      await addSampleDay();
+      await pumpPlan(tester, at: at1520);
+      expect(find.byKey(const Key('plan-next-up')), findsOneWidget);
+
+      await tapNextDay(tester);
+      expect(find.text('Thu 12'), findsOneWidget);
+      expect(find.byKey(const Key('plan-next-up')), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('320 px wide at 1.3x text: day and week fit without overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await plan.addEvent(
+        name: 'Software Engineering exam with a very long name',
+        kind: 'exam',
+        day: today,
+        startMinute: 540,
+        endMinute: 780,
+        location: 'Hall A, ground floor, north wing',
+      );
+      await plan.addEvent(
+        name: 'Data Structures',
+        kind: 'class',
+        day: today,
+        startMinute: 420,
+        endMinute: 510,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: overrides(),
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: const Scaffold(body: PlanScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-next-up')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key('plan-week-day-$today')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await disposeApp(tester);
+    });
+  });
+
+  group('countdown ring fraction', () {
+    test('full 60 or more minutes out, half at 30, empty at the start', () {
+      double fraction(int nowMinute) => planCountdownFraction(
+        running: false,
+        startMinute: 1095,
+        endMinute: 1155,
+        nowMinute: nowMinute,
+      );
+
+      expect(fraction(1095 - 90), 1);
+      expect(fraction(1095 - 60), 1);
+      expect(fraction(1095 - 30), closeTo(0.5, 1e-9));
+      expect(fraction(1095), 0);
+    });
+
+    test('a running block fills with its elapsed share', () {
+      expect(
+        planCountdownFraction(
+          running: true,
+          startMinute: 540,
+          endMinute: 570,
+          nowMinute: 555,
+        ),
+        closeTo(0.5, 1e-9),
+      );
     });
   });
 }

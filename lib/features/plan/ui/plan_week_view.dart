@@ -117,11 +117,15 @@ class _WeekDayCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(
-                    planShortDay(day),
-                    style: text.rowTitle.copyWith(
-                      color: colors.ink,
-                      fontWeight: FontWeight.w800,
+                  Flexible(
+                    child: Text(
+                      planShortDay(day),
+                      style: text.rowTitle.copyWith(
+                        color: colors.ink,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (isToday) ...[
@@ -129,9 +133,13 @@ class _WeekDayCard extends StatelessWidget {
                     const _TodayPill(),
                   ],
                   const Spacer(),
-                  Text(
-                    planItemCount(occurrences.length),
-                    style: text.caption.copyWith(color: colors.muted),
+                  Flexible(
+                    child: Text(
+                      planItemCount(occurrences.length),
+                      style: text.caption.copyWith(color: colors.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),

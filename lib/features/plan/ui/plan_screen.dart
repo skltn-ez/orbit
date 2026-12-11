@@ -26,7 +26,6 @@ class PlanScreen extends ConsumerStatefulWidget {
 const Duration _pageMotion = Duration(milliseconds: 250);
 const double _toggleWidth = 176;
 const double _stripHeight = 64;
-const double _arrowWidth = 28;
 const double _arrowIcon = 16;
 const double _todayBorder = 1.5;
 const double _dotSize = 4;
@@ -337,10 +336,6 @@ class _StripArrow extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(
-        width: _arrowWidth,
-        height: _stripHeight,
-      ),
       icon: Icon(icon, size: _arrowIcon, color: colors.muted),
       onPressed: onPressed,
     );
@@ -389,38 +384,42 @@ class _DayCell extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: _stripHeight,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                planWeekdayLetters[weekdayOf(day) - 1],
-                style: text.small.copyWith(
-                  color: selected ? colors.onAccent : colors.muted,
-                ),
-              ),
-              SizedBox(height: space.space1),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  planDayNumber(day),
-                  style: text.cardTitle.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: foreground,
+          // Scales the cell down, never up, so 1.3x text still fits.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  planWeekdayLetters[weekdayOf(day) - 1],
+                  style: text.small.copyWith(
+                    color: selected ? colors.onAccent : colors.muted,
                   ),
                 ),
-              ),
-              SizedBox(height: space.space1),
-              Container(
-                width: _dotSize,
-                height: _dotSize,
-                decoration: BoxDecoration(
-                  color: hasItems
-                      ? (selected ? colors.onAccent : colors.muted)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(_dotSize / 2),
+                SizedBox(height: space.space1),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    planDayNumber(day),
+                    style: text.cardTitle.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: foreground,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                SizedBox(height: space.space1),
+                Container(
+                  width: _dotSize,
+                  height: _dotSize,
+                  decoration: BoxDecoration(
+                    color: hasItems
+                        ? (selected ? colors.onAccent : colors.muted)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(_dotSize / 2),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
