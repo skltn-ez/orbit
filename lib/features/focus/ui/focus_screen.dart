@@ -5,12 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/alarm/focus_alarm.dart';
 import '../../../core/db/app_database.dart' show Habit;
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../../core/widgets/segmented_selector.dart';
+import '../../appearance/providers/appearance_providers.dart'
+    show settingsRepositoryProvider;
 import '../../habits/providers/habit_providers.dart' show allHabitsProvider;
 import '../domain/focus_engine.dart';
 import '../providers/focus_providers.dart';
@@ -31,6 +34,8 @@ class FocusScreen extends ConsumerStatefulWidget {
 
 class _FocusScreenState extends ConsumerState<FocusScreen> {
   static const _presetMinutes = <int>[15, 25, 45, 60];
+  static const _alarmId = 7301;
+  static const _permissionAskedKey = 'focus.alarmPermissionAsked';
 
   FocusMode _mode = FocusMode.pomodoro;
   int _plannedMin = 25;
@@ -39,6 +44,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 
   Timer? _ticker;
   bool _syncing = false;
+  String? _alarmSignature;
 
   @override
   void initState() {
@@ -94,6 +100,60 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         unawaited(_syncIfNeeded());
       }
     }
+    unawaited(_updateAlarm(session));
+  }
+
+  /// Re-schedules the single native alarm for the current block, or cancels
+  /// it when there is nothing to wait for (Flowtime, paused or no session).
+  /// The signature dedupes the listener and the post-frame restore call.
+  Future<void> _updateAlarm(ActiveFocusSession? session) async {
+    final paused = session?.pausedAt != null;
+    final running = session != null &&
+            session.mode != FocusMode.flowtime &&
+            !paused
+        ? session
+        : null;
+    final remaining = running == null
+        ? null
+        : ref.read(focusEngineProvider).getRemainingMs(running);
+    final at = remaining == null
+        ? null
+        : ref.read(clockProvider)().add(
+            Duration(milliseconds: remaining),
+          );
+    final signature = running == null || at == null
+        ? 'none'
+        : '${at.millisecondsSinceEpoch}|${running.phase.name}|${running.round}';
+    if (signature == _alarmSignature) return;
+    _alarmSignature = signature;
+
+    final alarm = ref.read(focusAlarmProvider);
+    await alarm.cancel(_alarmId);
+    if (running == null || at == null) return;
+
+    final isBreak = running.phase == FocusPhase.breakTime;
+    await alarm.schedule(
+      id: _alarmId,
+      at: at,
+      title: isBreak ? 'Break over' : 'Focus done',
+      body: _habitName(running.habitId) ?? 'Focus session',
+    );
+  }
+
+  String? _habitName(int? id) {
+    if (id == null) return null;
+    final habits = ref.read(allHabitsProvider).value ?? const <Habit>[];
+    for (final habit in habits) {
+      if (habit.id == id) return habit.name;
+    }
+    return null;
+  }
+
+  Future<void> _askPermissionOnce() async {
+    final settings = ref.read(settingsRepositoryProvider);
+    if (await settings.get(_permissionAskedKey) == '1') return;
+    await ref.read(focusAlarmProvider).requestNotificationPermission();
+    await settings.set(_permissionAskedKey, '1');
   }
 
   void _ensureTicker() {
@@ -781,6 +841,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   // ---------------------------------------------------------------------
 
   Future<void> _start() async {
+    await _askPermissionOnce();
     await ref
         .read(focusControllerProvider)
         .start(
