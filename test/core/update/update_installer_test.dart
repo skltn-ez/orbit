@@ -7,25 +7,25 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('releaseTagFor reads the tag from the release page URL', () {
     const info = UpdateInfo(
-      version: '0.25.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.25.0',
+      version: '0.26.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.26.0',
     );
-    expect(releaseTagFor(info), 'v0.25.0');
+    expect(releaseTagFor(info), 'v0.26.0');
   });
 
   test('releaseTagFor falls back to the APK download URL', () {
     const info = UpdateInfo(
-      version: '0.25.0',
+      version: '0.26.0',
       releasePageUrl: '',
       apkUrl:
-          'https://github.com/skltn-ez/orbit/releases/download/v0.26.0-phase6a/'
+          'https://github.com/skltn-ez/orbit/releases/download/v0.27.0-phase6a/'
           'app-arm64-v8a-release.apk',
     );
-    expect(releaseTagFor(info), 'v0.26.0-phase6a');
+    expect(releaseTagFor(info), 'v0.27.0-phase6a');
   });
 
   test('releaseTagFor is null without a usable URL', () {
-    const info = UpdateInfo(version: '0.25.0', releasePageUrl: '');
+    const info = UpdateInfo(version: '0.26.0', releasePageUrl: '');
     expect(releaseTagFor(info), isNull);
   });
 
@@ -62,7 +62,7 @@ void main() {
 
     test('null result is reported as false for every method', () async {
       messenger.setMockMethodCallHandler(channel, (call) async => null);
-      expect(await installer.install('v0.25.0'), isFalse);
+      expect(await installer.install('v0.26.0'), isFalse);
       expect(await installer.setBackgroundChecks(true), isFalse);
       expect(await installer.resumePendingInstall(), isFalse);
     });
@@ -71,7 +71,7 @@ void main() {
       messenger.setMockMethodCallHandler(channel, (call) async {
         throw PlatformException(code: 'denied');
       });
-      expect(await installer.install('v0.25.0'), isFalse);
+      expect(await installer.install('v0.26.0'), isFalse);
       expect(await installer.setBackgroundChecks(true), isFalse);
       expect(await installer.resumePendingInstall(), isFalse);
     });
