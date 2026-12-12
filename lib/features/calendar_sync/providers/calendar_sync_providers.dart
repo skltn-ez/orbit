@@ -14,12 +14,16 @@ class CalendarSyncUi {
   const CalendarSyncUi({
     required this.enabled,
     this.calendarId,
+    this.direction,
     this.lastResult,
     this.lastSyncMs,
   });
 
   final bool enabled;
   final int? calendarId;
+
+  /// Raw `calendarSync.direction` value ('both'|'send'|'fetch', null = both).
+  final String? direction;
   final String? lastResult;
   final int? lastSyncMs;
 }
@@ -32,6 +36,7 @@ final calendarSyncUiProvider = StreamProvider<CalendarSyncUi>((ref) {
     return CalendarSyncUi(
       enabled: values[calendarSyncEnabledKey] == '1',
       calendarId: rawId == null ? null : int.tryParse(rawId),
+      direction: values[calendarSyncDirectionKey],
       lastResult: values[calendarSyncLastResultKey],
       lastSyncMs: rawSync == null ? null : int.tryParse(rawSync),
     );

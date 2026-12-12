@@ -426,13 +426,27 @@ String? countUntilDay(String anchorDay, int weekdayMask, int count) {
 // Calendar event -> Orbit mapping
 // ---------------------------------------------------------------------------
 
-/// Maps a calendar event onto Orbit fields, or null when it cannot be
-/// represented (all-day, cross-midnight, complex recurrence, no end).
-CalMapping? mapCalEvent(CalEvent cal) {
-  if (cal.allDay || cal.recurrenceId != null) return null;
-  if (cal.hasExdate || cal.hasRdate) return null;
+class _CalMapResult {
+  const _CalMapResult._(this.mapping, this.skipReason);
+
+  final CalMapping? mapping;
+
+  /// One of the `kSkip*` buckets when [mapping] is null.
+  final String? skipReason;
+}
+
+_CalMapResult _mapCalEvent(CalEvent cal) {
+  if (cal.allDay) return const _CalMapResult._(null, kSkipAllDay);
+  if (cal.recurrenceId != null) {
+    return const _CalMapResult._(null, kSkipOccurrence);
+  }
+  if (cal.hasExdate || cal.hasRdate) {
+    return const _CalMapResult._(null, kSkipRepeat);
+  }
   final endUtc = cal.dtendUtcMs;
-  if (endUtc == null || endUtc <= cal.dtstartUtcMs) return null;
+  if (endUtc == null || endUtc <= cal.dtstartUtcMs) {
+    return const _CalMapResult._(null, kSkipUnmappable);
+  }
 
   final (startDay, startMinute) = kathmanduDayAndMinute(cal.dtstartUtcMs);
   final (rawEndDay, rawEndMinute) = kathmanduDayAndMinute(endUtc);
@@ -442,40 +456,60 @@ CalMapping? mapCalEvent(CalEvent cal) {
   } else if (rawEndDay == addDays(startDay, 1) && rawEndMinute == 0) {
     endMinute = 1440; // ends at midnight — Orbit's max endMinute
   } else {
-    return null; // crosses midnight: not representable
+    return const _CalMapResult._(null, kSkipMidnight);
   }
-  if (endMinute <= startMinute) return null;
+  if (endMinute <= startMinute) {
+    return const _CalMapResult._(null, kSkipUnmappable);
+  }
 
   final rrule = cal.rrule;
   if (rrule == null || rrule.trim().isEmpty) {
-    return CalMapping.single(
-      name: cal.title,
-      day: startDay,
-      startMinute: startMinute,
-      endMinute: endMinute,
-      location: _emptyToNull(cal.location),
+    return _CalMapResult._(
+      CalMapping.single(
+        name: cal.title,
+        day: startDay,
+        startMinute: startMinute,
+        endMinute: endMinute,
+        location: _emptyToNull(cal.location),
+      ),
+      null,
     );
   }
 
   final parsed = _parseSimpleWeeklyRrule(rrule);
-  if (parsed == null) return null;
+  if (parsed == null) {
+    return const _CalMapResult._(null, kSkipRepeat);
+  }
 
   String? validUntil = parsed.untilDay;
   if (validUntil == null && parsed.count != null) {
     validUntil = countUntilDay(startDay, parsed.weekdayMask, parsed.count!);
-    if (validUntil == null) return null;
+    if (validUntil == null) {
+      return const _CalMapResult._(null, kSkipUnmappable);
+    }
   }
 
-  return CalMapping.weekly(
-    name: cal.title,
-    weekdayMask: parsed.weekdayMask,
-    startMinute: startMinute,
-    endMinute: endMinute,
-    location: _emptyToNull(cal.location),
-    validUntil: validUntil,
-    anchorDay: startDay,
+  return _CalMapResult._(
+    CalMapping.weekly(
+      name: cal.title,
+      weekdayMask: parsed.weekdayMask,
+      startMinute: startMinute,
+      endMinute: endMinute,
+      location: _emptyToNull(cal.location),
+      validUntil: validUntil,
+      anchorDay: startDay,
+    ),
+    null,
   );
 }
+
+/// Maps a calendar event onto Orbit fields, or null when it cannot be
+/// represented (all-day, cross-midnight, complex recurrence, no end).
+CalMapping? mapCalEvent(CalEvent cal) => _mapCalEvent(cal).mapping;
+
+/// Why [mapCalEvent] returns null for [cal] — one of the `kSkip*`
+/// buckets. Null when the event maps cleanly.
+String? calSkipReason(CalEvent cal) => _mapCalEvent(cal).skipReason;
 
 String? _emptyToNull(String? s) =>
     (s == null || s.trim().isEmpty) ? null : s;
@@ -506,9 +540,9 @@ bool seriesHasOccurrenceInWindow({
 // Orbit -> calendar write model
 // ---------------------------------------------------------------------------
 
-/// Everything the channel needs to insert/update one event. Both
-/// weekly and one-off writes carry [durationMinutes]; the native side
-/// computes DTEND = DTSTART + duration.
+/// Everything the channel needs to insert/update one event. Weekly
+/// writes carry [rrule]; the native side stores them as DURATION +
+/// DTSTART (DTEND stays null) and single writes as DTEND.
 class CalEventWrite {
   const CalEventWrite({
     required this.title,
@@ -732,6 +766,15 @@ class MutCreateEventRow extends OrbitMutation {
   final String importCs;
 }
 
+/// Skip-reason buckets counted in [SyncCounts.skipReasons]. The service
+/// turns them into the parenthesised tail of the result line.
+const kSkipAllDay = 'all-day';
+const kSkipRepeat = 'repeat';
+const kSkipOccurrence = 'occurrence';
+const kSkipMidnight = 'midnight';
+const kSkipWindow = 'window';
+const kSkipUnmappable = 'unmappable';
+
 class SyncCounts {
   const SyncCounts({
     this.sent = 0,
@@ -739,6 +782,7 @@ class SyncCounts {
     this.skipped = 0,
     this.conflicts = 0,
     this.removed = 0,
+    this.skipReasons = const {},
   });
 
   /// Push ops emitted (create/update/delete/replace).
@@ -750,6 +794,10 @@ class SyncCounts {
   /// Calendar events not imported (all-day, complex recurrence,
   /// exceptions, unmappable).
   final int skipped;
+
+  /// Per-bucket skip counts, keyed by the `kSkip*` constants; sums to
+  /// [skipped].
+  final Map<String, int> skipReasons;
 
   /// Pairs where both sides changed — Orbit won.
   final int conflicts;
@@ -763,10 +811,12 @@ class SyncCounts {
     int? skipped,
     int? conflicts,
     int? removed,
+    Map<String, int>? skipReasons,
   }) => SyncCounts(
     sent: sent ?? this.sent,
     imported: imported ?? this.imported,
     skipped: skipped ?? this.skipped,
+    skipReasons: skipReasons ?? this.skipReasons,
     conflicts: conflicts ?? this.conflicts,
     removed: removed ?? this.removed,
   );
@@ -794,6 +844,21 @@ class SyncOutcome {
 // Engine
 // ---------------------------------------------------------------------------
 
+/// Which way rows may flow in one sync run (settings
+/// `calendarSync.direction`; missing means [both]).
+enum SyncDirection {
+  /// Orbit <-> calendar, current behaviour.
+  both,
+
+  /// Orbit -> calendar only: pushes happen, calendar edits/deletes
+  /// never touch Orbit rows and nothing is imported.
+  send,
+
+  /// Calendar -> Orbit only: imports and pulls happen, no push op is
+  /// ever emitted (repair pass included, enforced by the service).
+  fetch,
+}
+
 /// Everything one sync run needs. [today] is a Kathmandu 'YYYY-MM-DD';
 /// the import window is today-7 .. today+90 (spec PART 3).
 class SyncInput {
@@ -803,6 +868,7 @@ class SyncInput {
     required this.calendarEvents,
     required this.pairs,
     required this.today,
+    this.direction = SyncDirection.both,
   });
 
   final List<OrbitPlanItem> items;
@@ -810,6 +876,7 @@ class SyncInput {
   final List<CalEvent> calendarEvents;
   final Map<String, SyncPair> pairs;
   final String today;
+  final SyncDirection direction;
 }
 
 /// `orbit://plan/item/<id>` / `orbit://plan/event/<id>` -> orbit key.
@@ -827,6 +894,13 @@ SyncOutcome computeSync(SyncInput input) {
   final pushes = <PushOp>[];
   var counts = const SyncCounts();
   final pairs = Map<String, SyncPair>.of(input.pairs);
+  final skipReasons = <String, int>{};
+
+  /// Counts one skipped calendar event under [reason].
+  SyncCounts skip(SyncCounts c, String reason) {
+    skipReasons[reason] = (skipReasons[reason] ?? 0) + 1;
+    return c.copyWith(skipped: c.skipped + 1);
+  }
 
   final calById = {for (final c in input.calendarEvents) c.id: c};
   final usedCalIds = <int>{};
@@ -875,7 +949,7 @@ SyncOutcome computeSync(SyncInput input) {
   final claimed = <String, CalEvent>{};
   for (final cal in input.calendarEvents) {
     if (cal.recurrenceId != null) {
-      counts = counts.copyWith(skipped: counts.skipped + 1);
+      counts = skip(counts, kSkipOccurrence);
       usedCalIds.add(cal.id);
       continue;
     }
@@ -886,7 +960,7 @@ SyncOutcome computeSync(SyncInput input) {
       // — Orbit created it, so deleting is safe. Paired orphans are
       // deleted in pass C together with the pair cleanup.
       final tracked = pairs.values.any((p) => p.eventId == cal.id);
-      if (!tracked) {
+      if (!tracked && input.direction != SyncDirection.fetch) {
         pushes.add(PushDelete(orbitKey: 'cal:${cal.id}', eventId: cal.id));
         counts = counts.copyWith(sent: counts.sent + 1);
       }
@@ -935,8 +1009,9 @@ SyncOutcome computeSync(SyncInput input) {
     if (item == null && evt == null) {
       // Orbit row hard-deleted. If the calendar event still exists the
       // user removed it in Orbit — delete the event (Orbit created it,
-      // or it is the imported item the user deleted).
-      if (cal != null) {
+      // or it is the imported item the user deleted). Fetch mode never
+      // deletes calendar events; the stamped orphan is left alone.
+      if (cal != null && input.direction != SyncDirection.fetch) {
         pushes.add(PushDelete(orbitKey: key, eventId: pair.eventId));
         counts = counts.copyWith(sent: counts.sent + 1);
       }
@@ -945,6 +1020,14 @@ SyncOutcome computeSync(SyncInput input) {
     }
 
     if (cal == null) {
+      if (input.direction == SyncDirection.send ||
+          (input.direction == SyncDirection.fetch && !pair.imported)) {
+        // Send: the calendar is write-only, so the vanished event is
+        // recreated by pass D like any unpaired row. Fetch: Orbit-owned
+        // pairs are frozen — drop the dead pair, the row stays as is.
+        pairs.remove(key);
+        continue;
+      }
       // The calendar event is gone (deleted in the calendar app).
       if (item != null) {
         if (!item.archived) {
@@ -981,6 +1064,8 @@ SyncOutcome computeSync(SyncInput input) {
       mutations: mutations,
       pushes: pushes,
       counts: counts,
+      skipReasons: skipReasons,
+      direction: input.direction,
     );
   }
 
@@ -1006,126 +1091,137 @@ SyncOutcome computeSync(SyncInput input) {
       mutations: mutations,
       pushes: pushes,
       counts: counts,
+      skipReasons: skipReasons,
+      direction: input.direction,
     );
   }
 
   // -- pass D: unpaired Orbit rows -> create -------------------------------
-  // Rows with a pending archive/delete mutation are already handled —
-  // pushing a create for them would resurrect what the pull removed.
-  final mutatedKeys = <String>{};
-  for (final m in mutations) {
-    if (m is MutArchiveItem) {
-      mutatedKeys.add('item:${m.id}');
-    } else if (m is MutDeleteEventRow) {
-      mutatedKeys.add('event:${m.id}');
+  // Fetch mode never creates calendar events, so unpaired Orbit rows
+  // are left alone entirely.
+  if (input.direction != SyncDirection.fetch) {
+    // Rows with a pending archive/delete mutation are already handled —
+    // pushing a create for them would resurrect what the pull removed.
+    final mutatedKeys = <String>{};
+    for (final m in mutations) {
+      if (m is MutArchiveItem) {
+        mutatedKeys.add('item:${m.id}');
+      } else if (m is MutDeleteEventRow) {
+        mutatedKeys.add('event:${m.id}');
+      }
     }
-  }
-  for (final item in input.items) {
-    if (item.archived) continue;
-    if (mutatedKeys.contains(item.orbitKey)) continue;
-    if (pairs.containsKey(item.orbitKey) ||
-        claimed.containsKey(item.orbitKey)) {
-      continue;
+    for (final item in input.items) {
+      if (item.archived) continue;
+      if (mutatedKeys.contains(item.orbitKey)) continue;
+      if (pairs.containsKey(item.orbitKey) ||
+          claimed.containsKey(item.orbitKey)) {
+        continue;
+      }
+      final write = writeForItem(item, input.today);
+      if (write == null) continue; // mask 0: nothing to show, nothing to sync
+      pushes.add(PushCreate(orbitKey: item.orbitKey, write: write));
+      pairs[item.orbitKey] = SyncPair(
+        orbitKey: item.orbitKey,
+        eventId: -1,
+        os: osOfItem(item),
+        cs: calSnapshot(mappingFromItem(item)),
+      );
+      counts = counts.copyWith(sent: counts.sent + 1);
     }
-    final write = writeForItem(item, input.today);
-    if (write == null) continue; // mask 0: nothing to show, nothing to sync
-    pushes.add(PushCreate(orbitKey: item.orbitKey, write: write));
-    pairs[item.orbitKey] = SyncPair(
-      orbitKey: item.orbitKey,
-      eventId: -1,
-      os: osOfItem(item),
-      cs: calSnapshot(mappingFromItem(item)),
-    );
-    counts = counts.copyWith(sent: counts.sent + 1);
-  }
-  for (final evt in input.events) {
-    if (mutatedKeys.contains(evt.orbitKey)) continue;
-    if (pairs.containsKey(evt.orbitKey) ||
-        claimed.containsKey(evt.orbitKey)) {
-      continue;
+    for (final evt in input.events) {
+      if (mutatedKeys.contains(evt.orbitKey)) continue;
+      if (pairs.containsKey(evt.orbitKey) ||
+          claimed.containsKey(evt.orbitKey)) {
+        continue;
+      }
+      pushes.add(
+        PushCreate(orbitKey: evt.orbitKey, write: writeForEvent(evt)),
+      );
+      pairs[evt.orbitKey] = SyncPair(
+        orbitKey: evt.orbitKey,
+        eventId: -1,
+        os: osOfEvent(evt),
+        cs: calSnapshot(mappingFromEvent(evt)),
+      );
+      counts = counts.copyWith(sent: counts.sent + 1);
     }
-    pushes.add(
-      PushCreate(orbitKey: evt.orbitKey, write: writeForEvent(evt)),
-    );
-    pairs[evt.orbitKey] = SyncPair(
-      orbitKey: evt.orbitKey,
-      eventId: -1,
-      os: osOfEvent(evt),
-      cs: calSnapshot(mappingFromEvent(evt)),
-    );
-    counts = counts.copyWith(sent: counts.sent + 1);
   }
 
   // -- pass E: unclaimed calendar events -> import --------------------------
-  final windowStart = addDays(input.today, -7);
-  final windowEnd = addDays(input.today, 90);
-  for (final cal in input.calendarEvents) {
-    if (usedCalIds.contains(cal.id)) continue;
-    if (cal.customAppPackage == kOrbitCalendarPackage) continue;
-    final mapping = mapCalEvent(cal);
-    if (mapping == null) {
-      counts = counts.copyWith(skipped: counts.skipped + 1);
-      continue;
-    }
-    if (mapping.weekly) {
-      final inWindow = seriesHasOccurrenceInWindow(
-        anchorDay: mapping.anchorDay!,
-        weekdayMask: mapping.weekdayMask!,
-        validUntil: mapping.validUntil,
-        windowStart: windowStart,
-        windowEnd: windowEnd,
-      );
-      if (!inWindow) {
-        counts = counts.copyWith(skipped: counts.skipped + 1);
+  // Send mode never imports: foreign calendar events are ignored
+  // entirely (not even counted as skipped — the mode does not look at
+  // the calendar->Orbit direction).
+  if (input.direction != SyncDirection.send) {
+    final windowStart = addDays(input.today, -7);
+    final windowEnd = addDays(input.today, 90);
+    for (final cal in input.calendarEvents) {
+      if (usedCalIds.contains(cal.id)) continue;
+      if (cal.customAppPackage == kOrbitCalendarPackage) continue;
+      final mapping = mapCalEvent(cal);
+      if (mapping == null) {
+        counts = skip(counts, calSkipReason(cal) ?? kSkipUnmappable);
         continue;
       }
-      mutations.add(
-        MutCreateItem(
-          name: mapping.name,
+      if (mapping.weekly) {
+        final inWindow = seriesHasOccurrenceInWindow(
+          anchorDay: mapping.anchorDay!,
           weekdayMask: mapping.weekdayMask!,
-          startMinute: mapping.startMinute,
-          endMinute: mapping.endMinute,
-          location: mapping.location,
           validUntil: mapping.validUntil,
-          calendarEventId: cal.id,
-          importOs: orbitItemSnapshot(
+          windowStart: windowStart,
+          windowEnd: windowEnd,
+        );
+        if (!inWindow) {
+          counts = skip(counts, kSkipWindow);
+          continue;
+        }
+        mutations.add(
+          MutCreateItem(
             name: mapping.name,
             weekdayMask: mapping.weekdayMask!,
             startMinute: mapping.startMinute,
             endMinute: mapping.endMinute,
             location: mapping.location,
-            validFrom: null,
             validUntil: mapping.validUntil,
+            calendarEventId: cal.id,
+            importOs: orbitItemSnapshot(
+              name: mapping.name,
+              weekdayMask: mapping.weekdayMask!,
+              startMinute: mapping.startMinute,
+              endMinute: mapping.endMinute,
+              location: mapping.location,
+              validFrom: null,
+              validUntil: mapping.validUntil,
+            ),
+            importCs: calSnapshot(mapping),
           ),
-          importCs: calSnapshot(mapping),
-        ),
-      );
-      counts = counts.copyWith(imported: counts.imported + 1);
-    } else {
-      if (mapping.day!.compareTo(windowStart) < 0 ||
-          mapping.day!.compareTo(windowEnd) > 0) {
-        counts = counts.copyWith(skipped: counts.skipped + 1);
-        continue;
-      }
-      mutations.add(
-        MutCreateEventRow(
-          name: mapping.name,
-          day: mapping.day!,
-          startMinute: mapping.startMinute,
-          endMinute: mapping.endMinute,
-          location: mapping.location,
-          calendarEventId: cal.id,
-          importOs: orbitEventSnapshot(
+        );
+        counts = counts.copyWith(imported: counts.imported + 1);
+      } else {
+        if (mapping.day!.compareTo(windowStart) < 0 ||
+            mapping.day!.compareTo(windowEnd) > 0) {
+          counts = skip(counts, kSkipWindow);
+          continue;
+        }
+        mutations.add(
+          MutCreateEventRow(
             name: mapping.name,
             day: mapping.day!,
             startMinute: mapping.startMinute,
             endMinute: mapping.endMinute,
             location: mapping.location,
+            calendarEventId: cal.id,
+            importOs: orbitEventSnapshot(
+              name: mapping.name,
+              day: mapping.day!,
+              startMinute: mapping.startMinute,
+              endMinute: mapping.endMinute,
+              location: mapping.location,
+            ),
+            importCs: calSnapshot(mapping),
           ),
-          importCs: calSnapshot(mapping),
-        ),
-      );
-      counts = counts.copyWith(imported: counts.imported + 1);
+        );
+        counts = counts.copyWith(imported: counts.imported + 1);
+      }
     }
   }
 
@@ -1133,7 +1229,7 @@ SyncOutcome computeSync(SyncInput input) {
     mutations: mutations,
     pushes: pushes,
     pairs: pairs,
-    counts: counts,
+    counts: counts.copyWith(skipReasons: skipReasons),
   );
 }
 
@@ -1149,9 +1245,22 @@ SyncCounts _processPair({
   required Map<String, SyncPair> pairs,
   required List<OrbitMutation> mutations,
   required List<PushOp> pushes,
+  required Map<String, int> skipReasons,
+  required SyncDirection direction,
   SyncCounts counts = const SyncCounts(),
 }) {
+  if (direction == SyncDirection.fetch && !pair.imported) {
+    // Orbit-owned pair: fetch mode applies calendar changes only to
+    // rows that came from the calendar, and never pushes — frozen.
+    return counts;
+  }
+
   if (item != null && item.archived) {
+    if (direction == SyncDirection.fetch) {
+      // The event cannot be deleted in fetch mode; keep the pair so it
+      // is not re-imported as a foreign event.
+      return counts;
+    }
     // Archived in Orbit -> the event goes away (spec PART 2).
     pushes.add(PushDelete(orbitKey: key, eventId: pair.eventId));
     pairs.remove(key);
@@ -1159,6 +1268,7 @@ SyncCounts _processPair({
   }
 
   if (item != null && item.weekdayMask == 0) {
+    if (direction == SyncDirection.fetch) return counts;
     pushes.add(PushDelete(orbitKey: key, eventId: pair.eventId));
     pairs.remove(key);
     return counts.copyWith(sent: counts.sent + 1);
@@ -1189,6 +1299,8 @@ SyncCounts _processPair({
     // event becomes mappable again.
     if (pair.cs != '!') {
       pairs[key] = pair.copyWith(os: osNew, cs: '!');
+      final reason = calSkipReason(cal) ?? kSkipUnmappable;
+      skipReasons[reason] = (skipReasons[reason] ?? 0) + 1;
       return counts.copyWith(skipped: counts.skipped + 1);
     }
     return counts;
@@ -1205,6 +1317,12 @@ SyncCounts _processPair({
       : !mapping.weekly;
 
   if (!osChanged && csChanged && shapeMatches) {
+    if (direction == SyncDirection.send) {
+      // Send mode ignores calendar edits: adopt the calendar snapshot
+      // so the pair stays quiet until the Orbit side changes again.
+      pairs[key] = pair.copyWith(os: osNew, cs: csNew);
+      return counts;
+    }
     // Only the calendar side moved -> pull into Orbit. Kind, note and
     // validFrom are never touched by a pull.
     if (item != null) {
@@ -1256,6 +1374,12 @@ SyncCounts _processPair({
         cs: csNew,
       );
     }
+    return counts;
+  }
+
+  if (direction == SyncDirection.fetch) {
+    // Orbit side changed but fetch mode never pushes: leave the pair
+    // untouched so the diff (and a later both/send run) still sees it.
     return counts;
   }
 

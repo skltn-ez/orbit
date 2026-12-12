@@ -137,6 +137,8 @@ void main() {
     );
     await settings.set(calendarSyncEnabledKey, '1');
     await settings.set(calendarSyncCalendarIdKey, '11');
+    // The one-time DURATION repair has its own service tests.
+    await settings.set(calendarSyncRepairKey, '1');
 
     await pumpManage(tester);
 
@@ -149,6 +151,28 @@ void main() {
     // The app-start auto sync may already have pushed; either way the
     // last-sync line carries a "… sent …" result.
     expect(await settings.get(calendarSyncLastResultKey), contains('sent'));
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('direction selector stores the picked mode', (tester) async {
+    await settings.set(calendarSyncEnabledKey, '1');
+    await settings.set(calendarSyncCalendarIdKey, '11');
+    await settings.set(calendarSyncRepairKey, '1');
+
+    await pumpManage(tester);
+
+    expect(find.text('Two-way'), findsOneWidget);
+    expect(find.text('Send only'), findsOneWidget);
+    expect(find.text('Fetch only'), findsOneWidget);
+
+    await tester.tap(find.text('Send only'));
+    await tester.pumpAndSettle();
+    expect(await settings.get(calendarSyncDirectionKey), 'send');
+
+    await tester.tap(find.text('Fetch only'));
+    await tester.pumpAndSettle();
+    expect(await settings.get(calendarSyncDirectionKey), 'fetch');
 
     await disposeApp(tester);
   });

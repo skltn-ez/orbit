@@ -23,7 +23,7 @@ void main() {
   late SettingsRepository settings;
   late FakeCalendarBridge bridge;
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase.test(NativeDatabase.memory());
     bridge = FakeCalendarBridge(
       calendars: const [
@@ -46,6 +46,9 @@ void main() {
     service = container.read(calendarSyncServiceProvider);
     plan = container.read(planRepositoryProvider);
     settings = SettingsRepository(db);
+    // The one-time DURATION repair is covered by its own tests; steady
+    // -state tests run with it already done.
+    await settings.set(calendarSyncRepairKey, '1');
   });
 
   tearDown(() async {
@@ -194,6 +197,33 @@ void main() {
     expect(again!.resultLine, '0 sent, 0 imported, 0 skipped');
   });
 
+  test('result line names the biggest skip reasons', () async {
+    await enable();
+    await pumpEventQueue();
+    final start = kathmanduWallToUtcMs('2026-03-20', 540);
+    bridge.events.addAll([
+      CalEvent(
+        id: 601,
+        title: 'Holiday',
+        dtstartUtcMs: start,
+        allDay: true,
+      ),
+      CalEvent(
+        id: 602,
+        title: 'Monthly meet',
+        dtstartUtcMs: start,
+        dtendUtcMs: start + 60 * 60000,
+        rrule: 'FREQ=MONTHLY;BYMONTHDAY=1',
+      ),
+    ]);
+
+    final summary = await service.syncNow();
+    expect(
+      summary!.resultLine,
+      '0 sent, 0 imported, 2 skipped (1 all-day, 1 repeat rule)',
+    );
+  });
+
   test('sync aborts when the stored calendar no longer exists', () async {
     await plan.addItem(
       name: 'DBMS',
@@ -238,6 +268,137 @@ void main() {
     expect(summary, isNull);
     expect(bridge.upserts, isEmpty);
     expect(bridge.readCalls, 0);
+  });
+
+  group('one-time DURATION repair', () {
+    test('re-pushes every pair once, then sets the flag', () async {
+      await settings.remove(calendarSyncRepairKey);
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 2,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await plan.addItem(
+        name: 'Gym',
+        kind: 'other',
+        weekdayMask: 4,
+        startMinute: 1080,
+        endMinute: 1140,
+      );
+      await enable();
+      await pumpEventQueue(times: 100);
+
+      // First sync: two creates, then two repair updates carrying the
+      // paired event ids.
+      expect(bridge.upserts, hasLength(4));
+      final updates = bridge.upserts.sublist(2);
+      expect(updates.every((u) => u.id != null), isTrue);
+      expect(await settings.get(calendarSyncRepairKey), '1');
+
+      // The next run is steady state: no repair, no pushes.
+      await service.syncNow();
+      expect(bridge.upserts, hasLength(4));
+    });
+
+    test('flag stays unset when a repair write fails, retries next run',
+        () async {
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 2,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await enable();
+      await pumpEventQueue(times: 100);
+      expect(await settings.get(calendarSyncRepairKey), '1');
+
+      // Simulate a fleet that still needs the repair (e.g. the flag
+      // was lost) with the calendar write failing.
+      await settings.remove(calendarSyncRepairKey);
+      bridge.failUpserts = true;
+      await service.syncNow();
+      expect(await settings.get(calendarSyncRepairKey), isNull);
+
+      bridge.failUpserts = false;
+      final before = bridge.upserts.length;
+      await service.syncNow();
+      expect(bridge.upserts.length, before + 1);
+      expect(bridge.upserts.last.id, isNotNull);
+      expect(await settings.get(calendarSyncRepairKey), '1');
+    });
+  });
+
+  group('sync direction', () {
+    test('send mode pushes and repairs but never imports', () async {
+      await settings.set(calendarSyncDirectionKey, 'send');
+      await settings.remove(calendarSyncRepairKey);
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 2,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await enable();
+      await pumpEventQueue(times: 100);
+
+      // Create plus the one-time repair update; flag gets set.
+      expect(bridge.upserts, hasLength(2));
+      expect(await settings.get(calendarSyncRepairKey), '1');
+
+      // A foreign calendar event is not imported in send mode.
+      final start = kathmanduWallToUtcMs('2026-03-20', 540);
+      bridge.events.add(
+        CalEvent(
+          id: 701,
+          title: 'Dentist',
+          dtstartUtcMs: start,
+          dtendUtcMs: start + 60 * 60000,
+        ),
+      );
+      final summary = await service.syncNow();
+      expect(await plan.getEvents(), isEmpty);
+      expect(summary!.counts.imported, 0);
+    });
+
+    test('fetch mode imports but never pushes or repairs', () async {
+      await settings.set(calendarSyncDirectionKey, 'fetch');
+      await settings.remove(calendarSyncRepairKey);
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 2,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await enable();
+      await pumpEventQueue(times: 100);
+
+      // No pushes at all, and the repair neither runs nor sets its flag.
+      expect(bridge.upserts, isEmpty);
+      expect(bridge.deletes, isEmpty);
+      expect(await settings.get(calendarSyncRepairKey), isNull);
+
+      // The calendar->Orbit direction still works.
+      final start = kathmanduWallToUtcMs('2026-03-20', 540);
+      bridge.events.add(
+        CalEvent(
+          id: 702,
+          title: 'Dentist',
+          dtstartUtcMs: start,
+          dtendUtcMs: start + 60 * 60000,
+        ),
+      );
+      final summary = await service.syncNow();
+      expect((await plan.getEvents()), hasLength(1));
+      expect(summary!.counts.imported, 1);
+      expect(bridge.upserts, isEmpty);
+      expect(bridge.deletes, isEmpty);
+      expect(await settings.get(calendarSyncRepairKey), isNull);
+    });
   });
 
   test('disable turns the flag off and cancels the job', () async {

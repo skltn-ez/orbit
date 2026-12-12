@@ -122,6 +122,7 @@ SyncOutcome run({
   List<CalEvent> calendar = const [],
   Map<String, SyncPair> pairs = const {},
   String day = today,
+  SyncDirection direction = SyncDirection.both,
 }) => computeSync(
   SyncInput(
     items: items,
@@ -129,6 +130,7 @@ SyncOutcome run({
     calendarEvents: calendar,
     pairs: pairs,
     today: day,
+    direction: direction,
   ),
 );
 
@@ -526,6 +528,269 @@ void main() {
       );
       expect(out.mutations, isEmpty);
       expect(out.counts.skipped, 1);
+    });
+  });
+
+  group('skip reasons', () {
+    CalEvent skipped({
+      required int id,
+      bool allDay = false,
+      String? rrule,
+      bool hasExdate = false,
+      String? recurrenceId,
+      int? dtendOffsetMs = 60 * 60000,
+      bool hasEnd = true,
+      String day = '2026-03-20',
+      int startMinute = 540,
+    }) {
+      final start = kathmanduWallToUtcMs(day, startMinute);
+      return CalEvent(
+        id: id,
+        title: 'Skip me',
+        dtstartUtcMs: start,
+        dtendUtcMs: hasEnd ? start + dtendOffsetMs! : null,
+        allDay: allDay,
+        rrule: rrule,
+        hasExdate: hasExdate,
+        recurrenceId: recurrenceId,
+      );
+    }
+
+    test('each unmappable shape lands in its bucket', () {
+      final out = run(
+        calendar: [
+          skipped(id: 1, allDay: true),
+          skipped(id: 2, recurrenceId: '20260320T054000Z'),
+          skipped(id: 3, rrule: 'FREQ=MONTHLY;BYMONTHDAY=1'),
+          skipped(id: 4, rrule: 'FREQ=WEEKLY;BYDAY=MO', hasExdate: true),
+          // 23:00 -> 01:00 next day crosses midnight.
+          skipped(id: 5, startMinute: 1380, dtendOffsetMs: 2 * 3600 * 1000),
+          // No end at all.
+          skipped(id: 6, hasEnd: false),
+          // Single event far outside the import window.
+          skipped(id: 7, day: '2030-01-01'),
+          // Ended weekly series outside the window.
+          skipped(
+            id: 8,
+            rrule: 'FREQ=WEEKLY;BYDAY=MO;UNTIL=20260101',
+            day: '2025-12-01',
+          ),
+        ],
+      );
+      expect(out.counts.skipped, 8);
+      expect(out.counts.skipReasons, {
+        kSkipAllDay: 1,
+        kSkipOccurrence: 1,
+        kSkipRepeat: 2,
+        kSkipMidnight: 1,
+        kSkipUnmappable: 1,
+        kSkipWindow: 2,
+      });
+      expect(out.mutations, isEmpty);
+    });
+
+    test('a clean import leaves skipReasons empty', () {
+      final out = run(
+        calendar: [
+          CalEvent(
+            id: 9,
+            title: 'Dentist',
+            dtstartUtcMs: kathmanduWallToUtcMs('2026-03-20', 540),
+            dtendUtcMs: kathmanduWallToUtcMs('2026-03-20', 600),
+          ),
+        ],
+      );
+      expect(out.counts.skipped, 0);
+      expect(out.counts.skipReasons, isEmpty);
+    });
+  });
+
+  group('direction', () {
+    /// Pair + stamped calendar event for [it], synced snapshots.
+    (SyncPair, CalEvent) syncedPairAndCal(OrbitPlanItem it, int eventId) {
+      final cal = calFromWrite(writeForItem(it, today)!, id: eventId);
+      return (
+        SyncPair(
+          orbitKey: it.orbitKey,
+          eventId: eventId,
+          os: orbitItemSnapshot(
+            name: it.name,
+            weekdayMask: it.weekdayMask,
+            startMinute: it.startMinute,
+            endMinute: it.endMinute,
+            location: it.location,
+            validFrom: it.validFrom,
+            validUntil: it.validUntil,
+          ),
+          cs: calSnapshot(mappingFromItem(it)),
+        ),
+        cal,
+      );
+    }
+
+    CalEvent renamed(CalEvent cal, String title) => CalEvent(
+      id: cal.id,
+      title: title,
+      dtstartUtcMs: cal.dtstartUtcMs,
+      dtendUtcMs: cal.dtendUtcMs,
+      durationMinutes: cal.durationMinutes,
+      location: cal.location,
+      rrule: cal.rrule,
+      customAppPackage: cal.customAppPackage,
+      customAppUri: cal.customAppUri,
+    );
+
+    test('send pushes Orbit->calendar and never imports or pulls', () {
+      final solo = item(id: 1);
+      final quiet = item(id: 2, name: 'Quiet');
+      final gone = item(id: 3, name: 'Gone');
+      final old6 = item(id: 6, name: 'Orbit v1');
+      final new6 = item(id: 6, name: 'Orbit v2');
+
+      final (pair2, cal2) = syncedPairAndCal(quiet, 77);
+      final (pair6, cal6) = syncedPairAndCal(old6, 66);
+      final pair3 = SyncPair(
+        orbitKey: 'item:3',
+        eventId: 88,
+        os: 'x',
+        cs: 'y',
+      );
+      final orphan = CalEvent(
+        id: 400,
+        title: 'Orphan',
+        dtstartUtcMs: kathmanduWallToUtcMs('2026-03-20', 540),
+        dtendUtcMs: kathmanduWallToUtcMs('2026-03-20', 600),
+        customAppPackage: kOrbitCalendarPackage,
+        customAppUri: 'orbit://plan/item/99',
+      );
+      final foreign = CalEvent(
+        id: 300,
+        title: 'Dentist',
+        dtstartUtcMs: kathmanduWallToUtcMs('2026-03-20', 540),
+        dtendUtcMs: kathmanduWallToUtcMs('2026-03-20', 600),
+      );
+
+      final out = run(
+        items: [solo, quiet, gone, new6],
+        events: [evt(id: 7)],
+        calendar: [
+          renamed(cal2, 'Renamed in calendar'),
+          cal6,
+          orphan,
+          foreign,
+        ],
+        pairs: {'item:2': pair2, 'item:3': pair3, 'item:6': pair6},
+        direction: SyncDirection.send,
+      );
+
+      // The forbidden side is completely silent.
+      expect(out.mutations, isEmpty);
+      expect(out.counts.imported, 0);
+      expect(out.counts.skipped, 0);
+
+      expect(out.pushes, hasLength(5));
+      expect(out.counts.sent, 5);
+      expect(
+        out.pushes.whereType<PushCreate>().map((p) => p.orbitKey),
+        containsAll(['item:1', 'item:3', 'event:7']),
+      );
+      expect(
+        (out.pushes.whereType<PushUpdate>().single).orbitKey,
+        'item:6',
+      );
+      expect(out.pushes.whereType<PushDelete>().single.eventId, 400);
+      // The calendar-deleted pair was recreated, not archived.
+      expect(out.pairs['item:3'], isNotNull);
+    });
+
+    test('fetch pulls calendar->Orbit and never pushes', () {
+      final solo = item(id: 1);
+      final mine = item(id: 2, name: 'Mine');
+      final fromCal = item(id: 3, name: 'FromCal');
+      final owned = item(id: 4, name: 'Owned');
+      final imp = evt(id: 9, name: 'Imp');
+      final soloEvt = evt(id: 7, name: 'SoloEvt');
+
+      final (pair2, cal2) = syncedPairAndCal(mine, 77);
+      // Imported pairs: event deleted in calendar -> Orbit row archived;
+      // Orbit-owned pair with deleted event -> row untouched.
+      final pair3 = SyncPair(
+        orbitKey: 'item:3',
+        eventId: 88,
+        os: 'x',
+        cs: 'y',
+        imported: true,
+      );
+      final pair4 = SyncPair(
+        orbitKey: 'item:4',
+        eventId: 99,
+        os: 'x',
+        cs: 'y',
+      );
+      final impCal = CalEvent(
+        id: 100,
+        title: 'Imp (moved)',
+        dtstartUtcMs: kathmanduWallToUtcMs('2026-03-20', 540),
+        dtendUtcMs: kathmanduWallToUtcMs('2026-03-20', 660),
+      );
+      final impPair = SyncPair(
+        orbitKey: 'event:9',
+        eventId: 100,
+        os: orbitEventSnapshot(
+          name: 'Imp',
+          day: '2026-03-18',
+          startMinute: 540,
+          endMinute: 660,
+          location: 'Hall A',
+        ),
+        cs: calSnapshot(mappingFromEvent(imp)),
+        imported: true,
+      );
+      final foreign = CalEvent(
+        id: 300,
+        title: 'Dentist',
+        dtstartUtcMs: kathmanduWallToUtcMs('2026-03-20', 540),
+        dtendUtcMs: kathmanduWallToUtcMs('2026-03-20', 600),
+      );
+
+      final out = run(
+        items: [solo, mine, fromCal, owned],
+        events: [imp, soloEvt],
+        calendar: [renamed(cal2, 'Renamed in calendar'), impCal, foreign],
+        pairs: {
+          'item:2': pair2,
+          'item:3': pair3,
+          'item:4': pair4,
+          'event:9': impPair,
+        },
+        direction: SyncDirection.fetch,
+      );
+
+      // Fetch never emits a push op.
+      expect(out.pushes, isEmpty);
+      expect(out.counts.sent, 0);
+
+      // Allowed side still works: import, pull, archive of imported row.
+      expect(out.mutations, hasLength(3));
+      expect(
+        out.mutations.whereType<MutCreateEventRow>().single.calendarEventId,
+        300,
+      );
+      final pull = out.mutations.whereType<MutUpdateEventRow>().single;
+      expect(pull.id, 9);
+      expect(pull.name, 'Imp (moved)');
+      expect(out.mutations.whereType<MutArchiveItem>().single.id, 3);
+      expect(out.counts.imported, 1);
+      expect(out.counts.removed, 1);
+
+      // Orbit-owned rows are frozen: unpaired rows stay unpaired, the
+      // stamped pair keeps its old snapshots, the dead pair is dropped
+      // without touching the Orbit row.
+      expect(out.pairs, isNot(contains('item:1')));
+      expect(out.pairs, isNot(contains('event:7')));
+      expect(out.pairs['item:2']!.os, pair2.os);
+      expect(out.pairs, isNot(contains('item:3')));
+      expect(out.pairs, isNot(contains('item:4')));
     });
   });
 

@@ -8,9 +8,11 @@ import '../../../core/time/kathmandu_day.dart';
 import '../../../core/utils/local_clock.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
+import '../../../core/widgets/segmented_selector.dart';
 import '../../plan/ui/plan_format.dart';
 import '../data/calendar_bridge.dart';
 import '../data/calendar_sync_service.dart';
+import '../engine/sync_engine.dart' show SyncDirection;
 import '../providers/calendar_sync_providers.dart';
 
 /// Settings -> Plan -> "Calendar sync" section (task 45): the on/off
@@ -48,6 +50,8 @@ class CalendarSyncSection extends ConsumerWidget {
               if (enabled) ...[
                 Container(height: 1, color: colors.line),
                 _CalendarPickerRow(calendarId: calendarId),
+                Container(height: 1, color: colors.line),
+                _DirectionRow(direction: ui?.direction),
                 Container(height: 1, color: colors.line),
                 _SyncNowRow(ui: ui),
               ],
@@ -186,6 +190,51 @@ class _CalendarPickerRow extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Direction picker under the calendar row: Two-way (default),
+/// Send only, Fetch only. Stored as `calendarSync.direction`.
+class _DirectionRow extends ConsumerWidget {
+  const _DirectionRow({required this.direction});
+
+  /// Raw setting value; null/unknown selects Two-way.
+  final String? direction;
+
+  static const _directions = [
+    SyncDirection.both,
+    SyncDirection.send,
+    SyncDirection.fetch,
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.orbitColors;
+    final space = context.orbitSpace;
+    final selectedIndex = switch (direction) {
+      'send' => 1,
+      'fetch' => 2,
+      _ => 0,
+    };
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space4,
+        vertical: space.space3,
+      ),
+      child: SegmentedSelector(
+        key: const Key('calendar-sync-direction'),
+        segments: const [
+          OrbitSegment(label: 'Two-way'),
+          OrbitSegment(label: 'Send only'),
+          OrbitSegment(label: 'Fetch only'),
+        ],
+        selectedIndex: selectedIndex,
+        accentColor: colors.train,
+        onSelected: (i) => ref
+            .read(calendarSyncServiceProvider)
+            .setDirection(_directions[i]),
       ),
     );
   }

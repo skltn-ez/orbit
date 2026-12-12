@@ -86,6 +86,21 @@ class CalendarSyncService {
   Future<CalendarSyncState> _loadState() async =>
       CalendarSyncState.decode(await _settings.get(calendarSyncStateKey));
 
+  /// The stored direction; anything but 'send'/'fetch' means two-way.
+  Future<SyncDirection> _direction() async {
+    return switch (await _settings.get(calendarSyncDirectionKey)) {
+      'send' => SyncDirection.send,
+      'fetch' => SyncDirection.fetch,
+      _ => SyncDirection.both,
+    };
+  }
+
+  /// Stores the direction picked in the sync section and re-syncs.
+  Future<void> setDirection(SyncDirection direction) async {
+    await _settings.set(calendarSyncDirectionKey, direction.name);
+    unawaited(syncIfEnabled());
+  }
+
   Future<void> _saveState(CalendarSyncState state) =>
       _settings.set(calendarSyncStateKey, state.encode());
 
@@ -187,6 +202,7 @@ class CalendarSyncService {
       );
     }
 
+    final direction = await _direction();
     final outcome = computeSync(
       SyncInput(
         items: items,
@@ -194,6 +210,7 @@ class CalendarSyncService {
         calendarEvents: calEvents,
         pairs: state.pairs,
         today: today,
+        direction: direction,
       ),
     );
 
@@ -205,6 +222,18 @@ class CalendarSyncService {
       calendarId,
     );
 
+    // One-time repair: pairs written before the DURATION fix hold
+    // calendar rows that never expand, and nothing on either side
+    // changed so the engine pushes no update. Re-push every pair once;
+    // the flag is set only when all of them succeeded so a failure
+    // retries on the next run. Fetch mode never pushes, so the repair
+    // does not run there — and must not set its flag either.
+    if (direction != SyncDirection.fetch &&
+        await _settings.get(calendarSyncRepairKey) != '1' &&
+        await _repairPairs(pairs, calendarId)) {
+      await _settings.set(calendarSyncRepairKey, '1');
+    }
+
     final nowMs = _clock().millisecondsSinceEpoch;
     final resultLine = _resultLine(outcome.counts);
     await _saveState(CalendarSyncState(pairs: pairs, lastSyncMs: nowMs));
@@ -213,11 +242,67 @@ class CalendarSyncService {
     return SyncSummary(counts: outcome.counts, resultLine: resultLine);
   }
 
-  /// "12 sent, 3 imported, 1 skipped" + optional conflict/removed tails.
+  /// Pushes a normal update for every paired Orbit row. Returns true
+  /// when every attempted write succeeded (or there was nothing to
+  /// repair). Orbit rows are re-read because [_applyMutations] may have
+  /// changed them since the engine's snapshot.
+  Future<bool> _repairPairs(
+    Map<String, SyncPair> pairs,
+    int calendarId,
+  ) async {
+    final items = await _orbitItems();
+    final events = await _orbitEvents();
+    final itemById = {for (final i in items) i.id: i};
+    final eventById = {for (final e in events) e.id: e};
+    final today = KathmanduDay.dayKey(_clock());
+    var allOk = true;
+    for (final pair in pairs.values) {
+      if (pair.eventId <= 0) continue;
+      final CalEventWrite? write;
+      if (pair.orbitKey.startsWith('item:')) {
+        final item = itemById[int.tryParse(pair.orbitKey.substring(5)) ?? -1];
+        if (item == null || item.archived || item.weekdayMask == 0) continue;
+        write = writeForItem(item, today);
+      } else if (pair.orbitKey.startsWith('event:')) {
+        final e = eventById[int.tryParse(pair.orbitKey.substring(6)) ?? -1];
+        if (e == null) continue;
+        write = writeForEvent(e);
+      } else {
+        continue;
+      }
+      if (write == null) continue;
+      final id = await _bridge.upsertEvent(
+        id: pair.eventId,
+        calendarId: calendarId,
+        write: write,
+      );
+      if (id < 0) allOk = false;
+    }
+    return allOk;
+  }
+
+  /// "12 sent, 3 imported, 1 skipped (4 all-day, 2 repeat rules)" +
+  /// optional conflict/removed tails. At most two skip reasons are
+  /// named, biggest first, then "+N other" for the rest.
   static String _resultLine(SyncCounts c) {
-    final base =
+    var base =
         '${c.sent} sent, ${c.imported} imported, '
         '${c.skipped} skipped';
+    if (c.skipped > 0 && c.skipReasons.isNotEmpty) {
+      final reasons =
+          c.skipReasons.entries.toList()
+            ..sort(
+              (a, b) =>
+                  b.value != a.value ? b.value - a.value : a.key.compareTo(b.key),
+            );
+      final shown = reasons.take(2).toList();
+      final rest = c.skipped - shown.fold<int>(0, (s, e) => s + e.value);
+      final parts = [
+        for (final e in shown) _skipLabel(e.key, e.value),
+        if (rest > 0) '+$rest other',
+      ];
+      base += ' (${parts.join(', ')})';
+    }
     final parts = [base];
     if (c.conflicts > 0) {
       parts.add(
@@ -228,6 +313,20 @@ class CalendarSyncService {
       parts.add('${c.removed} removed');
     }
     return parts.join(', ');
+  }
+
+  /// "12 all-day" / "1 repeat rule" for one skip bucket.
+  static String _skipLabel(String key, int n) {
+    final label = switch (key) {
+      kSkipAllDay => 'all-day',
+      kSkipRepeat => n == 1 ? 'repeat rule' : 'repeat rules',
+      kSkipOccurrence =>
+        n == 1 ? 'changed occurrence' : 'changed occurrences',
+      kSkipMidnight => n == 1 ? 'crosses midnight' : 'cross midnight',
+      kSkipWindow => 'outside window',
+      _ => 'unmappable',
+    };
+    return '$n $label';
   }
 
   Future<List<OrbitPlanItem>> _orbitItems() async {
