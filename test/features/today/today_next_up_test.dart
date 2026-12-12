@@ -78,7 +78,7 @@ void main() {
       ),
     ]);
 
-    expect(find.text('Next Sat · 14:00'), findsOneWidget);
+    expect(find.text('Sat · 14:00'), findsOneWidget);
     expect(find.text('Class'), findsOneWidget);
   });
 }
