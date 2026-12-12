@@ -10,8 +10,10 @@ import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/time/week_start.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../data/habit_repository.dart';
@@ -296,13 +298,17 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
 
   /// The mask the current schedule selection stores. "Weekly N times" has
   /// no column of its own, so it spreads N weekdays across the week —
-  /// the engine only understands weekday masks.
+  /// the engine only understands weekday masks. The spread starts on the
+  /// user's Week starts day.
   int get _effectiveMask => switch (_schedule) {
     'daily' => _everyDayMask,
     'weekdays' => _weekdaysMask,
-    'weekly' => _weeklyMask(_weeklyCount),
+    'weekly' => _weeklyMask(_weeklyCount, _firstWeekday),
     _ => _mask,
   };
+
+  /// The Week starts choice as a `DateTime.weekday` int (Mon=1 default).
+  int get _firstWeekday => ref.read(weekStartWeekdayProvider);
 
   bool get _isValid {
     if (_nameController.text.trim().isEmpty) return false;
@@ -346,6 +352,29 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     });
   }
 
+  /// The Custom schedule's seven day toggles in Week starts order. The key
+  /// stays the weekday bit (`habit-day-<Mon=0..Sun=6>`), so tests and the
+  /// stored mask are unaffected by the pref.
+  Widget _buildDayRow(OrbitSpace space) {
+    final order = weekWeekdays(_firstWeekday);
+    return Row(
+      children: [
+        for (var i = 0; i < order.length; i++)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: i == order.length - 1 ? 0 : space.space1),
+              child: _DayCell(
+                key: Key('habit-day-${order[i] - 1}'),
+                label: _dayLabels[order[i] - 1],
+                selected: _mask & (1 << (order[i] - 1)) != 0,
+                onTap: () => _toggleDay(1 << (order[i] - 1)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   static int _popcount(int mask) {
     var count = 0;
     var m = mask;
@@ -356,23 +385,31 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     return count;
   }
 
-  /// N evenly-spread weekdays starting Monday: N=3 -> Mon/Wed/Sat.
-  static int _weeklyMask(int n) {
+  /// N evenly-spread weekdays starting on [firstWeekday]: N=3, Mon-start
+  /// -> Mon/Wed/Sat; Sun-start -> Sun/Tue/Fri.
+  static int _weeklyMask(int n, int firstWeekday) {
+    final order = weekWeekdays(firstWeekday);
     var mask = 0;
     for (var i = 0; i < n; i++) {
-      mask |= 1 << (i * 7 / n).round();
+      mask |= 1 << (order[(i * 7 / n).round()] - 1);
     }
     return mask;
   }
 
   /// Which schedule segment a stored mask maps back to. A mask that equals
-  /// its own evenly-spread weekly pattern reads as Weekly; anything else is
-  /// Custom.
+  /// its own evenly-spread weekly pattern under ANY supported week start
+  /// reads as Weekly (the pref may have changed since the habit was made);
+  /// anything else is Custom.
   static String _scheduleModeFor(int mask) {
     if (mask == _everyDayMask) return 'daily';
     if (mask == _weekdaysMask) return 'weekdays';
     final count = _popcount(mask);
-    if (count > 0 && mask == _weeklyMask(count)) return 'weekly';
+    if (count > 0 &&
+        [DateTime.monday, DateTime.saturday, DateTime.sunday].any(
+          (start) => mask == _weeklyMask(count, start),
+        )) {
+      return 'weekly';
+    }
     return 'custom';
   }
 
@@ -730,25 +767,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                             _selectSchedule(_scheduleSegments[i].$1),
                       ),
                       SizedBox(height: space.space3),
-                      if (_schedule == 'custom')
-                        Row(
-                          children: [
-                            for (var i = 0; i < 7; i++)
-                              Expanded(
-                                child: Padding(
-                                  padding: EdgeInsets.only(
-                                    right: i == 6 ? 0 : space.space1,
-                                  ),
-                                  child: _DayCell(
-                                    key: Key('habit-day-$i'),
-                                    label: _dayLabels[i],
-                                    selected: _mask & (1 << i) != 0,
-                                    onTap: () => _toggleDay(1 << i),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        )
+                      if (_schedule == 'custom') _buildDayRow(space)
                       else if (_schedule == 'weekly')
                         _WeeklyStepper(
                           count: _weeklyCount,
