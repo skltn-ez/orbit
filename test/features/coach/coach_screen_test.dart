@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -29,6 +30,7 @@ final fixedInstant = DateTime.utc(2026, 3, 10, 18, 16);
 
 const testKey = 'sk-or-v1-fakekey02';
 const replyText = 'Coach says: solid week.';
+const firstStarter = 'coach-starter-How was my week?';
 
 CoachHttpResponse replyJson([String text = replyText]) => CoachHttpResponse(
   statusCode: 200,
@@ -79,7 +81,10 @@ void main() {
     if (await tempDir.exists()) await tempDir.delete(recursive: true);
   });
 
-  List<Override> overrides({String? key}) {
+  List<Override> overrides({
+    String? key,
+    InsightsPeriod period = InsightsPeriod.week,
+  }) {
     keyStore.value = key;
     return [
       appDatabaseProvider.overrideWithValue(db),
@@ -90,7 +95,7 @@ void main() {
       coachTransportProvider.overrideWithValue(transport),
       coachSettingsProvider.overrideWith(
         () => _TestCoachSettings(
-          const CoachSettings(model: 'test/model', period: InsightsPeriod.week),
+          CoachSettings(model: 'test/model', period: period),
         ),
       ),
     ];
@@ -100,6 +105,7 @@ void main() {
     WidgetTester tester, {
     String? key,
     Size size = const Size(1400, 2000),
+    InsightsPeriod period = InsightsPeriod.week,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -109,7 +115,10 @@ void main() {
     final router = buildOrbitRouter();
     router.go('/insights/coach');
     await tester.pumpWidget(
-      ProviderScope(overrides: overrides(key: key), child: OrbitApp(router: router)),
+      ProviderScope(
+        overrides: overrides(key: key, period: period),
+        child: OrbitApp(router: router),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 32));
@@ -129,6 +138,15 @@ void main() {
     }
   }
 
+  /// Taps the first starter question, scrolling it into view first (on a
+  /// short phone the new-chat content plus the notice can overflow).
+  Future<void> tapFirstStarter(WidgetTester tester) async {
+    final finder = find.byKey(const Key(firstStarter));
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+  }
+
   Future<void> disposeApp(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -138,6 +156,63 @@ void main() {
     db = AppDatabase.test(NativeDatabase.memory());
   }
 
+  group('header', () {
+    testWidgets('shows Coach, the subline, What Coach sees and New chat', (
+      tester,
+    ) async {
+      await pumpCoach(tester, key: testKey, size: const Size(360, 640));
+      await pumpUntil(tester, find.byKey(const Key('coach-new-chat')));
+
+      expect(find.text('Coach'), findsOneWidget);
+      expect(find.text('Numbers and names only'), findsOneWidget);
+      expect(find.byKey(const Key('coach-what-sees')), findsOneWidget);
+      expect(find.byKey(const Key('coach-new-chat')), findsOneWidget);
+      // The old text label and the period chip are gone.
+      expect(find.text('What Coach sees'), findsNothing);
+      expect(find.byKey(const Key('coach-period')), findsNothing);
+
+      final back = tester.getRect(find.byKey(const Key('coach-back')));
+      final plus = tester.getRect(find.byKey(const Key('coach-new-chat')));
+      expect(back.left, greaterThanOrEqualTo(0));
+      expect(plus.right, lessThanOrEqualTo(360));
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('New chat clears the conversation', (tester) async {
+      transport.postQueue.add(replyJson());
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tapFirstStarter(tester);
+      await pumpUntil(tester, find.text(replyText));
+      expect(find.byKey(const Key('coach-empty-hint')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('coach-new-chat')));
+      await tester.pump();
+      expect(find.byKey(const Key('coach-empty-hint')), findsOneWidget);
+      expect(find.text(replyText), findsNothing);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('the eye icon opens What Coach sees', (tester) async {
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-what-sees')));
+
+      await tester.tap(find.byKey(const Key('coach-what-sees')));
+      await pumpUntil(tester, find.byKey(const Key('coach-context-text')));
+
+      expect(find.byKey(const Key('coach-context-text')), findsOneWidget);
+      final shown = tester
+          .widget<SelectableText>(find.byKey(const Key('coach-context-text')))
+          .data;
+      expect(shown, contains('Orbit Insights'));
+
+      await disposeApp(tester);
+    });
+  });
+
   group('no key', () {
     testWidgets('shows the friendly card linking to Coach settings', (
       tester,
@@ -145,7 +220,8 @@ void main() {
       await pumpCoach(tester);
       await pumpUntil(tester, find.byKey(const Key('coach-no-key')));
 
-      expect(find.text('Coach needs an OpenRouter key'), findsOneWidget);
+      expect(find.text('Coach needs a key'), findsOneWidget);
+      expect(find.text('Insights work fine without it.'), findsOneWidget);
       expect(find.byKey(const Key('coach-no-key-settings')), findsOneWidget);
       // No composer without a key.
       expect(find.byKey(const Key('coach-input')), findsNothing);
@@ -162,28 +238,34 @@ void main() {
   });
 
   group('with key', () {
-    testWidgets('first send shows the privacy notice, then a reply', (
+    testWidgets('starter questions show and one sends a real question', (
       tester,
     ) async {
       transport.postQueue.add(replyJson());
       await pumpCoach(tester, key: testKey);
-      await pumpUntil(tester, find.byKey(const Key('coach-privacy-notice')));
+      await pumpUntil(tester, find.byKey(const Key('coach-empty-hint')));
 
-      // Quick-prompt chips are visible on an empty chat.
-      expect(find.text('How was my week?'), findsOneWidget);
-      expect(find.text('Which habit needs attention?'), findsOneWidget);
-      expect(find.text('Where is my money going?'), findsOneWidget);
-      expect(find.text('Am I eating on target?'), findsOneWidget);
+      // All four starters from the values file are offered.
+      expect(find.byKey(const Key(firstStarter)), findsOneWidget);
+      expect(
+        find.byKey(const Key('coach-starter-Why do I keep missing Reading?')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('coach-starter-Am I eating enough protein?')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('coach-starter-Where is my money going?')),
+        findsOneWidget,
+      );
 
-      await tester.tap(find.text('How was my week?'));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.text(replyText));
 
       expect(find.text(replyText), findsOneWidget);
-      expect(find.text('How was my week?'), findsWidgets);
-      // The notice is one-time: gone after the first send.
-      expect(find.byKey(const Key('coach-privacy-notice')), findsNothing);
-
-      // The request carried context + history shape and the key header.
+      // The question bubble and the reply are both on screen.
+      expect(find.text('How was my week?'), findsOneWidget);
       expect(transport.posts, hasLength(1));
       final post = transport.posts.single;
       expect(post.headers['Authorization'], 'Bearer $testKey');
@@ -193,7 +275,91 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('error shows Retry and retry succeeds', (tester) async {
+    testWidgets('first send shows the privacy notice, then hides it', (
+      tester,
+    ) async {
+      transport.postQueue.add(replyJson());
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-privacy-notice')));
+
+      await tapFirstStarter(tester);
+      await pumpUntil(tester, find.text(replyText));
+
+      // The notice is one-time: gone after the first send.
+      expect(find.byKey(const Key('coach-privacy-notice')), findsNothing);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('Copy puts the reply on the clipboard', (tester) async {
+      final copies = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              final args = call.arguments as Map;
+              copies.add(args['text'] as String);
+            }
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      transport.postQueue.add(replyJson());
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tapFirstStarter(tester);
+      await pumpUntil(tester, find.text(replyText));
+
+      await tester.tap(find.byKey(const Key('coach-reply-copy-1')));
+      await tester.pump();
+
+      expect(copies.last, replyText);
+      expect(find.text('Copied'), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('Retry under a reply re-asks the same question', (
+      tester,
+    ) async {
+      transport.postQueue.add(replyJson('first answer'));
+      transport.postQueue.add(replyJson('second answer'));
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      await tapFirstStarter(tester);
+      await pumpUntil(tester, find.text('first answer'));
+
+      await tester.tap(find.byKey(const Key('coach-reply-retry-1')));
+      await pumpUntil(tester, find.text('second answer'));
+
+      expect(transport.posts, hasLength(2));
+      expect(transport.posts.last.body, contains('How was my week?'));
+      // The question is asked again in a fresh bubble (old starter is gone).
+      expect(find.text('How was my week?'), findsNWidgets(2));
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('send is disabled while the field is empty', (tester) async {
+      await pumpCoach(tester, key: testKey);
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
+
+      IconButton send() =>
+          tester.widget<IconButton>(find.byKey(const Key('coach-send')));
+      expect(send().onPressed, isNull);
+
+      await tester.enterText(find.byKey(const Key('coach-input')), 'Hello');
+      await tester.pump();
+      expect(send().onPressed, isNotNull);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('error shows inline Retry and retry succeeds', (tester) async {
       transport.postQueue.add(coachJsonResponse(500));
       transport.postQueue.add(replyJson('second try worked'));
       await pumpCoach(tester, key: testKey);
@@ -209,6 +375,8 @@ void main() {
 
       expect(find.byKey(const Key('coach-error')), findsOneWidget);
       expect(find.textContaining('reach the coach'), findsOneWidget);
+      // The typed question is kept on screen.
+      expect(find.text('How is my money?'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('coach-retry')));
       await pumpUntil(tester, find.text('second try worked'));
@@ -263,36 +431,21 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('period switch changes the context sent', (tester) async {
+    testWidgets('the period seeded from settings is what gets sent', (
+      tester,
+    ) async {
       transport.postQueue.add(replyJson());
-      transport.postQueue.add(replyJson());
-      await pumpCoach(tester, key: testKey);
-      await pumpUntil(tester, find.byKey(const Key('coach-period')));
+      await pumpCoach(
+        tester,
+        key: testKey,
+        period: InsightsPeriod.thirtyDays,
+      );
+      await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      // Week (default): context range starts Monday 2026-03-09.
-      await tester.tap(find.text('How was my week?'));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.text(replyText));
-      expect(
-        transport.posts.last.body,
-        contains('week 2026-03-09..2026-03-11'),
-      );
 
-      // Switch to 30 days and ask again.
-      await tester.tap(find.text('30 days'));
-      await tester.pump(const Duration(milliseconds: 32));
-      await tester.enterText(
-        find.byKey(const Key('coach-input')),
-        'And the month?',
-      );
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('coach-send')));
-      // Wait for the second request to actually be recorded.
-      for (var i = 0; i < 40 && transport.posts.length < 2; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await tester.pump(const Duration(milliseconds: 32));
-
-      expect(transport.posts, hasLength(2));
+      expect(transport.posts, hasLength(1));
       expect(
         transport.posts.last.body,
         contains('30 days 2026-02-10..2026-03-11'),
@@ -331,7 +484,7 @@ void main() {
       await pumpCoach(tester, key: testKey);
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.byKey(const Key('coach-card-habits_week')));
 
       // The prose around the tag is still there …
@@ -357,7 +510,7 @@ void main() {
       await pumpCoach(tester, key: testKey);
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.textContaining('Rest well.'));
 
       expect(find.byType(CoachCardTile), findsNothing);
@@ -379,7 +532,7 @@ void main() {
       await pumpCoach(tester, key: testKey);
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.byKey(const Key('coach-card-fuel_today')));
 
       expect(find.byType(CoachCardTile), findsNWidgets(2));
@@ -402,7 +555,7 @@ void main() {
       await pumpCoach(tester, key: testKey);
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.byKey(const Key('coach-card-habits_week')));
 
       // The model's own sentence still says 99% — the card next to it is
@@ -438,7 +591,7 @@ void main() {
       transport.postQueue.add(replyJson('Done.\n[[card:plan_today]]'));
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.byKey(const Key('coach-card-plan_today')));
 
       await tester.tap(find.byKey(const Key('coach-card-plan_today')));
@@ -459,7 +612,7 @@ void main() {
       await pumpCoach(tester, key: testKey);
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(
         tester,
         find.text('No weigh-ins in the last 30 days.'),
@@ -481,39 +634,38 @@ void main() {
       await pumpCoach(tester, key: testKey, size: const Size(360, 640));
       await pumpUntil(tester, find.byKey(const Key('coach-empty-hint')));
 
-      // Header, period chip, empty state and chips all fit at 360dp.
+      // Header, empty state and composer all fit at 360dp.
       expect(find.byKey(const Key('coach-back')), findsOneWidget);
-      expect(find.byKey(const Key('coach-period')), findsOneWidget);
+      expect(find.byKey(const Key('coach-new-chat')), findsOneWidget);
       expect(find.byKey(const Key('coach-input')), findsOneWidget);
-      expect(find.byKey(const Key('coach-quick-How was my week?')), findsOneWidget);
+      expect(find.byKey(const Key(firstStarter)), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // And so does a reply, which renders as markdown blocks.
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.byType(CoachMarkdownView));
       expect(tester.takeException(), isNull);
 
       await disposeApp(tester);
     });
 
-    testWidgets('the period chip has its own row, the eye is an app bar '
-        'icon', (tester) async {
-      await pumpCoach(tester, key: testKey, size: const Size(360, 640));
+    testWidgets('fits 320dp at 1.3x text scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      transport.postQueue.add(
+        replyJson('**Sleep** is strong.\n'
+            '- Keep the gym slot on Monday\n'
+            '- Log dinner as you cook'),
+      );
+      await pumpCoach(tester, key: testKey, size: const Size(320, 640));
       await pumpUntil(tester, find.byKey(const Key('coach-empty-hint')));
+      expect(find.byKey(const Key('coach-new-chat')), findsOneWidget);
+      expect(find.byKey(const Key(firstStarter)), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-      // No "What Coach sees" label left in the header — it is an icon now.
-      expect(find.text('What Coach sees'), findsNothing);
-      expect(find.byKey(const Key('coach-what-sees')), findsOneWidget);
-
-      final chip = tester.getRect(find.byKey(const Key('coach-period')));
-      final eye = tester.getRect(find.byKey(const Key('coach-what-sees')));
-      final back = tester.getRect(find.byKey(const Key('coach-back')));
-      // The chip sits below every app bar control.
-      expect(chip.top, greaterThan(eye.bottom));
-      expect(chip.left, lessThanOrEqualTo(eye.left));
-      // Nothing runs off the right edge of a 360dp phone.
-      expect(eye.right, lessThanOrEqualTo(360));
-      expect(back.left, greaterThanOrEqualTo(0));
+      await tapFirstStarter(tester);
+      await pumpUntil(tester, find.textContaining('Sleep'), frames: 60);
+      expect(tester.takeException(), isNull);
 
       await disposeApp(tester);
     });
@@ -525,7 +677,7 @@ void main() {
       await pumpCoach(tester, key: testKey, size: const Size(360, 640));
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(
         tester,
         find.byKey(const Key('coach-card-habits_week')),
@@ -558,7 +710,7 @@ void main() {
       await pumpCoach(tester, key: testKey, size: const Size(360, 640));
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.tap(find.byKey(const Key('coach-quick-How was my week?')));
+      await tapFirstStarter(tester);
       await pumpUntil(tester, find.byType(CoachMarkdownView));
 
       final spans = _renderedSpans(tester);
@@ -579,23 +731,6 @@ void main() {
       );
       // Bullet rows carry the dot, not a dash.
       expect(find.text('•'), findsNWidgets(2));
-
-      await disposeApp(tester);
-    });
-
-    testWidgets('the eye icon opens What Coach sees', (tester) async {
-      await pumpCoach(tester, key: testKey);
-      await pumpUntil(tester, find.byKey(const Key('coach-what-sees')));
-
-      await tester.tap(find.byKey(const Key('coach-what-sees')));
-      await pumpUntil(tester, find.byKey(const Key('coach-context-text')));
-
-      expect(find.byKey(const Key('coach-context-text')), findsOneWidget);
-      expect(find.text('What Coach sees'), findsWidgets);
-      final shown = tester
-          .widget<SelectableText>(find.byKey(const Key('coach-context-text')))
-          .data;
-      expect(shown, contains('Orbit Insights'));
 
       await disposeApp(tester);
     });

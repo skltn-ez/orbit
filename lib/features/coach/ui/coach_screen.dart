@@ -307,40 +307,50 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
 
     return Column(
       children: [
-        if (chat.noticePending) _PrivacyNotice(space: space),
         Expanded(
           child: messages.isEmpty
-              ? _NewChatState(onSend: widget.onSend)
-              : ListView.builder(
-                  key: const Key('coach-messages'),
-                  controller: _scroll,
-                  // Oldest first, starting at the top of the pane.
-                  padding: EdgeInsets.fromLTRB(
-                    space.space4,
-                    space.space2,
-                    space.space4,
-                    space.space3,
-                  ),
-                  itemCount:
-                      messages.length + (sending ? 1 : 0) + (showError ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (sending && index == messages.length) {
-                      return const _TypingDots();
-                    }
-                    if (showError && index == messages.length) {
-                      return _InlineError(error: chat.error!);
-                    }
-                    final message = messages[index];
-                    if (message.isUser) {
-                      return _UserBubble(text: message.text);
-                    }
-                    return _CoachReplyTile(
-                      text: message.text,
-                      question: _questionBefore(messages, index),
-                      index: index,
-                      canRetry: !sending,
-                    );
-                  },
+              ? _NewChatState(
+                  onSend: widget.onSend,
+                  showNotice: chat.noticePending,
+                )
+              : Column(
+                  children: [
+                    if (chat.noticePending) _PrivacyNotice(space: space),
+                    Expanded(
+                      child: ListView.builder(
+                        key: const Key('coach-messages'),
+                        controller: _scroll,
+                        // Oldest first, starting at the top of the pane.
+                        padding: EdgeInsets.fromLTRB(
+                          space.space4,
+                          space.space2,
+                          space.space4,
+                          space.space3,
+                        ),
+                        itemCount: messages.length +
+                            (sending ? 1 : 0) +
+                            (showError ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (sending && index == messages.length) {
+                            return const _TypingDots();
+                          }
+                          if (showError && index == messages.length) {
+                            return _InlineError(error: chat.error!);
+                          }
+                          final message = messages[index];
+                          if (message.isUser) {
+                            return _UserBubble(text: message.text);
+                          }
+                          return _CoachReplyTile(
+                            text: message.text,
+                            question: _questionBefore(messages, index),
+                            index: index,
+                            canRetry: !sending,
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
         ),
         _Composer(
@@ -368,9 +378,10 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
 /// The fresh-chat state: a short intro plus the four starter questions.
 /// Tapping a starter sends it as a real question.
 class _NewChatState extends StatelessWidget {
-  const _NewChatState({required this.onSend});
+  const _NewChatState({required this.onSend, this.showNotice = false});
 
   final void Function(String text) onSend;
+  final bool showNotice;
 
   @override
   Widget build(BuildContext context) {
@@ -380,60 +391,68 @@ class _NewChatState extends StatelessWidget {
     final radius = context.orbitRadius;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        space.space4,
-        space.space6,
-        space.space4,
-        space.space4,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
+          if (showNotice) _PrivacyNotice(space: space),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              space.space4,
+              space.space6,
+              space.space4,
+              space.space4,
+            ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: ShapeDecoration(
-                    color: colors.surface,
-                    shape: orbitShape(radius.hero),
-                  ),
-                  child: Icon(
-                    LucideIcons.sparkles,
-                    size: 26,
-                    color: colors.ink,
+                Center(
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: ShapeDecoration(
+                          color: colors.surface,
+                          shape: orbitShape(radius.hero),
+                        ),
+                        child: Icon(
+                          LucideIcons.sparkles,
+                          size: 26,
+                          color: colors.ink,
+                        ),
+                      ),
+                      SizedBox(height: space.space3),
+                      Text(
+                        'Ask about your numbers',
+                        textAlign: TextAlign.center,
+                        style: text.sheetTitle.copyWith(color: colors.ink),
+                      ),
+                      SizedBox(height: space.space1),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 290),
+                        child: Text(
+                          'Coach reads counts, streaks and totals. Notes, food '
+                          'names and to-dos stay on this phone.',
+                          key: const Key('coach-empty-hint'),
+                          textAlign: TextAlign.center,
+                          style: text.body.copyWith(color: colors.text2),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(height: space.space3),
-                Text(
-                  'Ask about your numbers',
-                  textAlign: TextAlign.center,
-                  style: text.sheetTitle.copyWith(color: colors.ink),
-                ),
-                SizedBox(height: space.space1),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 290),
-                  child: Text(
-                    'Coach reads counts, streaks and totals. Notes, food '
-                    'names and to-dos stay on this phone.',
-                    key: const Key('coach-empty-hint'),
-                    textAlign: TextAlign.center,
-                    style: text.body.copyWith(color: colors.text2),
+                SizedBox(height: space.space5),
+                for (final starter in coachStarters)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: space.space2),
+                    child: _StarterRow(
+                      label: starter,
+                      onTap: () => onSend(starter),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
-          SizedBox(height: space.space5),
-          for (final starter in coachStarters)
-            Padding(
-              padding: EdgeInsets.only(bottom: space.space2),
-              child: _StarterRow(
-                label: starter,
-                onTap: () => onSend(starter),
-              ),
-            ),
         ],
       ),
     );
