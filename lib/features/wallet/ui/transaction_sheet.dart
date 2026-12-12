@@ -335,27 +335,31 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                     'Date',
                     style: text.bodyStrong.copyWith(color: colors.text2),
                   ),
-                  const Spacer(),
                   IconButton(
                     key: const Key('txn-day-prev'),
                     icon: Icon(LucideIcons.chevronLeft, color: colors.ink),
                     onPressed: () =>
                         setState(() => _day = walletAddDays(_day, -1)),
                   ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        walletDayLabel(_day, today),
-                        style: text.bodyStrong.copyWith(color: colors.ink),
-                      ),
-                      if (_day != today)
-                        TextButton(
-                          key: const Key('txn-day-today'),
-                          onPressed: () => setState(() => _day = today),
-                          child: const Text('Today'),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          walletDayLabel(_day, today),
+                          style: text.bodyStrong.copyWith(color: colors.ink),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                    ],
+                        if (_day != today)
+                          TextButton(
+                            key: const Key('txn-day-today'),
+                            onPressed: () => setState(() => _day = today),
+                            child: const Text('Today'),
+                          ),
+                      ],
+                    ),
                   ),
                   IconButton(
                     key: const Key('txn-day-next'),
