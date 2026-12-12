@@ -13,6 +13,21 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator (Claude Code) — fix/update-fallback (v0.21.1)
+
+- Task: hotfix v0.21.1 (0.21.1+30). Owner report: Check now said "You're up to date" while
+  v0.20.0 was on GitHub.
+- Cause: the unauthenticated GitHub API allows 60 requests/hour per public IP; the owner's ISP
+  shares one IPv4 across customers (CGNAT), so the API answered 403 and `check()` turned every
+  failure into "no update".
+- Fix: `UpdateChecker.check()` returns `UpdateCheckResult` (info + failed). On a non-200 or error
+  from the API it falls back to `https://github.com/skltn-ez/orbit/releases.atom` (no API limit),
+  parsed with RegExp (absolute or relative tag links; non-version tags skipped), APK URL built
+  from the tag. The Orbit card says "Couldn't reach GitHub. Try again later." when both fail and
+  "You're up to date" only after a real check. Built by Pi; orchestrator fixed the link regex
+  (Pi assumed relative links; the real feed is absolute) and added a real-feed test.
+- Checks: analyze ✅ · tests 935 passed, 1 skipped · release APK built by check.ps1.
+
 ## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.21.0
 
 - Task: ship redesign phase 5 as v0.21.0 (0.21.0+29).
