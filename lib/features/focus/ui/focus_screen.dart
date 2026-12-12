@@ -297,6 +297,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           Padding(
             padding: EdgeInsets.only(right: i == session.rounds - 1 ? 0 : 6),
             child: Container(
+              key: Key('focus-round-bar-${i + 1}'),
               width: 28,
               height: 4,
               decoration: BoxDecoration(
@@ -466,11 +467,17 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         children: [
           iconButton(const Key('focus-close'), LucideIcons.x, 'Close', _close),
           SizedBox(width: space.space1),
-          Text(
-            'Focus',
-            style: text.pageTitle.copyWith(color: colors.ink),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(left: space.space1),
+              child: Text(
+                'Focus',
+                style: text.pageTitle.copyWith(color: colors.ink),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
-          const Spacer(),
           iconButton(
             const Key('focus-stats'),
             LucideIcons.barChart3,
@@ -1061,6 +1068,7 @@ class _CustomLengthSheetState extends State<_CustomLengthSheet> {
                   child: Center(
                     child: Text(
                       '$_minutes min',
+                      key: const Key('focus-custom-value'),
                       style: text.section.copyWith(color: colors.ink),
                     ),
                   ),
