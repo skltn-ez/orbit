@@ -13,6 +13,26 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.21.0
+
+- Task: ship redesign phase 5 as v0.21.0 (0.21.0+29).
+- Merged: #50 `OrbitSizes` sheet size tokens; #51 Appearance (live preview, theme list with
+  Mono first, Done colour, Corners); #52 Preferences + flags in `app_settings` (`prefs.*`,
+  carried by backups; every haptic goes through `orbitHaptic`); #53 Settings hub (Orbit card,
+  App / Areas / Coach / Data groups, backup and restore in a sheet; update switch now only in
+  Preferences); #54 Completed last (default Off) + Tick effect pop (default On); #55 Coach
+  screen restyle (header without the period chip, starters, Copy/Retry, inline errors);
+  #56 Week starts (default Mon; calendar-week grids follow it, rolling 7-day windows stay).
+- Owner decisions: QUESTIONS #8-10 answered; #15 defaults used (Day starts dropped); #16 Fuel
+  row shows the calorie target only.
+- Builders: OpenCode back on free models with freellmapi fallback (run-opencode.sh); Pi added
+  on freellmapi (run-pi.sh) and replaces Haiku subagents; scorecard in
+  `C:\dev\orbit-tasks\SCORECARD.md`.
+- Release fixes: update-check test fixtures bumped (next version 0.22.0).
+- Checks: analyze ✅ · tests 934 passed, 1 skipped · release APK built by check.ps1.
+- Left open: Coach cards (task 25, Devin), Notes (#27 branch waiting for v0.23), Focus engine
+  (task 28, Pi fix-up running).
+
 ## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.20.0
 
 - Task: ship redesign phase 4 as v0.20.0 (0.20.0+28).
