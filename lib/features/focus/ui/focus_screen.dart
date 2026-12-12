@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,16 +37,268 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   int? _habitId;
   bool _tickEnabled = true;
 
+  Timer? _ticker;
+  bool _syncing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual<AsyncValue<ActiveFocusSession?>>(
+      activeFocusSessionProvider,
+      (previous, next) => _handleSession(next.value),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _handleSession(ref.read(activeFocusSessionProvider).value);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _ticker = null;
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final habits = (ref.watch(allHabitsProvider).value ?? const <Habit>[])
         .where((habit) => habit.archivedAt == null)
         .toList(growable: false);
+    final session = ref.watch(activeFocusSessionProvider).value;
 
     return Scaffold(
       backgroundColor: colors.ground,
-      body: SafeArea(child: _buildSetup(context, habits)),
+      body: SafeArea(
+        child: session == null
+            ? _buildSetup(context, habits)
+            : _buildRunning(context, session, habits),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Running
+  // ---------------------------------------------------------------------
+
+  void _handleSession(ActiveFocusSession? session) {
+    if (!mounted) return;
+    final paused = session?.pausedAt != null;
+    if (session == null || paused) {
+      _stopTicker();
+    } else {
+      _ensureTicker();
+      if (ref.read(focusEngineProvider).isBlockComplete(session)) {
+        unawaited(_syncIfNeeded());
+      }
+    }
+  }
+
+  void _ensureTicker() {
+    if (_ticker != null) return;
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {});
+      unawaited(_syncIfNeeded());
+    });
+  }
+
+  void _stopTicker() {
+    _ticker?.cancel();
+    _ticker = null;
+  }
+
+  Future<void> _syncIfNeeded() async {
+    if (_syncing) return;
+    final session = ref.read(activeFocusSessionProvider).value;
+    if (session == null || session.pausedAt != null) return;
+    if (!ref.read(focusEngineProvider).isBlockComplete(session)) return;
+    _syncing = true;
+    try {
+      await ref.read(focusControllerProvider).sync();
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  Widget _buildRunning(
+    BuildContext context,
+    ActiveFocusSession session,
+    List<Habit> habits,
+  ) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final engine = ref.read(focusEngineProvider);
+    final paused = session.pausedAt != null;
+    final isFlowtime = session.mode == FocusMode.flowtime;
+    final remaining = engine.getRemainingMs(session);
+    final elapsed = engine.getElapsedMs(session);
+    final planned = engine.getBlockPlannedMs(session);
+    final progress = !isFlowtime && planned != null && planned > 0
+        ? (remaining ?? 0) / planned
+        : 1.0;
+    final habit = _habitFor(habits, session.habitId);
+    final now = ref.read(clockProvider)();
+
+    return Column(
+      children: [
+        _header(context),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: space.space5),
+            child: Column(
+              children: [
+                SizedBox(height: space.space4),
+                FocusRing(
+                  progress: progress,
+                  showProgress: !isFlowtime,
+                  phaseLabel: _runningPhase(session, paused: paused),
+                  timeText: formatFocusClock(
+                    isFlowtime ? elapsed : (remaining ?? 0),
+                    countdown: !isFlowtime,
+                  ),
+                  endsText: isFlowtime || paused
+                      ? null
+                      : formatFocusEndsAt(
+                          now.add(Duration(milliseconds: remaining ?? 0)),
+                        ),
+                ),
+                SizedBox(height: space.space4),
+                Text(
+                  habit?.name ?? 'Free session',
+                  textAlign: TextAlign.center,
+                  style: text.section.copyWith(color: colors.ink),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _runningSubtitle(session, habit),
+                  textAlign: TextAlign.center,
+                  style: text.label.copyWith(
+                    color: colors.text2,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (session.mode == FocusMode.pomodoro) ...[
+                  SizedBox(height: space.space2),
+                  _roundBars(context, session),
+                ],
+                SizedBox(height: space.space6),
+              ],
+            ),
+          ),
+        ),
+        _runningControls(context, session, paused),
+      ],
+    );
+  }
+
+  String _runningPhase(ActiveFocusSession session, {required bool paused}) {
+    if (paused) return 'Paused';
+    if (session.mode == FocusMode.pomodoro) {
+      final label = session.phase == FocusPhase.breakTime ? 'Break' : 'Focus';
+      return '$label · round ${session.round} of ${session.rounds}';
+    }
+    return 'Focusing';
+  }
+
+  String _runningSubtitle(ActiveFocusSession session, Habit? habit) {
+    final focusMinutes = habit?.focusMinutes;
+    if (habit != null && focusMinutes != null && _tickEnabled) {
+      return 'Ticks ${habit.name} at $focusMinutes min';
+    }
+    if (session.mode == FocusMode.pomodoro &&
+        session.phase == FocusPhase.focus &&
+        session.round < session.rounds) {
+      return '${session.breakMin} min break next';
+    }
+    return 'Focus time only';
+  }
+
+  Widget _roundBars(BuildContext context, ActiveFocusSession session) {
+    final colors = context.orbitColors;
+
+    Color barColor(int index) {
+      if (index < session.round) return colors.accent;
+      if (index == session.round) return colors.text2;
+      return colors.line;
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < session.rounds; i++)
+          Padding(
+            padding: EdgeInsets.only(right: i == session.rounds - 1 ? 0 : 6),
+            child: Container(
+              width: 28,
+              height: 4,
+              decoration: BoxDecoration(
+                color: barColor(i + 1),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _runningControls(
+    BuildContext context,
+    ActiveFocusSession session,
+    bool paused,
+  ) {
+    final colors = context.orbitColors;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        space.space4,
+        space.space3,
+        space.space4,
+        space.space6 + space.space1,
+      ),
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: 'Stop session',
+            child: GestureDetector(
+              key: const Key('focus-stop'),
+              onTap: _confirmStop,
+              child: Container(
+                width: 54,
+                height: 54,
+                decoration: ShapeDecoration(
+                  color: colors.surface2,
+                  shape: orbitShape(radius.fab),
+                ),
+                child: Icon(
+                  LucideIcons.square,
+                  size: OrbitSizes.iconMedium,
+                  color: colors.ink,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: space.space3),
+          Expanded(
+            child: _CtaButton(
+              key: const Key('focus-pause'),
+              label: paused ? 'Resume' : 'Pause',
+              icon: paused ? LucideIcons.play : LucideIcons.pause,
+              onTap: paused ? _resume : _pause,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -534,6 +788,55 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           plannedMin: _mode == FocusMode.flowtime ? null : _plannedMin,
           habitId: _tickEnabled ? _habitId : null,
         );
+  }
+
+  Future<void> _pause() async {
+    await ref.read(focusControllerProvider).pause();
+  }
+
+  Future<void> _resume() async {
+    await ref.read(focusControllerProvider).resume();
+  }
+
+  Future<void> _confirmStop() async {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final session = ref.read(activeFocusSessionProvider).value;
+    if (session == null) return;
+
+    final elapsed = ref.read(focusEngineProvider).getElapsedMs(session);
+    final needsConfirm = session.phase == FocusPhase.focus &&
+        elapsed > Duration.millisecondsPerMinute;
+    if (needsConfirm) {
+      final minutes = elapsed ~/ Duration.millisecondsPerMinute;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: colors.surface,
+          title: Text('Stop session?', style: text.rowTitle),
+          content: Text(
+            'You have focused $minutes min. Stopping saves this session.',
+            style: text.body.copyWith(color: colors.muted),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text('Keep going', style: text.body),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(
+                'Stop',
+                style: text.label.copyWith(color: colors.alert),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+
+    await ref.read(focusControllerProvider).stop();
   }
 
   Future<void> _openCustomLength() async {
