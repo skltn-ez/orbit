@@ -8,6 +8,7 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/plan/data/plan_repository.dart';
+import 'package:orbit/features/plan/ui/plan_item_sheet.dart';
 import 'package:orbit/features/plan/ui/plan_next_up.dart';
 import 'package:orbit/features/plan/ui/plan_screen.dart';
 import '../../helpers/orbit_test_harness.dart';
@@ -131,6 +132,38 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('kind emoji', () {
+    testWidgets('a kind emoji renders in the Day view before the kind', (
+      tester,
+    ) async {
+      await db
+          .into(db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(
+              key: 'plan.kindEmoji.class',
+              value: '🎓',
+            ),
+          );
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 4,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await pumpPlan(tester);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('plan-day-list')),
+          matching: find.text('🎓'),
+        ),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+  });
+
   group('empty state', () {
     testWidgets('friendly empty text, add button and nothing-left card', (
       tester,
@@ -186,6 +219,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('plan-save')), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('sheet keeps the day strip visible and one fixed height', (
+      tester,
+    ) async {
+      await pumpPlan(tester);
+      final stripBottom = tester
+          .getBottomLeft(find.byKey(const Key('plan-strip-scroll')))
+          .dy;
+      await openSheet(tester);
+
+      final sheet = find.byType(PlanItemSheet);
+      final weeklyRect = tester.getRect(sheet);
+      expect(weeklyRect.top, greaterThanOrEqualTo(stripBottom));
+
+      await tester.tap(find.byKey(const Key('plan-mode-oneoff')));
+      await tester.pumpAndSettle();
+      final oneOffRect = tester.getRect(sheet);
+      expect(oneOffRect.height, moreOrLessEquals(weeklyRect.height));
+      expect(oneOffRect.top, moreOrLessEquals(weeklyRect.top));
 
       await disposeApp(tester);
     });

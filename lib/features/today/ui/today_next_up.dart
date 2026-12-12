@@ -33,6 +33,9 @@ class TodayNextUpCard extends ConsumerWidget {
 
     final nowMinute = ref.watch(planNowMinuteProvider);
     final daysAhead = lookahead.daysAhead;
+    final kindEmoji = ref.watch(
+      planKindEmojiForProvider(planKindKeyOf(next.kind)),
+    );
 
     final String label;
     final String? right;
@@ -59,11 +62,15 @@ class TodayNextUpCard extends ConsumerWidget {
       right = null;
     }
 
-    // One compact line: title · time · place, then the "in 54 min" hint.
+    // One compact line: time label · name · place, then the "in 54 min"
+    // hint. The kind emoji (when one is set) sits in front of the name.
     final place = next.location;
+    final name = (kindEmoji != null && kindEmoji.isNotEmpty)
+        ? '$kindEmoji ${next.name}'
+        : next.name;
     final line = [
       label,
-      next.name,
+      name,
       if (right == null && place != null && place.isNotEmpty) place,
     ].join(' · ');
 

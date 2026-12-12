@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../data/habit_repository.dart';
 import '../providers/habit_providers.dart';
 
@@ -145,9 +146,24 @@ class _ReorderableHabitListState
                 vertical: space.space1,
               ),
               leading: Icon(LucideIcons.gripVertical, color: colors.muted),
-              title: Text(
-                habit.name,
-                style: text.rowTitle.copyWith(color: colors.ink),
+              title: Row(
+                children: [
+                  OrbitGlyph(
+                    icon: habit.icon,
+                    fallback: LucideIcons.repeat,
+                    size: 16,
+                    color: colors.ink,
+                  ),
+                  SizedBox(width: space.space2),
+                  Expanded(
+                    child: Text(
+                      habit.name,
+                      style: text.rowTitle.copyWith(color: colors.ink),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
               subtitle: Text(
                 _kindLabel(habit.kind),

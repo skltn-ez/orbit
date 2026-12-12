@@ -10,6 +10,7 @@ import '../../../core/db/app_database.dart' show Habit;
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../appearance/providers/appearance_providers.dart'
@@ -689,7 +690,12 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                   color: colors.surface2,
                   shape: orbitShape(radius.chip),
                 ),
-                child: Icon(LucideIcons.target, size: 15, color: colors.ink),
+                child: OrbitGlyph(
+                  icon: selectedHabit?.icon,
+                  fallback: LucideIcons.target,
+                  size: 15,
+                  color: colors.ink,
+                ),
               ),
               SizedBox(width: space.space3),
               Expanded(

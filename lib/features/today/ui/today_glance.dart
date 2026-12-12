@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../providers/today_providers.dart';
 
 /// The 2-column glance row under the hero: Fuel and Wallet.
@@ -39,7 +40,11 @@ class _FuelBlock extends ConsumerWidget {
     final fuel = ref.watch(todayFuelProvider).value;
     return _GlanceBlock(
       key: const Key('glance-fuel'),
-      icon: LucideIcons.utensils,
+      icon: OrbitGlyph(
+        icon: null,
+        fallback: LucideIcons.utensils,
+        size: _GlanceBlock.iconSize,
+      ),
       label: 'Fuel',
       number: fuel?.number,
       caption: fuel?.caption,
@@ -56,7 +61,11 @@ class _WalletBlock extends ConsumerWidget {
     final spend = ref.watch(todaySpendProvider).value;
     return _GlanceBlock(
       key: const Key('glance-wallet'),
-      icon: LucideIcons.wallet,
+      icon: OrbitGlyph(
+        icon: null,
+        fallback: LucideIcons.wallet,
+        size: _GlanceBlock.iconSize,
+      ),
       label: 'Wallet',
       number: spend == null ? null : formatPaisa(spend.expensePaisa),
       caption: 'spent today',
@@ -77,7 +86,7 @@ class _GlanceBlock extends StatelessWidget {
     super.key,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String label;
   final String? number;
   final String? caption;
@@ -117,7 +126,7 @@ class _GlanceBlock extends StatelessWidget {
                       color: colors.surface2,
                       shape: orbitShape(radius.iconTile),
                     ),
-                    child: Icon(icon, size: iconSize, color: colors.ink),
+                    child: icon,
                   ),
                   SizedBox(width: space.space2),
                   Expanded(

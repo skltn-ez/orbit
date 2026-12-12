@@ -19,6 +19,11 @@ void main() {
         overrides: [
           clockProvider.overrideWithValue(() => fixedInstant),
           nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+          // No database in this harness: pin the plan kind emoji stream so
+          // the card leaves no drift timer behind.
+          planKindEmojiProvider.overrideWith(
+            (ref) => Stream.value(const <String, String>{}),
+          ),
           ...overrides,
         ],
         child: orbitTestFrame(

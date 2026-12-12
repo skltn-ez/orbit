@@ -243,6 +243,39 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('kind emoji: set from the picker and clear with None', (
+    tester,
+  ) async {
+    await pumpManage(tester);
+
+    await tester.tap(find.byKey(const Key('kind-emoji-class')));
+    await tester.pumpAndSettle();
+    expect(find.text('Emoji for Class'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('glyph-tab-emoji')));
+    await tester.pump();
+    final tile = find.byKey(const Key('glyph-emoji-🎓'));
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    final row = await (db.select(
+      db.appSettings,
+    )..where((t) => t.key.equals('plan.kindEmoji.class'))).getSingle();
+    expect(row.value, '🎓');
+    expect(find.byKey(const Key('kind-emoji-clear-class')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('kind-emoji-clear-class')));
+    await tester.pumpAndSettle();
+    final after = await (db.select(
+      db.appSettings,
+    )..where((t) => t.key.equals('plan.kindEmoji.class'))).get();
+    expect(after, isEmpty);
+
+    await disposeApp(tester);
+  });
+
   testWidgets('empty states show for both sections', (tester) async {
     await pumpManage(tester);
 

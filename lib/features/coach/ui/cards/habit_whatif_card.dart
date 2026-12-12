@@ -7,6 +7,7 @@ import '../../../../core/theme/orbit_sizes.dart';
 import '../../../../core/theme/orbit_theme.dart';
 import '../../../../core/time/day_key.dart';
 import '../../../../core/widgets/orbit_card.dart';
+import '../../../../core/widgets/orbit_glyph.dart';
 import '../../../../core/widgets/segmented_selector.dart';
 import '../../../habits/providers/habit_providers.dart';
 import '../../../habits/providers/habit_steps_providers.dart';
@@ -162,6 +163,26 @@ class _HabitWhatIfCardState extends ConsumerState<HabitWhatIfCard> {
             ),
           ),
           SizedBox(height: space.space3),
+          Row(
+            children: [
+              OrbitGlyph(
+                icon: habit.icon,
+                fallback: LucideIcons.target,
+                size: OrbitSizes.iconSmall,
+                color: colors.text2,
+              ),
+              SizedBox(width: space.space1),
+              Expanded(
+                child: Text(
+                  habit.name,
+                  style: text.label.copyWith(color: colors.text2),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: space.space2),
           _WhatIfChart(
             past: result.past,
             change: result.change.series,
