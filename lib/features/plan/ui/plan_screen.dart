@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/segmented_selector.dart';
@@ -107,7 +108,9 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final space = context.orbitSpace;
     final today = ref.watch(planTodayProvider);
     final day = _day ?? today;
-    final monday = mondayOfWeek(day);
+    // Any day of the shown week anchors the strip, week view and provider —
+    // Monday stays inside every supported Week starts week.
+    final weekAnchor = mondayOfWeek(day);
     final isToday = day == today;
     final showsWeek = _segment == 1;
 
@@ -136,7 +139,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 _WeekStrip(
                   day: day,
                   today: today,
-                  monday: monday,
+                  weekAnchor: weekAnchor,
                   showsWeek: showsWeek,
                   onStep: (direction) => _step(day, direction),
                   onSelectDay: _openDay,
@@ -153,7 +156,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                         onEdit: (occurrence) => _edit(occurrence, day),
                       ),
                       PlanWeekView(
-                        monday: monday,
+                        weekAnchor: weekAnchor,
                         today: today,
                         onSelectDay: _openDay,
                         onEdit: (occurrence) => _edit(occurrence, day),
@@ -254,13 +257,13 @@ class _PlanHeader extends StatelessWidget {
   }
 }
 
-/// Prev arrow | seven day cells | next arrow, for the week holding [day].
-/// The arrows step a day in Day view and a week in Week view.
+/// Prev arrow | seven day cells | next arrow, for the week holding
+/// [weekAnchor]. The arrows step a day in Day view and a week in Week view.
 class _WeekStrip extends ConsumerWidget {
   const _WeekStrip({
     required this.day,
     required this.today,
-    required this.monday,
+    required this.weekAnchor,
     required this.showsWeek,
     required this.onStep,
     required this.onSelectDay,
@@ -268,7 +271,7 @@ class _WeekStrip extends ConsumerWidget {
 
   final String day;
   final String today;
-  final String monday;
+  final String weekAnchor;
   final bool showsWeek;
   final ValueChanged<int> onStep;
   final ValueChanged<String> onSelectDay;
@@ -277,12 +280,13 @@ class _WeekStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final space = context.orbitSpace;
     final unit = showsWeek ? 'week' : 'day';
+    final firstWeekday = ref.watch(weekStartWeekdayProvider);
     final busy = {
       for (final occurrence
-          in ref.watch(weekPlanProvider(monday)).value ?? const [])
+          in ref.watch(weekPlanProvider(weekAnchor)).value ?? const [])
         occurrence.day,
     };
-    final days = weekDayKeys(monday);
+    final days = weekDayKeys(weekAnchor, firstWeekday: firstWeekday);
 
     return Row(
       children: [

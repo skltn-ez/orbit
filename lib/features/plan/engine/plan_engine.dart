@@ -8,8 +8,8 @@
 /// See docs/phase5/SPEC.md.
 library;
 
-import '../../habits/engine/habit_engine.dart'
-    show addDays, mondayOfWeek, weekdayOf;
+import '../../../core/time/week_start.dart' show startOfWeekKey;
+import '../../habits/engine/habit_engine.dart' show addDays, weekdayOf;
 
 /// The kinds a plan entry can be. `classSession`/`training` render in the
 /// design's `train` blue; `other`/`exam` are quieter.
@@ -155,10 +155,11 @@ class PlanConflict {
 // Day helpers (only what the habits/fuel helpers don't already give us)
 // ---------------------------------------------------------------------------
 
-/// The seven day keys Mon..Sun of the week containing [dayKey].
-List<String> weekDayKeys(String dayKey) {
-  final monday = mondayOfWeek(dayKey);
-  return [for (var i = 0; i < 7; i++) addDays(monday, i)];
+/// The seven day keys of the week containing [dayKey], starting on the
+/// Week starts day ([firstWeekday], Mon=1 by default).
+List<String> weekDayKeys(String dayKey, {int firstWeekday = 1}) {
+  final start = startOfWeekKey(dayKey, firstWeekday);
+  return [for (var i = 0; i < 7; i++) addDays(start, i)];
 }
 
 /// "9:05" -> "09:05"; 1440 -> "24:00".
@@ -230,15 +231,16 @@ List<PlanOccurrence> occurrencesForDay(
   return result;
 }
 
-/// Monday..Sunday occurrences for the week containing [dayInWeek],
-/// flattened in day order.
+/// The seven day occurrences for the week containing [dayInWeek],
+/// flattened in Week starts day order.
 List<PlanOccurrence> occurrencesForWeek(
   List<PlanItemInfo> items,
   List<PlanEventInfo> events,
-  String dayInWeek,
-) {
+  String dayInWeek, {
+  int firstWeekday = 1,
+}) {
   return [
-    for (final day in weekDayKeys(dayInWeek))
+    for (final day in weekDayKeys(dayInWeek, firstWeekday: firstWeekday))
       ...occurrencesForDay(items, events, day),
   ];
 }
