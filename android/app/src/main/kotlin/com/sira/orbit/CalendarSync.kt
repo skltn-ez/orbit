@@ -234,11 +234,21 @@ object CalendarSync {
         val dtstart = (args["dtstartUtcMs"] as? Number)?.toLong() ?: return -1
         val duration = (args["durationMinutes"] as? Number)?.toInt() ?: return -1
         val title = args["title"] as? String ?: ""
+        val rrule = args["rrule"] as? String
         val values = ContentValues().apply {
             put(CalendarContract.Events.CALENDAR_ID, calendarId)
             put(CalendarContract.Events.TITLE, title)
             put(CalendarContract.Events.DTSTART, dtstart)
-            put(CalendarContract.Events.DTEND, dtstart + duration * 60000L)
+            if (rrule.isNullOrEmpty()) {
+                put(CalendarContract.Events.DTEND, dtstart + duration * 60000L)
+                putNull(CalendarContract.Events.DURATION)
+            } else {
+                // Recurring events carry DURATION (RFC 5545), never
+                // DTEND: providers and the Instances expansion drop an
+                // RRULE row that has no DURATION.
+                putNull(CalendarContract.Events.DTEND)
+                put(CalendarContract.Events.DURATION, "PT${duration}M")
+            }
             put(CalendarContract.Events.ALL_DAY, 0)
             put(CalendarContract.Events.EVENT_TIMEZONE, "Asia/Kathmandu")
             // Null clears the column on update and stores NULL on insert.
@@ -246,7 +256,7 @@ object CalendarSync {
                 CalendarContract.Events.EVENT_LOCATION,
                 args["location"] as? String
             )
-            put(CalendarContract.Events.RRULE, args["rrule"] as? String)
+            put(CalendarContract.Events.RRULE, rrule)
             put(CalendarContract.Events.CUSTOM_APP_PACKAGE, PACKAGE)
             (args["customAppUri"] as? String)?.let {
                 put(CalendarContract.Events.CUSTOM_APP_URI, it)
