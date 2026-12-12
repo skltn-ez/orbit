@@ -124,13 +124,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> tapNextDay(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('plan-next')));
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> tapPrevDay(WidgetTester tester) async {
-    await tester.tap(find.byKey(const Key('plan-prev')));
+  /// Taps a day chip in the scrollable strip (adjacent days are always in
+  /// the visible window, so no scrolling is needed for these tests).
+  Future<void> tapStripDay(WidgetTester tester, String day) async {
+    await tester.tap(find.byKey(Key('plan-strip-$day')));
     await tester.pumpAndSettle();
   }
 
@@ -243,11 +240,11 @@ void main() {
       expect(find.text('Class'), findsOneWidget);
 
       // Thursday: not shown.
-      await tapNextDay(tester);
+      await tapStripDay(tester, '2026-03-12');
       expect(inTimeline('DBMS'), findsNothing);
 
       // Friday: shown again.
-      await tapNextDay(tester);
+      await tapStripDay(tester, '2026-03-13');
       expect(inTimeline('DBMS'), findsOneWidget);
 
       await disposeApp(tester);
@@ -299,7 +296,7 @@ void main() {
 
       // A one-off is not repeated tomorrow: the day list is empty again (the
       // exam strip still lists it, which is the point of the strip).
-      await tapNextDay(tester);
+      await tapStripDay(tester, '2026-03-12');
       expect(find.text('Nothing scheduled'), findsOneWidget);
 
       await disposeApp(tester);
@@ -318,11 +315,11 @@ void main() {
       await pumpPlan(tester);
       expect(inTimeline('Semester class'), findsOneWidget);
 
-      await tapNextDay(tester);
+      await tapStripDay(tester, '2026-03-12');
       expect(inTimeline('Semester class'), findsNothing);
-      await tapPrevDay(tester);
+      await tapStripDay(tester, '2026-03-11');
       expect(inTimeline('Semester class'), findsOneWidget);
-      await tapPrevDay(tester);
+      await tapStripDay(tester, '2026-03-10');
       expect(inTimeline('Semester class'), findsNothing);
 
       await disposeApp(tester);
@@ -503,36 +500,38 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('date steppers walk days and Today jumps back', (tester) async {
+    testWidgets('strip chips walk days and the today chip jumps back', (
+      tester,
+    ) async {
       await pumpPlan(tester);
       expect(find.text('Today'), findsWidgets);
-      // No Today jump button while already on today.
-      expect(find.byKey(const Key('plan-today')), findsNothing);
 
-      await tapNextDay(tester);
+      await tapStripDay(tester, '2026-03-12');
       expect(find.text('Thu 12'), findsOneWidget);
-      expect(find.byKey(const Key('plan-today')), findsOneWidget);
 
-      await tapNextDay(tester);
+      await tapStripDay(tester, '2026-03-13');
       expect(find.text('Fri 13'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('plan-today')));
-      await tester.pumpAndSettle();
-      expect(find.text('Thu 12'), findsNothing);
-      expect(find.byKey(const Key('plan-today')), findsNothing);
+      // The today chip is still a normal selection while another day is
+      // selected — it only opens the calendar when tapped while selected.
+      await tapStripDay(tester, '2026-03-11');
+      expect(find.text('Fri 13'), findsNothing);
+      expect(find.text('Today'), findsWidgets);
 
-      await tapPrevDay(tester);
+      await tapStripDay(tester, '2026-03-10');
       expect(find.text('Tue 10'), findsOneWidget);
       await disposeApp(tester);
     });
 
-    testWidgets('week view steps a whole week per tap', (tester) async {
+    testWidgets('week view follows the strip selection', (tester) async {
       await pumpPlan(tester);
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('plan-week-day-$today')), findsOneWidget);
 
-      await tapNextDay(tester);
+      // A strip tap selects the day and keeps the Week segment; the week
+      // grid re-anchors to that day's week.
+      await tapStripDay(tester, '2026-03-16');
       expect(find.byKey(const Key('plan-week-day-$today')), findsNothing);
       expect(find.byKey(const Key('plan-week-day-2026-03-16')), findsOneWidget);
       expect(find.text('Mon 16'), findsOneWidget);
@@ -715,7 +714,7 @@ void main() {
       await pumpPlan(tester, at: at1520);
       expect(find.byKey(const Key('plan-next-up')), findsOneWidget);
 
-      await tapNextDay(tester);
+      await tapStripDay(tester, '2026-03-12');
       expect(find.text('Thu 12'), findsOneWidget);
       expect(find.byKey(const Key('plan-next-up')), findsNothing);
       await disposeApp(tester);
@@ -814,11 +813,11 @@ void main() {
           );
       await pumpPlan(tester);
 
-      // The week of Wed 2026-03-11 under a Monday start is Mar 9..15;
-      // a Sunday start would show Mar 8..14 instead.
+      // The strip window covers six weeks either side of today, so both
+      // ends of the shown week are always present — in day order.
       expect(
         find.byKey(const Key('plan-strip-2026-03-08')),
-        findsNothing,
+        findsOneWidget,
       );
       expect(
         find.byKey(const Key('plan-strip-2026-03-09')),
@@ -828,7 +827,6 @@ void main() {
         find.byKey(const Key('plan-strip-2026-03-15')),
         findsOneWidget,
       );
-      // Monday is the leftmost strip cell.
       expect(
         tester
             .getTopLeft(find.byKey(const Key('plan-strip-2026-03-09')))
@@ -850,6 +848,245 @@ void main() {
         find.byKey(const Key('plan-week-day-2026-03-09')),
         findsOneWidget,
       );
+      await disposeApp(tester);
+    });
+  });
+
+  group('day strip and month calendar', () {
+    /// The strip viewport is 860 px wide (900 - 2 x 20 padding), so a
+    /// centred chip sits at screen x = 450.
+    void expectStripCentred(WidgetTester tester, String day) {
+      expect(
+        tester.getCenter(find.byKey(Key('plan-strip-$day'))).dx,
+        closeTo(450, 2),
+      );
+    }
+
+    double stripPixels(WidgetTester tester) => tester
+        .widget<SingleChildScrollView>(
+          find.byKey(const Key('plan-strip-scroll')),
+        )
+        .controller!
+        .position
+        .pixels;
+
+    testWidgets('strip opens centred on today', (tester) async {
+      await pumpPlan(tester);
+      expectStripCentred(tester, today);
+      await disposeApp(tester);
+    });
+
+    /// The sheet title text — the header shows the same "Month Year" label
+    /// behind the sheet, so assertions read the keyed widget.
+    String calTitle(WidgetTester tester) => tester
+        .widget<Text>(find.byKey(const Key('plan-cal-title')))
+        .data!;
+
+    testWidgets('busy dots follow the items on each day', (tester) async {
+      await plan.addEvent(
+        name: 'Gym',
+        kind: 'training',
+        day: today,
+        startMinute: 1095,
+        endMinute: 1155,
+      );
+      await pumpPlan(tester);
+      Color dotColor(String key) =>
+          (tester.widget<Container>(find.byKey(Key(key))).decoration!
+                  as BoxDecoration)
+              .color!;
+
+      expect(dotColor('plan-strip-dot-$today'), isNot(Colors.transparent));
+      expect(
+        dotColor('plan-strip-dot-2026-03-12'),
+        Colors.transparent,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('tapping the selected chip opens the month calendar', (
+      tester,
+    ) async {
+      await pumpPlan(tester);
+      await tapStripDay(tester, today);
+
+      expect(find.byKey(const Key('plan-cal-title')), findsOneWidget);
+      expect(calTitle(tester), 'March 2026');
+      expect(find.text('Jump to today'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the month label opens the calendar too', (tester) async {
+      await pumpPlan(tester);
+      await tester.tap(find.byKey(const Key('plan-month')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('plan-cal-title')), findsOneWidget);
+      expect(calTitle(tester), 'March 2026');
+      await disposeApp(tester);
+    });
+
+    testWidgets('calendar dots match the days that have items', (
+      tester,
+    ) async {
+      await plan.addEvent(
+        name: 'Gym',
+        kind: 'training',
+        day: today,
+        startMinute: 1095,
+        endMinute: 1155,
+      );
+      await plan.addEvent(
+        name: 'Dentist',
+        kind: 'other',
+        day: '2026-03-14',
+        startMinute: 600,
+        endMinute: 660,
+      );
+      await pumpPlan(tester);
+      await tester.tap(find.byKey(const Key('plan-month')));
+      await tester.pumpAndSettle();
+
+      Color dotColor(String day) =>
+          (tester.widget<Container>(find.byKey(Key('plan-cal-dot-$day')))
+                  .decoration!
+              as BoxDecoration)
+              .color!;
+
+      expect(dotColor(today), isNot(Colors.transparent));
+      expect(dotColor('2026-03-14'), isNot(Colors.transparent));
+      expect(dotColor('2026-03-15'), Colors.transparent);
+      await disposeApp(tester);
+    });
+
+    testWidgets('month arrows move through the months', (tester) async {
+      await pumpPlan(tester);
+      await tester.tap(find.byKey(const Key('plan-month')));
+      await tester.pumpAndSettle();
+      expect(calTitle(tester), 'March 2026');
+
+      await tester.tap(find.byKey(const Key('plan-cal-next')));
+      await tester.pumpAndSettle();
+      expect(calTitle(tester), 'April 2026');
+
+      await tester.tap(find.byKey(const Key('plan-cal-prev')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-cal-prev')));
+      await tester.pumpAndSettle();
+      expect(calTitle(tester), 'February 2026');
+      await disposeApp(tester);
+    });
+
+    testWidgets('preview lists the day\'s items and the free-day text', (
+      tester,
+    ) async {
+      await plan.addEvent(
+        name: 'FYP meeting',
+        kind: 'other',
+        day: today,
+        startMinute: 900,
+        endMinute: 960,
+        location: 'Library',
+      );
+      await pumpPlan(tester);
+      await tester.tap(find.byKey(const Key('plan-month')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(Key('plan-cal-day-$today')));
+      await tester.pumpAndSettle();
+      final preview = find.byKey(const Key('plan-cal-preview'));
+      expect(preview, findsOneWidget);
+      // The day timeline behind the sheet repeats the same names and times,
+      // so preview assertions are scoped to the card.
+      Finder inPreview(String text) =>
+          find.descendant(of: preview, matching: find.text(text));
+      expect(inPreview('FYP meeting'), findsOneWidget);
+      expect(inPreview('15:00'), findsOneWidget);
+      expect(inPreview('Other · Library'), findsOneWidget);
+      expect(inPreview('1 item'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('plan-cal-day-2026-03-15')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-cal-free')), findsOneWidget);
+      expect(
+        find.text('Nothing planned. A free day.'),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('Open this day selects it and recentres the strip', (
+      tester,
+    ) async {
+      await pumpPlan(tester);
+      await tester.tap(find.byKey(const Key('plan-month')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-cal-next')));
+      await tester.pumpAndSettle();
+
+      // 2026-04-05 is outside today's +/-21 window, so the strip recentres.
+      await tester.tap(find.byKey(const Key('plan-cal-day-2026-04-05')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-cal-open')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('plan-cal-title')), findsNothing);
+      expect(find.text('Sun 5'), findsOneWidget);
+      expectStripCentred(tester, '2026-04-05');
+      // The window moved: today is no longer a strip chip.
+      expect(find.byKey(Key('plan-strip-$today')), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Jump to today selects today from the sheet', (tester) async {
+      await pumpPlan(tester);
+      await tapStripDay(tester, '2026-03-12');
+      expect(find.text('Thu 12'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('plan-month')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-cal-today')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('plan-cal-title')), findsNothing);
+      expect(find.text('Thu 12'), findsNothing);
+      expect(find.text('Today'), findsWidgets);
+      expectStripCentred(tester, today);
+      await disposeApp(tester);
+    });
+
+    testWidgets('reduced motion jumps the strip without animating', (
+      tester,
+    ) async {
+      // The suite default is reduced motion (useOrbitReducedMotion): the
+      // scroll must land on the target in a single frame.
+      await pumpPlan(tester);
+      final before = stripPixels(tester);
+      await tester.tap(find.byKey(const Key('plan-strip-2026-03-12')));
+      await tester.pump();
+      // Post-frame scroll already applied — no intermediate position.
+      expect(stripPixels(tester), isNot(before));
+      expectStripCentred(tester, '2026-03-12');
+      await tester.pumpAndSettle();
+      await disposeApp(tester);
+    });
+
+    testWidgets('with motion enabled the strip animates to the chip', (
+      tester,
+    ) async {
+      useOrbitMotion(true);
+      await pumpPlan(tester);
+      final before = stripPixels(tester);
+      await tester.tap(find.byKey(const Key('plan-strip-2026-03-12')));
+      await tester.pump(); // rebuild + post-frame starts animateTo
+      await tester.pump(); // the ticker's first tick reports elapsed 0
+      await tester.pump(const Duration(milliseconds: 50));
+      final mid = stripPixels(tester);
+      // Still travelling — the 250 ms OrbitMotion.normal is mid-flight.
+      expect(mid, isNot(before));
+      expect(mid, isNot(closeTo(before + 52, 0.001)));
+      await tester.pumpAndSettle();
+      expectStripCentred(tester, '2026-03-12');
       await disposeApp(tester);
     });
   });
