@@ -515,13 +515,18 @@ void main() {
       await disposeSection(tester);
     });
 
-    testWidgets('tap targets meet the 48 dp guideline', (tester) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('week dash rows use the 24 px spec tap target', (
+      tester,
+    ) async {
+      // The redesign spec deliberately puts the dash row below the 48 dp
+      // guideline so habit cards stay compact.
       await habits.createHabit(name: 'Stretch', kind: 'check');
       await pumpSection(tester);
 
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      handle.dispose();
+      expect(
+        tester.getSize(find.byKey(const Key('dash-cell-0'))).height,
+        24,
+      );
       await disposeSection(tester);
     });
   });

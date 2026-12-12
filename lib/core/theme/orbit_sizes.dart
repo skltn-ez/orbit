@@ -86,4 +86,21 @@ abstract final class OrbitSizes {
   /// Divider bar in the calendar preview rows: 3 x 28.
   static const double planPreviewDividerWidth = 3;
   static const double planPreviewDividerHeight = 28;
+
+  /// Width of the full nav pill; it never grows past this (350).
+  static const double navPillWidth = 350;
+
+  /// Width of the compact icon-only nav pill (236).
+  static const double navPillCompactWidth = 236;
+
+  /// Height of the compact nav pill (52); the full pill is 68.
+  static const double navPillCompactHeight = 52;
+
+  /// Padding inside the nav pill in both states (6).
+  static const double navPillPadding = 6;
+
+  /// Compact nav item box: 40 x 40, radius 20 — a circle that fits the
+  /// 52px pill's inner 40px exactly.
+  static const double navItemCompact = 40;
+  static const double navItemCompactRadius = 20;
 }

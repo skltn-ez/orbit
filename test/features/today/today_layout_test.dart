@@ -21,6 +21,10 @@ import 'package:orbit/features/today/ui/today_habits_section.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
+/// Measured height of a Today habit card at the default test viewport;
+/// pinned so the 24 px dash row cannot silently grow the card again.
+const double _expectedHabitCardHeight = 114;
+
 /// The whole Today screen on the narrowest phone at the largest font scale.
 void main() {
   setUp(useOrbitReducedMotion);
@@ -81,9 +85,9 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
-  /// The "Today" title at a given font size. Both header layouts stay in
-  /// the tree (they crossfade), so existence alone cannot tell which is
-  /// visible — pair this with semantics or hit-testing.
+  /// The "Today" title at a given font size. The header morphs
+  /// continuously, so the size is a pure function of the scroll offset —
+  /// at rest it is 34, fully collapsed 28, fractional in between.
   Finder todayTitleAt(double fontSize) => find.byWidgetPredicate(
     (w) => w is Text && w.data == 'Today' && w.style?.fontSize == fontSize,
   );
@@ -94,10 +98,9 @@ void main() {
     await pumpToday(tester);
 
     expect(find.text('Wednesday, 11 Mar'), findsOneWidget);
-    // Rest layout uses tabTitle (34); the compact layout (28) is mounted
-    // too but crossfaded out.
+    // Rest layout uses tabTitle (34); nothing renders at 28 yet.
     expect(todayTitleAt(34), findsOneWidget);
-    expect(todayTitleAt(28), findsOneWidget);
+    expect(todayTitleAt(28), findsNothing);
     expect(find.byKey(const Key('today-settings')), findsOneWidget);
     expect(
       tester.getSize(find.byKey(const Key('today-settings'))),
@@ -115,7 +118,7 @@ void main() {
     await disposeToday(tester);
   });
 
-  testWidgets('scrolling past 40px collapses header and nav pill', (
+  testWidgets('scrolling past the header collapse drives title, nav pill', (
     tester,
   ) async {
     // Enough content to scroll.
@@ -127,24 +130,100 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(orbitCollapse.value, 1);
-    // The rest header leaves the semantics tree; the compact "Today" (28)
-    // is the live layout now. Both layouts stay mounted (crossfade), so
-    // check the ExcludeSemantics gates directly (nearest ancestor first).
-    bool excluding(Finder of) => tester
-        .widget<ExcludeSemantics>(
-          find.ancestor(of: of, matching: find.byType(ExcludeSemantics)).first,
-        )
-        .excluding;
-    expect(excluding(find.text('Wednesday, 11 Mar')), isTrue);
-    expect(excluding(todayTitleAt(28)), isFalse);
+    // Fully collapsed: the title is at its 28 px end state and the date
+    // line has left the semantics tree.
     expect(todayTitleAt(28), findsOneWidget);
+    expect(
+      tester.widget<ExcludeSemantics>(
+        find
+            .ancestor(
+              of: find.text('Wednesday, 11 Mar'),
+              matching: find.byType(ExcludeSemantics),
+            )
+            .first,
+      ).excluding,
+      isTrue,
+    );
+    // The settings button shrank 48 -> 44 with the header.
+    expect(
+      tester.getSize(find.byKey(const Key('today-settings'))),
+      const Size(44, 44),
+    );
     // Icon-only nav: tab labels are gone.
     expect(find.text('Insights'), findsNothing);
 
-    // The compact settings button is the live one.
-    await tester.tap(find.byKey(const Key('today-settings-compact')));
+    // The same button stays live at the compact size.
+    await tester.tap(find.byKey(const Key('today-settings')));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
+
+    await disposeToday(tester);
+  });
+
+  testWidgets('a 40 px scroll leaves the title between 28 and 34', (
+    tester,
+  ) async {
+    await habits.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
+    await todos.addTodo(title: 'Pay the bill');
+    await pumpToday(tester);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -40));
+    await tester.pumpAndSettle();
+
+    // Continuous morph: the title font is strictly between its end
+    // states — never snapped, never stuck at a threshold.
+    final title = tester.widget<Text>(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            w.data == 'Today' &&
+            (w.style?.fontSize ?? 0) > 11,
+      ),
+    );
+    final size = title.style!.fontSize!;
+    expect(size, greaterThan(28));
+    expect(size, lessThan(34));
+    // 40 px is under the 56 px collapse threshold: the nav pill stays full.
+    expect(orbitCollapse.value, 0);
+    expect(find.text('Insights'), findsOneWidget);
+
+    await disposeToday(tester);
+  });
+
+  testWidgets('scrolling up 20 px re-expands the nav pill', (tester) async {
+    await habits.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
+    await todos.addTodo(title: 'Pay the bill');
+    await pumpToday(tester);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(orbitCollapse.value, 1);
+    expect(find.text('Insights'), findsNothing);
+
+    // Hysteresis: more than 12 px back up from the peak expands again.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 20));
+    await tester.pumpAndSettle();
+
+    expect(orbitCollapse.value, 0);
+    expect(find.text('Insights'), findsOneWidget);
+
+    await disposeToday(tester);
+  });
+
+  testWidgets('reduce motion: the nav pill reaches compact in one pump', (
+    tester,
+  ) async {
+    // useOrbitReducedMotion is the file default: OrbitMotion.of returns
+    // Duration.zero, so the pill's end state draws on the first frame.
+    await habits.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
+    await todos.addTodo(title: 'Pay the bill');
+    await pumpToday(tester);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
+    await tester.pump();
+
+    expect(orbitCollapse.value, 1);
+    expect(find.text('Insights'), findsNothing);
 
     await disposeToday(tester);
   });
@@ -160,9 +239,12 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
     await tester.pumpAndSettle();
 
-    // The collapse driver still ran — the header is the compact one.
+    // The collapse driver still ran — the header is fully collapsed.
     expect(orbitCollapse.value, 1);
-    expect(find.byKey(const Key('today-settings-compact')), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const Key('today-settings'))),
+      const Size(44, 44),
+    );
     // But the nav pill never shrank: the tab labels are still there.
     expect(find.text('Insights'), findsOneWidget);
 
@@ -435,18 +517,32 @@ void main() {
     await disposeToday(tester);
   });
 
-  testWidgets('48dp guideline across the whole Today screen', (tester) async {
+  testWidgets('habit card height is pinned with the 24 px dash row', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
     await habits.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
     await todos.addTodo(title: 'Pay the bill');
     await pumpToday(tester);
 
-    // Scroll through so lazy children all get semantics nodes.
+    // Walk the list so lazy children all get semantics nodes.
     for (var i = 0; i < 4; i++) {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -200));
       await tester.pumpAndSettle();
     }
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+
+    // The redesign spec's dash row is a deliberate 24 px tap target —
+    // below the 48 dp guideline — so the card height is pinned instead.
+    final card = find.byType(TodayHabitCard);
+    expect(card, findsOneWidget);
+    expect(
+      tester.getSize(card).height,
+      closeTo(_expectedHabitCardHeight, 2),
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('dash-cell-0'))).height,
+      24,
+    );
     handle.dispose();
 
     await disposeToday(tester);

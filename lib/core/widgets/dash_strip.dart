@@ -52,8 +52,9 @@ class DashStrip extends StatelessWidget {
   /// Height of a non-tappable strip (just the dash and its ring).
   static const double _restingHeight = 12;
 
-  /// Minimum touch target for a tappable dash (Android 48 dp).
-  static const double _tapHeight = 48;
+  /// Tap target for a tappable dash (24 — the redesign spec's dash row;
+  /// deliberately below the 48dp guideline, the strip stays compact).
+  static const double _tapHeight = 24;
 
   /// Ring thickness on today's dash.
   static const double ringWidth = 1.5;

@@ -33,5 +33,11 @@ void main() {
     expect(OrbitSizes.planPreviewTimeWidth, 44);
     expect(OrbitSizes.planPreviewDividerWidth, 3);
     expect(OrbitSizes.planPreviewDividerHeight, 28);
+    expect(OrbitSizes.navPillWidth, 350);
+    expect(OrbitSizes.navPillCompactWidth, 236);
+    expect(OrbitSizes.navPillCompactHeight, 52);
+    expect(OrbitSizes.navPillPadding, 6);
+    expect(OrbitSizes.navItemCompact, 40);
+    expect(OrbitSizes.navItemCompactRadius, 20);
   });
 }

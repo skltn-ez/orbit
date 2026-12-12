@@ -103,13 +103,14 @@ void main() {
     expect(taps, [1]);
   });
 
-  testWidgets('tappable dashes have a 48 dp hit area', (tester) async {
+  testWidgets('tappable dashes keep the 24 px spec tap target', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _wrap(DashStrip(states: states, todayIndex: 6, onTapIndex: (_) {})),
     );
 
     final cell = tester.getSize(find.byKey(const Key('dash-cell-0')));
-    expect(cell.height, greaterThanOrEqualTo(48));
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    expect(cell.height, 24);
   });
 }

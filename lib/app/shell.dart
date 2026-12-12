@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -43,12 +45,84 @@ class OrbitShell extends ConsumerStatefulWidget {
 }
 
 class _OrbitShellState extends ConsumerState<OrbitShell> {
+  /// Last reported scroll offset, for the nav pill's hysteresis.
+  double _lastPixels = 0;
+
+  /// Highest offset reached since the nav pill compacted; scrolling back
+  /// up more than 12 px from it expands the pill again.
+  double _peakPixels = 0;
+
+  /// Drives [orbitCollapse] for the nav pill on every tab.
+  ///
+  /// Compact when the offset passes 56 px while scrolling down; expand
+  /// when scrolling up more than 12 px from the peak, or back under 24 px.
+  /// Only the outermost vertical list of the visible tab reports: the
+  /// notification must be vertical and must not come from a scroller
+  /// nested inside another vertical one. Horizontal strips (the Plan day
+  /// strip) and lists inside them are ignored; the Plan day/week lists
+  /// sit inside a horizontal PageView, so they still count as outermost.
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final context = notification.context;
+    if (context != null && _insideVerticalScrollable(context)) {
+      return false;
+    }
+    final pixels = notification.metrics.pixels;
+    final delta = pixels - _lastPixels;
+    _lastPixels = pixels;
+    final collapsed = orbitCollapse.value > 0.5;
+    if (!collapsed) {
+      if (pixels > 56 && delta > 0) {
+        orbitCollapse.value = 1;
+        _peakPixels = pixels;
+      }
+    } else {
+      _peakPixels = math.max(_peakPixels, pixels);
+      if (pixels < 24 || _peakPixels - pixels > 12) {
+        orbitCollapse.value = 0;
+      }
+    }
+    return false;
+  }
+
+  /// Whether [context] sits inside a second vertical [Scrollable] — used
+  /// to keep nested vertical lists (inside the tab's main scroller) from
+  /// driving the pill. [context] is the dispatching Scrollable's gesture
+  /// detector, so the first Scrollable ancestor is the dispatcher itself
+  /// and is skipped; horizontal ancestors such as the Plan PageView do
+  /// not count either.
+  static bool _insideVerticalScrollable(BuildContext context) {
+    var skippedDispatcher = false;
+    var found = false;
+    context.visitAncestorElements((element) {
+      final widget = element.widget;
+      if (widget is! Scrollable) return true;
+      if (!skippedDispatcher) {
+        skippedDispatcher = true;
+        return true;
+      }
+      if (widget.axisDirection == AxisDirection.down ||
+          widget.axisDirection == AxisDirection.up) {
+        found = true;
+        return false;
+      }
+      return true;
+    });
+    return found;
+  }
+
+  void _resetCollapse() {
+    orbitCollapse.value = 0;
+    _lastPixels = 0;
+    _peakPixels = 0;
+  }
+
   @override
   void initState() {
     super.initState();
     // Fresh shell = fresh collapse state (the notifier is app-lifetime, so
     // a new app instance must not inherit a collapsed header).
-    orbitCollapse.value = 0;
+    _resetCollapse();
   }
 
   @override
@@ -66,7 +140,12 @@ class _OrbitShellState extends ConsumerState<OrbitShell> {
       backgroundColor: context.orbitColors.ground,
       body: Stack(
         children: [
-          Positioned.fill(child: navigationShell),
+          Positioned.fill(
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScrollNotification,
+              child: navigationShell,
+            ),
+          ),
           if (!keyboardOpen)
             Positioned(
               left: OrbitShell._navInset,
@@ -94,8 +173,8 @@ class _OrbitShellState extends ConsumerState<OrbitShell> {
   }
 
   /// Commits a tab switch: resets the scroll-collapse driver and navigates.
-  static void _commitTab(StatefulNavigationShell shell, int index) {
-    orbitCollapse.value = 0;
+  void _commitTab(StatefulNavigationShell shell, int index) {
+    _resetCollapse();
     shell.goBranch(index, initialLocation: index == shell.currentIndex);
   }
 }

@@ -6,11 +6,10 @@ import 'package:flutter/material.dart';
 /// preview a branch without committing navigation.
 final ValueNotifier<int?> orbitTabPreview = ValueNotifier<int?>(null);
 
-/// Scroll-collapse driver for the Today header and the nav pill: 0 = at
-/// rest, 1 = collapsed. Written by Today's scroll listener, read by the
-/// Today header and [OrbitNavBar]. Only the Today tab drives it; the shell
-/// resets it when another tab is committed.
+/// Scroll-collapse driver for the nav pill: 0 = full pill with labels,
+/// 1 = compact icon-only pill. Written by [OrbitShell]'s scroll listener
+/// with hysteresis (compact past 56px scrolling down, expand 12px back up
+/// or under 24px) on every tab, read by [OrbitNavBar] and the snackbar
+/// placement. The Today header itself does not use this — it follows the
+/// sliver's shrink offset directly.
 final ValueNotifier<double> orbitCollapse = ValueNotifier<double>(0);
-
-/// Scroll distance past which Today collapses its header and the nav pill.
-const double orbitCollapseThreshold = 40;

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../haptics.dart';
 import '../motion/orbit_motion.dart';
+import '../theme/orbit_sizes.dart';
 import '../theme/orbit_theme.dart';
 
 /// The five Orbit tabs, in order.
@@ -80,12 +82,24 @@ class OrbitNavBar extends StatefulWidget {
   /// drag-preview tick.
   final bool hapticsEnabled;
 
-  /// Visual height of the bar; the shell insets it 16px from the edges.
+  /// Visual height of the full bar; the shell insets it 16px from the
+  /// edges. Collapsed height is [OrbitSizes.navPillCompactHeight].
   static const double height = 68;
 
-  /// Width of the collapsed icon-only pill, centred on screen. About the
-  /// spec's ~236, rounded up so every icon keeps a 48dp target.
-  static const double collapsedWidth = 244;
+  /// Width the full pill animates from: the available width capped at
+  /// [OrbitSizes.navPillWidth]; compact width is
+  /// [OrbitSizes.navPillCompactWidth].
+  static double fullWidth(double available) =>
+      math.min(available, OrbitSizes.navPillWidth);
+
+  /// Collapse animation: 280 ms easeOutCubic (spec), zero under reduce
+  /// motion via [OrbitMotion.of].
+  static const Duration collapseDuration = Duration(milliseconds: 280);
+  static const Curve collapseCurve = Curves.easeOutCubic;
+
+  /// Fraction of [collapseDuration] during which labels only fade
+  /// (120 ms); the label's height collapses over the rest.
+  static const double _labelFadeEnd = 120 / 280;
 
   @override
   State<OrbitNavBar> createState() => _OrbitNavBarState();
@@ -94,15 +108,19 @@ class OrbitNavBar extends StatefulWidget {
 class _OrbitNavBarState extends State<OrbitNavBar> {
   /// Tab highlighted under the finger while dragging, or -1 when idle.
   int _preview = -1;
-  double _itemWidth = 0;
+
+  /// Width of one tab slot inside the pill's padding, tracked from the
+  /// last layout so drag preview follows the animated pill width.
+  double _slotWidth = 0;
 
   static const int _count = 5; // OrbitTab.values.length
 
   int get _displayIndex => _preview >= 0 ? _preview : widget.currentIndex;
 
   int _slotFor(double dx) {
-    if (_itemWidth <= 0) return widget.currentIndex;
-    return (dx / _itemWidth).floor().clamp(0, _count - 1);
+    if (_slotWidth <= 0) return widget.currentIndex;
+    final inner = dx - OrbitSizes.navPillPadding;
+    return (inner / _slotWidth).floor().clamp(0, _count - 1);
   }
 
   void _highlight(int slot) {
@@ -157,8 +175,6 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
 
   @override
   Widget build(BuildContext context) {
-    final space = context.orbitSpace;
-
     return ValueListenableBuilder<double>(
       valueListenable: widget.collapse ?? _navBarNoCollapse,
       builder: (context, collapseValue, _) {
@@ -167,24 +183,53 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
           builder: (context, constraints) {
             return TweenAnimationBuilder<double>(
               tween: Tween<double>(end: collapsed ? 1 : 0),
-              duration: OrbitMotion.of(context),
-              curve: OrbitMotion.curve,
+              duration: OrbitMotion.of(
+                context,
+                OrbitNavBar.collapseDuration,
+              ),
+              curve: OrbitNavBar.collapseCurve,
               builder: (context, t, _) {
                 // The pill shrinks to a centred icon-only strip; drag
-                // preview keeps working because item width tracks the
-                // animated pill width.
+                // preview keeps working because the slot width tracks
+                // the animated pill width.
                 final pillWidth = lerpDouble(
-                  constraints.maxWidth,
-                  OrbitNavBar.collapsedWidth,
+                  OrbitNavBar.fullWidth(constraints.maxWidth),
+                  OrbitSizes.navPillCompactWidth,
                   t,
                 )!;
-                _itemWidth = pillWidth / _count;
-                final iconOnly = t > 0.5;
+                final pillHeight = lerpDouble(
+                  OrbitNavBar.height,
+                  OrbitSizes.navPillCompactHeight,
+                  t,
+                )!;
+                final pad = OrbitSizes.navPillPadding;
+                final innerWidth = pillWidth - pad * 2;
+                _slotWidth = innerWidth / _count;
+
+                // Labels leave first: opacity over the first 120 ms of
+                // the 280 ms collapse, then the label's height closes.
+                final labelOpacity =
+                    (1 - t / OrbitNavBar._labelFadeEnd).clamp(0.0, 1.0);
+                final labelCollapse =
+                    ((t - OrbitNavBar._labelFadeEnd) /
+                            (1 - OrbitNavBar._labelFadeEnd))
+                        .clamp(0.0, 1.0);
+
                 final colors = context.orbitColors;
                 final radius = context.orbitRadius;
+                final indicatorWidth = lerpDouble(
+                  _slotWidth,
+                  OrbitSizes.navItemCompact,
+                  t,
+                )!;
+                final indicatorRadius = lerpDouble(
+                  radius.navItem,
+                  OrbitSizes.navItemCompactRadius,
+                  t,
+                )!;
 
                 return SizedBox(
-                  height: OrbitNavBar.height,
+                  height: pillHeight,
                   child: Center(
                     child: SizedBox(
                       width: pillWidth,
@@ -197,7 +242,8 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
                         child: ClipRSuperellipse(
                           borderRadius: BorderRadius.circular(radius.navPill),
                           child: Container(
-                            height: OrbitNavBar.height,
+                            height: pillHeight,
+                            padding: EdgeInsets.all(pad),
                             decoration: ShapeDecoration(
                               color: colors.surfaceNav,
                               shape: orbitShape(
@@ -207,22 +253,25 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
                             ),
                             child: Stack(
                               children: [
-                                // Selection pill — slides between tabs,
-                                // follows the finger.
+                                // Selection indicator — slides between
+                                // tabs, follows the finger. Compact it
+                                // is a 40px circle inside the 52px pill.
                                 AnimatedPositioned(
                                   duration: OrbitMotion.of(
                                     context,
                                     const Duration(milliseconds: 200),
                                   ),
                                   curve: OrbitMotion.curve,
-                                  left: _displayIndex * _itemWidth,
-                                  top: space.space1,
-                                  bottom: space.space1,
-                                  width: _itemWidth,
+                                  left:
+                                      _displayIndex * _slotWidth +
+                                      (_slotWidth - indicatorWidth) / 2,
+                                  top: 0,
+                                  bottom: 0,
+                                  width: indicatorWidth,
                                   child: DecoratedBox(
                                     decoration: ShapeDecoration(
                                       color: colors.habit,
-                                      shape: orbitShape(radius.navItem),
+                                      shape: orbitShape(indicatorRadius),
                                     ),
                                   ),
                                 ),
@@ -233,7 +282,8 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
                                         child: _NavItem(
                                           tab: OrbitTab.values[i],
                                           active: i == _displayIndex,
-                                          iconOnly: iconOnly,
+                                          labelOpacity: labelOpacity,
+                                          labelCollapse: labelCollapse,
                                           onTap: () {
                                             if (i != widget.currentIndex) {
                                               widget.onSelected(i);
@@ -267,15 +317,20 @@ class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.tab,
     required this.active,
-    required this.iconOnly,
+    required this.labelOpacity,
+    required this.labelCollapse,
     required this.onTap,
   });
 
   final OrbitTab tab;
   final bool active;
 
-  /// Collapsed pill: icon only, no label (the semantics label stays).
-  final bool iconOnly;
+  /// Label opacity 1 -> 0 over the first 120 ms of the collapse.
+  final double labelOpacity;
+
+  /// Label height factor 0 -> 1 over the rest of the collapse; at 1 the
+  /// label is unmounted so compact pills carry no label at all.
+  final double labelCollapse;
   final VoidCallback onTap;
 
   @override
@@ -283,6 +338,11 @@ class _NavItem extends StatelessWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final color = active ? colors.onBlock : colors.muted;
+    final labelLine = MediaQuery.textScalerOf(context)
+        .scale(
+          (text.navLabel.fontSize ?? 11) * (text.navLabel.height ?? 1),
+        )
+        .ceilToDouble();
 
     return Semantics(
       button: true,
@@ -291,16 +351,29 @@ class _NavItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: iconOnly
-            ? Center(child: Icon(tab.icon, size: 22, color: color))
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(tab.icon, size: 22, color: color),
-                  const SizedBox(height: 2),
-                  Text(tab.label, style: text.navLabel.copyWith(color: color)),
-                ],
-              ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(tab.icon, size: 22, color: color),
+              SizedBox(height: 3 * (1 - labelCollapse)),
+              if (labelCollapse < 1)
+                Opacity(
+                  opacity: labelOpacity,
+                  child: ClipRect(
+                    child: SizedBox(
+                      height: labelLine * (1 - labelCollapse),
+                      child: Text(
+                        tab.label,
+                        style: text.navLabel.copyWith(color: color),
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

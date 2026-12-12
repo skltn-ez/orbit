@@ -10,8 +10,9 @@ class OrbitHeaderButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    double? size,
     super.key,
-  });
+  }) : diameter = size ?? OrbitHeaderButton.size;
 
   /// Stroke icon shown inside the button.
   final IconData icon;
@@ -21,7 +22,11 @@ class OrbitHeaderButton extends StatelessWidget {
 
   final VoidCallback onTap;
 
-  /// Button diameter — the minimum touch target.
+  /// Button diameter — the minimum touch target at rest; the Today header
+  /// shrinks it to 44 while collapsed.
+  final double diameter;
+
+  /// Resting button diameter — the minimum touch target.
   static const double size = 48;
 
   @override
@@ -39,8 +44,8 @@ class OrbitHeaderButton extends StatelessWidget {
           onTap: onTap,
           customBorder: const CircleBorder(),
           child: SizedBox(
-            width: size,
-            height: size,
+            width: diameter,
+            height: diameter,
             child: Icon(icon, size: 22, color: colors.ink),
           ),
         ),
