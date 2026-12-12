@@ -14,7 +14,6 @@ import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/time/week_start.dart';
 import '../../notes/providers/notes_providers.dart';
-import '../../notes/ui/note_sheet.dart';
 import '../data/habit_repository.dart';
 import '../engine/habit_engine.dart';
 import '../providers/habit_providers.dart';
@@ -271,7 +270,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                 SizedBox(height: space.space4),
                 _buildActions(context, habit, colors, text, space),
                 SizedBox(height: space.space4),
-                _buildNotes(context, today, colors, text, space),
+                _buildNotes(context, colors, text, space),
               ],
             );
           },
@@ -583,7 +582,6 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
   /// Notes screen scoped to it. Latest 3 only — the list lives in Notes.
   Widget _buildNotes(
     BuildContext context,
-    String today,
     OrbitColors colors,
     OrbitText text,
     OrbitSpace space,
@@ -626,8 +624,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 key: Key('habit-note-${note.id}'),
-                onTap: () =>
-                    NoteSheet.show(context, today: today, note: note),
+                onTap: () => context.push('/notes/${note.id}'),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: space.space4,

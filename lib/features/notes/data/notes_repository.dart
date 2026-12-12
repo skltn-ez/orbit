@@ -68,7 +68,7 @@ class NotesRepository {
   }
 
   /// Creates a note and returns its id. [habitId] and [dayKey] are the
-  /// optional tag (at most one is set by the sheet).
+  /// optional independent tags.
   Future<int> createNote({
     required String title,
     required String body,
@@ -128,6 +128,13 @@ class NotesRepository {
     return (_db.select(
       _db.notes,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+  /// Live single note for the `/notes/:id` editor route.
+  Stream<Note?> watchNote(int id) {
+    return (_db.select(
+      _db.notes,
+    )..where((t) => t.id.equals(id))).watchSingleOrNull();
   }
 }
 

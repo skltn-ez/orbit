@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
@@ -9,7 +10,6 @@ import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../providers/notes_providers.dart';
-import 'note_sheet.dart';
 
 const _weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _monthShort = [
@@ -147,11 +147,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                       filtered:
                           query.search.trim().isNotEmpty ||
                           query.filter != NoteFilter.all,
-                      onOpen: (note) => NoteSheet.show(
-                        context,
-                        today: today,
-                        note: note,
-                      ),
+                      onOpen: (note) =>
+                          context.push('/notes/${note.id}'),
                     ),
                   ),
                 ),
@@ -161,7 +158,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               right: space.space5,
               bottom: space.space5 + space.space2,
               child: _NotesFab(
-                onTap: () => NoteSheet.show(context, today: today),
+                onTap: () => context.push('/notes/new'),
               ),
             ),
           ],
