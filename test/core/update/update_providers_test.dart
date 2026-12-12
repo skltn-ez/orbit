@@ -53,10 +53,10 @@ void main() {
     repo = SettingsRepository(db);
     fake = FakeChecker(
       const UpdateInfo(
-        version: '0.27.0',
-        releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.27.0',
+        version: '0.28.0',
+        releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.28.0',
         apkUrl:
-            'https://github.com/skltn-ez/orbit/releases/download/v0.27.0/app-arm64-v8a-release.apk',
+            'https://github.com/skltn-ez/orbit/releases/download/v0.28.0/app-arm64-v8a-release.apk',
       ),
     );
     installer = FakeUpdateInstaller();
@@ -86,7 +86,7 @@ void main() {
     final state = container.read(updateProvider);
     expect(fake.calls, 1);
     expect(state.enabled, isTrue);
-    expect(state.info?.version, '0.27.0');
+    expect(state.info?.version, '0.28.0');
     expect(state.showBanner, isTrue);
     expect(
       await repo.get(updateLastCheckKey),
@@ -113,15 +113,15 @@ void main() {
   });
 
   test('dismissed is hidden until a newer one appears', () async {
-    await repo.set(updateDismissedKey, '0.27.0');
+    await repo.set(updateDismissedKey, '0.28.0');
     makeContainer();
     container.listen(updateProvider, (_, _) {});
     await pumpUntil(() => fake.calls > 0);
     expect(container.read(updateProvider).showBanner, isFalse);
 
     fake.info = const UpdateInfo(
-      version: '0.28.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.28.0',
+      version: '0.29.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.29.0',
     );
     await container.read(updateProvider.notifier).checkNow();
     expect(container.read(updateProvider).showBanner, isTrue);
@@ -165,7 +165,7 @@ void main() {
     // Manual check ignores the throttle.
     final result = await container.read(updateProvider.notifier).checkNow();
     expect(fake.calls, 1);
-    expect(result?.info?.version, '0.27.0');
+    expect(result?.info?.version, '0.28.0');
 
     // Past 12 hours, the automatic check runs again.
     final later = fixedInstant.add(const Duration(hours: 13));
@@ -186,8 +186,8 @@ void main() {
   test('Later writes the dismissed version', () async {
     makeContainer();
     await pumpLoad();
-    await container.read(updateProvider.notifier).dismiss('0.27.0');
-    expect(await repo.get(updateDismissedKey), '0.27.0');
+    await container.read(updateProvider.notifier).dismiss('0.28.0');
+    expect(await repo.get(updateDismissedKey), '0.28.0');
     expect(container.read(updateProvider).showBanner, isFalse);
   });
 

@@ -3,4 +3,4 @@
 /// This must match the `version:` line in `pubspec.yaml` without its
 /// `+build` suffix. `scripts/check.ps1` fails when the two differ.
 /// Bump this constant whenever the pubspec version changes.
-const kAppVersion = '0.26.0';
+const kAppVersion = '0.27.0';
