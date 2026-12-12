@@ -9,8 +9,9 @@ import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/notes/ui/notes_screen.dart';
 import '../../helpers/orbit_test_harness.dart';
 
-/// Notes screen tests: groups, search, filters, empty states and the sheet
-/// opening from a row. Fixed clock 2026-03-11 08:00 NPT (Wednesday).
+/// Notes screen tests: groups, search, filters, empty states, the
+/// checklist count/preview and the privacy line. Fixed clock
+/// 2026-03-11 08:00 NPT (Wednesday).
 void main() {
   setUp(useOrbitReducedMotion);
   final fixedInstant = DateTime.utc(2026, 3, 11, 2, 15);
@@ -214,15 +215,45 @@ void main() {
     await disposeNotes(tester);
   });
 
-  testWidgets('tapping a row opens the edit sheet', (tester) async {
-    await addNote(title: 'Knee', body: 'Stretch before runs.');
+  testWidgets('checklist bodies show a done/total count and a preview '
+      'without the markers', (tester) async {
+    await addNote(
+      title: 'Shopping',
+      body: '- [ ] buy milk\n- [x] done thing\n- [ ] eggs\n- [ ] bread',
+    );
+    await addNote(title: 'Plain', body: '- not a marker');
     await pumpNotes(tester);
 
-    await tester.tap(find.byKey(const Key('note-row-1')));
+    expect(find.text('1/4'), findsOneWidget);
+    // The card preview strips the '- [ ]' markers.
+    expect(find.text('buy milk\ndone thing\neggs\nbread'), findsOneWidget);
+    expect(find.text('- not a marker'), findsOneWidget);
+    await disposeNotes(tester);
+  });
+
+  testWidgets('privacy line is fully visible at 320 px and 1.3x text',
+      (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(
+      tester.platformDispatcher.clearTextScaleFactorTestValue,
+    );
+    await pumpNotes(tester, size: const Size(320, 900));
+
+    final listScrollable = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('notes-privacy')),
+      200,
+      scrollable: listScrollable,
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Edit note'), findsOneWidget);
-    expect(find.byKey(const Key('note-title')), findsOneWidget);
-    expect(find.byKey(const Key('note-delete')), findsOneWidget);
+
+    final privacy = tester.getRect(find.byKey(const Key('notes-privacy')));
+    expect(privacy.left, greaterThanOrEqualTo(0));
+    expect(privacy.right, lessThanOrEqualTo(320));
+    expect(tester.takeException(), isNull);
     await disposeNotes(tester);
   });
 

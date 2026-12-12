@@ -9,6 +9,7 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../habits/providers/habit_providers.dart';
+import '../domain/note_body.dart';
 import '../providers/notes_providers.dart';
 
 const _weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -483,6 +484,8 @@ class _NoteRow extends StatelessWidget {
     final when = _whenLabel(note, today);
     final tag = _tagLabel(note, habitName);
     final title = note.title.trim().isEmpty ? 'Untitled' : note.title;
+    final preview = notePreviewText(note.body).trim();
+    final checklist = noteChecklistStats(note.body);
 
     return Material(
       color: colors.surface,
@@ -521,16 +524,33 @@ class _NoteRow extends StatelessWidget {
                   ],
                 ],
               ),
-              if (note.body.trim().isNotEmpty) ...[
+              if (preview.isNotEmpty) ...[
                 SizedBox(height: space.space1),
                 Text(
-                  note.body,
+                  preview,
                   style: text.body.copyWith(
                     color: colors.text2,
                     height: 1.45,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                ),
+              ],
+              if (checklist != null) ...[
+                SizedBox(height: space.space1),
+                Row(
+                  children: [
+                    Icon(
+                      LucideIcons.listChecks,
+                      size: OrbitSizes.iconSmall,
+                      color: colors.text3,
+                    ),
+                    SizedBox(width: space.space1),
+                    Text(
+                      '${checklist.done}/${checklist.total}',
+                      style: text.small.copyWith(color: colors.text3),
+                    ),
+                  ],
                 ),
               ],
               if (tag != null) ...[
@@ -568,26 +588,25 @@ class _PrivacyLine extends StatelessWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: space.space4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            LucideIcons.lock,
-            size: OrbitSizes.iconSmall,
-            color: colors.text3,
+    // No horizontal padding here: the ListView already pads space4, and
+    // the extra inset clipped the line at 320 px / 1.3x text.
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          LucideIcons.lock,
+          size: OrbitSizes.iconSmall,
+          color: colors.text3,
+        ),
+        SizedBox(width: space.space1 + 2),
+        Flexible(
+          child: Text(
+            'Notes stay on this phone. Coach never sees them.',
+            style: text.caption.copyWith(color: colors.text3),
+            textAlign: TextAlign.center,
           ),
-          SizedBox(width: space.space1 + 2),
-          Flexible(
-            child: Text(
-              'Notes stay on this phone. Coach never sees them.',
-              style: text.caption.copyWith(color: colors.text3),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
