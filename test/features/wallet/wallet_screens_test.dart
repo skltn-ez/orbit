@@ -339,9 +339,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('amount validation disables save on bad input', (
-      tester,
-    ) async {
+    testWidgets('amount validation disables save on bad input', (tester) async {
       await pumpApp(tester);
       await goToWallet(tester);
       await openAddSheet(tester);
@@ -1119,22 +1117,19 @@ void main() {
     }
 
     for (final size in const [Size(320, 640), Size(411, 891)]) {
-      testWidgets(
-        'add sheet top stays below the status bar at '
-        '${size.width.toInt()}x${size.height.toInt()}',
-        (tester) async {
-          // Fake status bar: 24 logical px (viewPadding.top).
-          tester.view.viewPadding = const FakeViewPadding(top: 24);
-          addTearDown(tester.view.resetViewPadding);
-          await pumpSheetAt(tester, size);
+      testWidgets('add sheet top stays below the status bar at '
+          '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+        // Fake status bar: 24 logical px (viewPadding.top).
+        tester.view.viewPadding = const FakeViewPadding(top: 24);
+        addTearDown(tester.view.resetViewPadding);
+        await pumpSheetAt(tester, size);
 
-          final rect = tester.getRect(find.byType(TransactionSheet));
-          expect(rect.top, greaterThanOrEqualTo(24));
-          expect(rect.bottom, lessThanOrEqualTo(size.height));
-          expect(tester.takeException(), null);
-          await disposeApp(tester);
-        },
-      );
+        final rect = tester.getRect(find.byType(TransactionSheet));
+        expect(rect.top, greaterThanOrEqualTo(24));
+        expect(rect.bottom, lessThanOrEqualTo(size.height));
+        expect(tester.takeException(), null);
+        await disposeApp(tester);
+      });
     }
 
     testWidgets('switch pill sits in the header row next to the title', (
@@ -1168,8 +1163,9 @@ void main() {
       expect(rows, findsNWidgets(2));
 
       final first = tester.getRect(find.widgetWithText(ChoiceChip, 'Food'));
-      final second = tester
-          .getRect(find.widgetWithText(ChoiceChip, 'Transport'));
+      final second = tester.getRect(
+        find.widgetWithText(ChoiceChip, 'Transport'),
+      );
       final third = tester.getRect(find.widgetWithText(ChoiceChip, 'Bills'));
       expect(second.top, greaterThan(first.bottom));
       expect(third.top, closeTo(first.top, 1));
@@ -1278,8 +1274,7 @@ void main() {
       await tester.ensureVisible(list);
       await tester.pumpAndSettle();
       final wheel = tester.widget<ListWheelScrollView>(list);
-      final wheelController =
-          wheel.controller! as FixedExtentScrollController;
+      final wheelController = wheel.controller! as FixedExtentScrollController;
       await tester.dragFrom(tester.getCenter(list), const Offset(0, 50));
       await tester.pumpAndSettle();
       expect(wheelController.selectedItem, walletDateWheelDays - 2);
@@ -1315,9 +1310,7 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
       final context = tester.element(find.byType(Scaffold).first);
-      unawaited(
-        TransactionSheet.show(context, day: row.day, existing: row),
-      );
+      unawaited(TransactionSheet.show(context, day: row.day, existing: row));
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(const Key('txn-date')));
@@ -1410,16 +1403,18 @@ void main() {
       await tester.tap(find.byKey(const Key('create-menu-open')));
       await tester.pumpAndSettle();
 
-      final container = tester.widgetList<Container>(
-        find.descendant(
-          of: dialButton('Add expense'),
-          matching: find.byType(Container),
-        ),
-      ).firstWhere(
-        (c) =>
-            c.decoration is ShapeDecoration &&
-            (c.decoration! as ShapeDecoration).color != null,
-      );
+      final container = tester
+          .widgetList<Container>(
+            find.descendant(
+              of: dialButton('Add expense'),
+              matching: find.byType(Container),
+            ),
+          )
+          .firstWhere(
+            (c) =>
+                c.decoration is ShapeDecoration &&
+                (c.decoration! as ShapeDecoration).color != null,
+          );
       final decoration = container.decoration! as ShapeDecoration;
       final shape = decoration.shape as RoundedSuperellipseBorder;
       expect(
@@ -1470,10 +1465,7 @@ void main() {
       expect(find.text('Switch to income'), findsOneWidget);
       expect(find.byIcon(LucideIcons.arrowUpRight), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsOneWidget);
-      expect(
-        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
-        findsNothing,
-      );
+      expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsNothing);
       await disposeApp(tester);
     });
 
@@ -1485,10 +1477,7 @@ void main() {
       expect(find.text('Add income'), findsOneWidget);
       expect(find.text('Switch to expense'), findsOneWidget);
       expect(find.byIcon(LucideIcons.arrowDownLeft), findsOneWidget);
-      expect(
-        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
       await disposeApp(tester);
     });
@@ -1503,10 +1492,7 @@ void main() {
 
       expect(find.text('Add income'), findsOneWidget);
       expect(find.text('Switch to expense'), findsOneWidget);
-      expect(
-        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
 
       await tester.tap(find.text('Switch to expense'));
@@ -1643,9 +1629,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('edit opens the keypad with the stored amount', (
-      tester,
-    ) async {
+    testWidgets('edit opens the keypad with the stored amount', (tester) async {
       final foodId = await categoryId('Food');
       await repo.addTransaction(
         day: '2026-03-10',
@@ -1686,6 +1670,73 @@ void main() {
       // Leaving the note brings the keypad back.
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('calc-0')), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('closing the system keyboard brings the keypad back', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      final noteField = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(noteField);
+      await tester.pumpAndSettle();
+      await tester.tap(noteField);
+      await tester.pump();
+      expect(find.byKey(const Key('calc-0')), findsNothing);
+
+      // Keyboard up, then closed by Android back (insets back to zero).
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pump();
+      tester.view.resetViewInsets();
+      await tester.pump();
+      // The unfocus runs post-frame; the rebuild it asks for lands next frame.
+      await tester.pump();
+
+      expect(find.byKey(const Key('calc-0')), findsOneWidget);
+      await typeAmount(tester, '5');
+      await tester.pump();
+      expect(amountText(tester), 'Rs 5');
+      await disposeApp(tester);
+    });
+
+    testWidgets('tapping the amount leaves the note and shows the keypad', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      final noteField = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(noteField);
+      await tester.pumpAndSettle();
+      await tester.tap(noteField);
+      await tester.pump();
+      expect(find.byKey(const Key('calc-0')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('txn-amount')));
+      await tester.pump();
+      expect(find.byKey(const Key('calc-0')), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the keyboard done action leaves the note', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      final noteField = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(noteField);
+      await tester.pumpAndSettle();
+      await tester.tap(noteField);
+      await tester.pump();
+      expect(find.byKey(const Key('calc-0')), findsNothing);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
       expect(find.byKey(const Key('calc-0')), findsOneWidget);
       await disposeApp(tester);
     });

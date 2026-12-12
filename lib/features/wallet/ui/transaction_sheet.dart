@@ -87,6 +87,8 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   late String _day;
   String? _error;
   bool _dateOpen = false;
+  // Last bottom view inset seen, to spot the system keyboard closing.
+  double _lastInset = 0;
 
   bool get _isEdit => widget.existing != null;
 
@@ -107,6 +109,22 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    // The system keyboard just closed (Android back) while the note still
+    // has focus: unfocus it so the in-sheet keypad comes back.
+    if (_lastInset > 0 && inset == 0 && _noteFocus.hasFocus) {
+      // Post-frame: unfocusing notifies the listener, which calls setState,
+      // and that is not allowed during build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _noteFocus.unfocus();
+      });
+    }
+    _lastInset = inset;
+  }
+
+  @override
   void dispose() {
     _note.dispose();
     _noteFocus.dispose();
@@ -121,6 +139,13 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   /// The current Kathmandu day; dates may go back but never into the
   /// future.
   String get _today => KathmanduDay.dayKey(ref.read(clockProvider)());
+
+  /// Tapping the amount or any empty part of the sheet leaves the note
+  /// field, which brings the keypad back.
+  void _onSheetTap() {
+    _noteFocus.unfocus();
+    if (_dateOpen) setState(() => _dateOpen = false);
+  }
 
   void _toggleDateWheel() {
     setState(() => _dateOpen = !_dateOpen);
@@ -255,14 +280,14 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
         right: space.space5,
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Flexible(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _dateOpen ? () => setState(() => _dateOpen = false) : null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _onSheetTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -408,6 +433,8 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                             radius: radius,
                             space: space,
                             maxLength: 60,
+                            action: TextInputAction.done,
+                            onSubmitted: (_) => _noteFocus.unfocus(),
                           ),
                         ),
                         SizedBox(width: space.space2),
@@ -437,56 +464,58 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                 ),
               ),
             ),
-          ),
 
-          // The day wheel sits outside the scroll area (a vertical wheel
-          // inside a vertical scroll view would lose its drags) and drops
-          // in vertically below the header, above the pinned footer.
-          if (_dateOpen) ...[
-            SizedBox(height: space.space2),
-            _DayWheelPicker(
-              today: _today,
-              day: _day,
-              onPicked: (day) => setState(() {
-                _day = day;
-                _dateOpen = false;
-              }),
-            ),
-          ],
-
-          // Footer pinned at the bottom: divider, then the CTA (Delete only
-          // when editing).
-          Divider(
-            height: OrbitSizes.hairline,
-            thickness: OrbitSizes.hairline,
-            color: colors.hairline,
-          ),
-          SizedBox(height: space.space3),
-          Row(
-            children: [
-              if (_isEdit) ...[
-                Expanded(
-                  child: _SheetButton(
-                    label: 'Delete',
-                    background: colors.alert,
-                    foreground: colors.onBlock,
-                    onPressed: _delete,
-                  ),
-                ),
-                SizedBox(width: space.space3),
-              ],
-              Expanded(
-                child: _SheetButton(
-                  label: _saveLabel,
-                  background: _expr.isValid ? colors.accent : colors.surface2,
-                  foreground: _expr.isValid ? colors.onAccent : colors.disabled,
-                  onPressed: _expr.isValid ? _save : null,
-                ),
+            // The day wheel sits outside the scroll area (a vertical wheel
+            // inside a vertical scroll view would lose its drags) and drops
+            // in vertically below the header, above the pinned footer.
+            if (_dateOpen) ...[
+              SizedBox(height: space.space2),
+              _DayWheelPicker(
+                today: _today,
+                day: _day,
+                onPicked: (day) => setState(() {
+                  _day = day;
+                  _dateOpen = false;
+                }),
               ),
             ],
-          ),
-          SizedBox(height: space.space3),
-        ],
+
+            // Footer pinned at the bottom: divider, then the CTA (Delete only
+            // when editing).
+            Divider(
+              height: OrbitSizes.hairline,
+              thickness: OrbitSizes.hairline,
+              color: colors.hairline,
+            ),
+            SizedBox(height: space.space3),
+            Row(
+              children: [
+                if (_isEdit) ...[
+                  Expanded(
+                    child: _SheetButton(
+                      label: 'Delete',
+                      background: colors.alert,
+                      foreground: colors.onBlock,
+                      onPressed: _delete,
+                    ),
+                  ),
+                  SizedBox(width: space.space3),
+                ],
+                Expanded(
+                  child: _SheetButton(
+                    label: _saveLabel,
+                    background: _expr.isValid ? colors.accent : colors.surface2,
+                    foreground: _expr.isValid
+                        ? colors.onAccent
+                        : colors.disabled,
+                    onPressed: _expr.isValid ? _save : null,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: space.space3),
+          ],
+        ),
       ),
     );
   }
@@ -502,11 +531,15 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     required OrbitRadius radius,
     required OrbitSpace space,
     int? maxLength,
+    TextInputAction? action,
+    ValueChanged<String>? onSubmitted,
   }) {
     return TextField(
       key: key,
       controller: controller,
       focusNode: focusNode,
+      textInputAction: action,
+      onSubmitted: onSubmitted,
       inputFormatters: [
         if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
       ],
