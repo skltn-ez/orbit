@@ -27,10 +27,11 @@ import '../providers/coach_providers.dart';
 class CoachCardTile extends ConsumerWidget {
   const CoachCardTile({required this.card, super.key});
 
-  final CoachCardId card;
+  /// The card the reply asked for: id plus validated parameters.
+  final CoachCardRequest card;
 
   /// Where a tap on this card lands.
-  static String routeOf(CoachCardId card) => switch (card) {
+  static String routeOf(CoachCardRequest card) => switch (card.id) {
     CoachCardId.habitsWeek => '/today',
     CoachCardId.fuelToday => '/fuel',
     CoachCardId.weightTrend => '/fuel/weight',
@@ -38,6 +39,8 @@ class CoachCardTile extends ConsumerWidget {
     CoachCardId.budgetStatus => '/wallet',
     CoachCardId.planToday => '/plan',
     CoachCardId.nextExam => '/plan',
+    CoachCardId.habitWhatif => '/today',
+    CoachCardId.budgetProjection => '/wallet',
   };
 
   /// Tab routes switch branches with `go`; '/fuel/weight' is a pushed
@@ -54,12 +57,12 @@ class CoachCardTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tile = switch (card) {
+    final tile = switch (card.id) {
       CoachCardId.habitsWeek => _insights(ref, (snapshot) {
         return HabitsInsightCard(
           snapshot: snapshot,
           compact: true,
-          cardKey: Key('coach-card-${card.tag}'),
+          cardKey: Key('coach-card-${card.id.tag}'),
           onTap: () => _open(context),
         );
       }),
@@ -67,14 +70,14 @@ class CoachCardTile extends ConsumerWidget {
         return FuelInsightCard(
           snapshot: snapshot,
           compact: true,
-          cardKey: Key('coach-card-${card.tag}'),
+          cardKey: Key('coach-card-${card.id.tag}'),
           onTap: () => _open(context),
         );
       }),
       CoachCardId.weightTrend => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _open(context),
-        child: WeightTrendCard(cardKey: Key('coach-card-${card.tag}')),
+        child: WeightTrendCard(cardKey: Key('coach-card-${card.id.tag}')),
       ),
       CoachCardId.walletMonth => _walletMonth(
         ref,
@@ -87,7 +90,7 @@ class CoachCardTile extends ConsumerWidget {
                 isCurrent: true,
                 todayDayKey: walletDayKeyOf(ref.read(clockProvider)()),
                 compact: true,
-                cardKey: Key('coach-card-${card.tag}'),
+                cardKey: Key('coach-card-${card.id.tag}'),
               ),
       ),
       CoachCardId.budgetStatus => _walletMonth(
@@ -97,20 +100,22 @@ class CoachCardTile extends ConsumerWidget {
           month: month,
           catById: catById,
           compact: true,
-          cardKey: Key('coach-card-${card.tag}'),
+          cardKey: Key('coach-card-${card.id.tag}'),
         ),
       ),
       CoachCardId.planToday => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _open(context),
-        child: PlanNextUpCard(cardKey: Key('coach-card-${card.tag}')),
+        child: PlanNextUpCard(cardKey: Key('coach-card-${card.id.tag}')),
       ),
-      CoachCardId.nextExam => _nextExam(ref, card, context),
+      CoachCardId.nextExam => _nextExam(ref, card.id, context),
+      CoachCardId.habitWhatif => const _CoachCardNote(''),
+      CoachCardId.budgetProjection => const _CoachCardNote(''),
     };
 
     return Semantics(
       button: true,
-      label: 'Open ${_label(card)}',
+      label: 'Open ${_label(card.id)}',
       child: Padding(
         padding: EdgeInsets.only(
           top: context.orbitSpace.space2,
@@ -182,6 +187,8 @@ class CoachCardTile extends ConsumerWidget {
     CoachCardId.budgetStatus => 'Budget',
     CoachCardId.planToday => 'Plan',
     CoachCardId.nextExam => 'Exam',
+    CoachCardId.habitWhatif => 'What if',
+    CoachCardId.budgetProjection => 'Budget projection',
   };
 }
 
