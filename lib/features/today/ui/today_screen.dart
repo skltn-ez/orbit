@@ -344,10 +344,13 @@ class _TodayHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final t = (shrinkOffset / (maxExtent - minExtent)).clamp(0.0, 1.0);
+    // shrinkOffset runs 0 -> maxExtent (not maxExtent - minExtent), so the
+    // visible height bottoms out at minExtent, never zero.
+    final extent = math.max(minExtent, maxExtent - shrinkOffset);
     return _TodayHeaderBody(
       today: today,
       statusBar: statusBar,
-      extent: maxExtent - shrinkOffset,
+      extent: extent,
       t: t,
     );
   }
