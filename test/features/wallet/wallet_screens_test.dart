@@ -13,6 +13,7 @@ import 'package:orbit/core/theme/orbit_text.dart';
 import 'package:orbit/core/widgets/donut_chart.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
+import 'package:orbit/core/widgets/orbit_header_button.dart';
 import 'package:orbit/core/widgets/segmented_selector.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
 import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
@@ -75,9 +76,9 @@ void main() {
   // NOTE: drift watch streams don't emit inside the widget-test
   // fake-async zone — seed/lookup via direct selects, never .first.
   Future<int> categoryId(String name, {String kind = 'expense'}) async {
-    final rows = await (db.select(db.moneyCategories)
-          ..where((t) => t.kind.equals(kind) & t.name.equals(name)))
-        .get();
+    final rows = await (db.select(
+      db.moneyCategories,
+    )..where((t) => t.kind.equals(kind) & t.name.equals(name))).get();
     return rows.single.id;
   }
 
@@ -226,7 +227,10 @@ void main() {
       await tester.scrollUntilVisible(find.text('Food'), 200);
       expect(find.text('Food'), findsWidgets);
 
-      await tester.scrollUntilVisible(find.byKey(const Key('month-prev')), -200);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('month-prev')),
+        -200,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('month-prev')));
       await tester.pumpAndSettle();
@@ -238,7 +242,10 @@ void main() {
       );
       expect(find.text('No transactions in February 2026.'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.byKey(const Key('month-today')), -200);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('month-today')),
+        -200,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('month-today')));
       await tester.pumpAndSettle();
@@ -285,10 +292,7 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
 
-      await tester.scrollUntilVisible(
-        find.text('Rs 250.50 / Rs 200'),
-        200,
-      );
+      await tester.scrollUntilVisible(find.text('Rs 250.50 / Rs 200'), 200);
       expect(find.text('Rs 250.50 / Rs 200'), findsOneWidget);
       final overText = tester.widget<Text>(find.text('Rs 50.50 over'));
       expect(overText.style?.color, OrbitColors.dark.alert);
@@ -348,10 +352,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(
-          find.text('Rs 249.50 left of Rs 500 budget'),
-          findsOneWidget,
-        );
+        expect(find.text('Rs 249.50 left of Rs 500 budget'), findsOneWidget);
         // No previous month expenses -> comparison chip hidden.
         expect(find.textContaining('vs Feb'), findsNothing);
         // Net is negative and coloured alert.
@@ -542,10 +543,7 @@ void main() {
       // scrolled to, so scroll back UP (negative delta).
       await tester.scrollUntilVisible(nameFinder, -200);
       await tester.pumpAndSettle();
-      final row = find.ancestor(
-        of: nameFinder,
-        matching: find.byType(Row),
-      );
+      final row = find.ancestor(of: nameFinder, matching: find.byType(Row));
       final pencil = find.descendant(
         of: row.first,
         matching: find.byIcon(LucideIcons.pencil),
@@ -579,10 +577,7 @@ void main() {
       await goToWallet(tester);
       await openManage(tester);
 
-      await tester.scrollUntilVisible(
-        find.byKey(Key('cat-name-$foodId')),
-        200,
-      );
+      await tester.scrollUntilVisible(find.byKey(Key('cat-name-$foodId')), 200);
       await tester.pumpAndSettle();
       final row = find.ancestor(
         of: find.byKey(Key('cat-name-$foodId')),
@@ -643,8 +638,10 @@ void main() {
       // Same accurate wording as the transaction case — a budget row blocked
       // this delete, and the user is never told about transactions only.
       expect(
-        find.text('"Food" is used by transactions or budgets — '
-            'archive it instead?'),
+        find.text(
+          '"Food" is used by transactions or budgets — '
+          'archive it instead?',
+        ),
         findsOneWidget,
       );
       expect(find.textContaining('has transactions'), findsNothing);
@@ -787,10 +784,13 @@ void main() {
           matching: find.byType(DonutChart),
         ),
       );
-      expect(
-        donut.segments.map((s) => s.color).toList(),
-        [colors.ink, colors.text2, colors.text3, colors.disabled, colors.line],
-      );
+      expect(donut.segments.map((s) => s.color).toList(), [
+        colors.ink,
+        colors.text2,
+        colors.text3,
+        colors.disabled,
+        colors.line,
+      ]);
       await disposeApp(tester);
     });
 
@@ -831,6 +831,145 @@ void main() {
       );
       await pumpApp(tester);
       await goToWallet(tester);
+
+      expect(tester.takeException(), null);
+      await disposeApp(tester);
+    });
+
+    testWidgets('amount groups lakh as you type and saves exact paisa', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await tester.enterText(find.byKey(const Key('txn-amount')), '125000.5');
+      await tester.pump();
+      final field = tester.widget<TextField>(
+        find.byKey(const Key('txn-amount')),
+      );
+      expect(field.controller!.text, '1,25,000.5');
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final rows = await db.select(db.transactions).get();
+      expect(rows.single.amountPaisa, 12500050);
+      await disposeApp(tester);
+    });
+
+    testWidgets('tapping a category chip selects only that chip', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Transport'));
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Transport'))
+            .selected,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Food'))
+            .selected,
+        isFalse,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('income switch swaps the chips and drops the expense pick', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SegmentedSelector),
+          matching: find.text('Income'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
+      final salary = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
+      );
+      expect(salary.selected, isFalse);
+      await disposeApp(tester);
+    });
+
+    testWidgets('wallet donut has a surface2 track and a Total centre line', (
+      tester,
+    ) async {
+      final colors = OrbitColors.dark;
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-01',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      final donut = tester.widget<DonutChart>(
+        find.descendant(
+          of: find.byKey(const Key('where-it-went-card')),
+          matching: find.byType(DonutChart),
+        ),
+      );
+      expect(donut.trackColor, colors.surface2);
+      expect(donut.centerCaption, 'Total');
+      await disposeApp(tester);
+    });
+
+    testWidgets('header More button is the shared button and opens the menu', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      final button = find.descendant(
+        of: find.byKey(const Key('wallet-menu')),
+        matching: find.byType(OrbitHeaderButton),
+      );
+      expect(button, findsOneWidget);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Manage categories & budgets'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('add sheet at 320 px, 1.3x text and open keyboard fits', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await pumpApp(tester);
+      await goToWallet(tester);
+      // Keyboard opens after navigation (the nav bar hides under it).
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await openAddSheet(tester);
 
       expect(tester.takeException(), null);
       await disposeApp(tester);
