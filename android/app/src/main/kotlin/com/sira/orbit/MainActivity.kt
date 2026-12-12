@@ -13,6 +13,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         FocusAlarm.ensureChannel(this)
+        UpdateJob.ensureChannel(this)
+        UpdateJob.syncFromPrefs(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orbit/open_url")
             .setMethodCallHandler { call, result ->
                 if (call.method == "open") {
