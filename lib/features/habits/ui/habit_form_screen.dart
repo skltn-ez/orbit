@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_colors.dart';
+import '../../../core/widgets/emoji_icon_picker.dart';
 import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
@@ -38,6 +39,9 @@ const List<({String name, IconData icon})> habitIconChoices = [
   (name: 'target', icon: LucideIcons.target),
   (name: 'check', icon: LucideIcons.check),
 ];
+
+/// Edge of one icon tile in the picker strip.
+const double _iconTileSize = 44;
 
 /// Lucide glyph for a stored `habits.icon` name; [LucideIcons.repeat] when
 /// the name is unknown or null.
@@ -631,23 +635,32 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                       // Icon grid
                       _FieldLabel('Icon', text, colors),
                       SizedBox(height: space.space2),
-                      GridView.count(
-                        crossAxisCount: 6,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: space.space2,
-                        crossAxisSpacing: space.space2,
-                        childAspectRatio: 1,
-                        children: [
-                          for (final choice in habitIconChoices)
-                            _IconTile(
-                              key: Key('habit-icon-${choice.name}'),
-                              icon: choice.icon,
-                              selected: _icon == choice.name,
-                              tooltip: choice.name,
-                              onTap: () => setState(() => _icon = choice.name),
-                            ),
-                        ],
+                      EmojiIconPicker(
+                        selected: _icon,
+                        onSelected: (value) => setState(() => _icon = value),
+                        iconBuilder: (context, selected) => SizedBox(
+                          height: _iconTileSize,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: habitIconChoices.length,
+                            separatorBuilder: (_, _) =>
+                                SizedBox(width: space.space2),
+                            itemBuilder: (context, i) {
+                              final choice = habitIconChoices[i];
+                              return SizedBox.square(
+                                dimension: _iconTileSize,
+                                child: _IconTile(
+                                  key: Key('habit-icon-${choice.name}'),
+                                  icon: choice.icon,
+                                  selected: selected == choice.name,
+                                  tooltip: choice.name,
+                                  onTap: () =>
+                                      setState(() => _icon = choice.name),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
                       ),
                       SizedBox(height: space.space4),
 
