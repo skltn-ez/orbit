@@ -4,14 +4,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/orbit_theme.dart';
 import '../../plan/providers/plan_providers.dart';
+import '../../plan/ui/plan_format.dart' show planWeekdayName;
 
 /// "Next up" on Today: the Plan block running now, or the next one.
 ///
 /// Mono card: surface fill, card radius, no area colour and no border. A
 /// started block stays on the card as "Now · until HH:MM" until it ends, so
 /// the card never blanks out mid-block. Hidden entirely when nothing is left
-/// today. Tap switches to the Plan tab. It re-reads [planNowUpProvider] and
-/// [planNowMinuteProvider], so the line stays honest while the app stays open.
+/// today and in the coming 7 days. Tap switches to the Plan tab. It re-reads
+/// [planNextAheadProvider] and [planNowMinuteProvider], so the line stays
+/// honest while the app stays open.
 class TodayNextUpCard extends ConsumerWidget {
   const TodayNextUpCard({super.key});
 
@@ -24,19 +26,37 @@ class TodayNextUpCard extends ConsumerWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
-    final up = ref.watch(planNowUpProvider).value;
-    if (up == null) return const SizedBox.shrink();
-    final next = up.occurrence;
+    final lookahead = ref.watch(planNextAheadProvider).value;
+    if (lookahead == null) return const SizedBox.shrink();
+    final next = lookahead.occurrence;
 
     final nowMinute = ref.watch(planNowMinuteProvider);
-    final minutesUntil = next.startMinute - nowMinute;
-    final left = next.endMinute - nowMinute;
-    final label = up.isRunning
-        ? 'Now · until ${formatMinutes(next.endMinute)}'
-        : 'Next up · ${formatMinutes(next.startMinute)}';
-    final right = up.isRunning
-        ? (left <= 1 ? '1 min left' : '$left min left')
-        : (minutesUntil <= 0 ? 'now' : 'in $minutesUntil min');
+    final daysAhead = lookahead.daysAhead;
+
+    final String label;
+    final String right;
+
+    if (daysAhead == 0) {
+      final left = next.endMinute - nowMinute;
+      final minutesUntil = next.startMinute - nowMinute;
+      label = lookahead.isRunning
+          ? 'Now · until ${formatMinutes(next.endMinute)}'
+          : 'Next up · ${formatMinutes(next.startMinute)}';
+      right = lookahead.isRunning
+          ? (left <= 1 ? '1 min left' : '$left min left')
+          : (minutesUntil <= 0 ? 'now' : 'in $minutesUntil min');
+    } else if (daysAhead == 1) {
+      label = 'Tomorrow · ${formatMinutes(next.startMinute)}';
+      right = '';
+    } else if (daysAhead >= 2 && daysAhead <= 6) {
+      final weekday = planWeekdayName(weekdayOf(next.day));
+      label = '$weekday · ${formatMinutes(next.startMinute)}';
+      right = '';
+    } else {
+      final weekday = planWeekdayName(weekdayOf(next.day));
+      label = 'Next $weekday · ${formatMinutes(next.startMinute)}';
+      right = '';
+    }
 
     return Padding(
       padding: EdgeInsets.only(top: space.space3),
@@ -79,15 +99,17 @@ class TodayNextUpCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                SizedBox(width: space.space2),
-                Text(
-                  right,
-                  style: text.caption.copyWith(
-                    color: colors.ink,
-                    fontWeight: FontWeight.w700,
+                if (right.isNotEmpty) ...[
+                  SizedBox(width: space.space2),
+                  Text(
+                    right,
+                    style: text.caption.copyWith(
+                      color: colors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
                   ),
-                  maxLines: 1,
-                ),
+                ],
               ],
             ),
           ),

@@ -141,9 +141,13 @@ void main() {
         tester,
         const TodayNextUpCard(),
         overrides: [
-          planNowUpProvider.overrideWith(
+          planNextAheadProvider.overrideWith(
             (ref) => Stream.value(
-              PlanUpNext(occurrence: occurrence(10 * 60), isRunning: false),
+              PlanLookahead(
+                occurrence: occurrence(10 * 60),
+                isRunning: false,
+                daysAhead: 0,
+              ),
             ),
           ),
         ],
@@ -159,9 +163,13 @@ void main() {
         tester,
         const TodayNextUpCard(),
         overrides: [
-          planNowUpProvider.overrideWith(
+          planNextAheadProvider.overrideWith(
             (ref) => Stream.value(
-              PlanUpNext(occurrence: occurrence(9 * 60 + 6), isRunning: true),
+              PlanLookahead(
+                occurrence: occurrence(9 * 60 + 6),
+                isRunning: true,
+                daysAhead: 0,
+              ),
             ),
           ),
         ],
@@ -178,7 +186,7 @@ void main() {
         tester,
         const TodayNextUpCard(),
         overrides: [
-          planNowUpProvider.overrideWith((ref) => Stream.value(null)),
+          planNextAheadProvider.overrideWith((ref) => Stream.value(null)),
         ],
       );
 
