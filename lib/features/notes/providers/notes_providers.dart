@@ -5,7 +5,8 @@ import '../../../core/db/app_database.dart';
 import '../../habits/data/habit_repository.dart';
 import '../data/notes_repository.dart';
 
-export '../data/notes_repository.dart' show NoteFilter, NotesRepository;
+export '../data/notes_repository.dart'
+    show NoteFilter, NotesRepository, notesRepositoryProvider;
 
 /// The Notes screen's current search + filter (and the optional habit
 /// scope). Value-equal so watching it does not rebuild the query stream on
