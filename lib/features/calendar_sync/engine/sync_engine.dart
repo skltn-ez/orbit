@@ -150,6 +150,28 @@ class CalEvent {
   final String? customAppUri;
 }
 
+/// One expanded occurrence read from `CalendarContract.Instances` —
+/// the provider-applied view of a recurring event (EXDATE, RDATE and
+/// moved occurrences already resolved).
+class CalInstance {
+  const CalInstance({
+    required this.eventId,
+    required this.beginUtcMs,
+    this.endUtcMs,
+    this.title = '',
+    this.allDay = false,
+    this.location,
+  });
+
+  /// `Events._id` of the series this instance belongs to.
+  final int eventId;
+  final int beginUtcMs;
+  final int? endUtcMs;
+  final String title;
+  final bool allDay;
+  final String? location;
+}
+
 /// One synced pair: Orbit row <-> calendar event, with the snapshots
 /// taken at the last sync.
 class SyncPair {
@@ -308,6 +330,31 @@ int kathmanduWallToUtcMs(String dayKey, int minuteOfDay) {
   return naiveUtc.subtract(kOrbitUtcOffset).millisecondsSinceEpoch;
 }
 
+/// 'YYYY-MM-DD' of a UTC instant's UTC calendar date — all-day fields
+/// are calendar dates and are NEVER converted to Kathmandu.
+String utcDayKeyOf(int utcMs) {
+  final d = DateTime.fromMillisecondsSinceEpoch(utcMs, isUtc: true);
+  return '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+}
+
+/// The day keys an all-day event covers: UTC dates from the floor of
+/// [startUtcMs] up to but not including [endUtcMs] (exclusive; null
+/// means a single day). Multi-day events yield one key per day.
+List<String> allDayUtcDays(int startUtcMs, int? endUtcMs) {
+  final first = DateTime.fromMillisecondsSinceEpoch(startUtcMs, isUtc: true);
+  var ms = DateTime.utc(first.year, first.month, first.day)
+      .millisecondsSinceEpoch;
+  final endMs = endUtcMs ?? ms + 86400000;
+  final days = <String>[];
+  while (ms < endMs) {
+    days.add(utcDayKeyOf(ms));
+    ms += 86400000;
+  }
+  return days;
+}
+
 // ---------------------------------------------------------------------------
 // RRULE parsing / building
 // ---------------------------------------------------------------------------
@@ -426,6 +473,25 @@ String? countUntilDay(String anchorDay, int weekdayMask, int count) {
 // Calendar event -> Orbit mapping
 // ---------------------------------------------------------------------------
 
+/// A row the calendar side wants in Orbit for a managed series — the
+/// fields a `plan_events` row must carry. The occurrence key lives in
+/// the surrounding map, not here.
+class _ManagedWant {
+  const _ManagedWant({
+    required this.day,
+    required this.startMinute,
+    required this.endMinute,
+    required this.name,
+    this.location,
+  });
+
+  final String day;
+  final int startMinute;
+  final int endMinute;
+  final String name;
+  final String? location;
+}
+
 class _CalMapResult {
   const _CalMapResult._(this.mapping, this.skipReason);
 
@@ -510,6 +576,45 @@ CalMapping? mapCalEvent(CalEvent cal) => _mapCalEvent(cal).mapping;
 /// Why [mapCalEvent] returns null for [cal] — one of the `kSkip*`
 /// buckets. Null when the event maps cleanly.
 String? calSkipReason(CalEvent cal) => _mapCalEvent(cal).skipReason;
+
+/// True when [cal] is a recurring event the engine can hold as a simple
+/// weekly `plan_items` row: not all-day, no EXDATE/RDATE, and a plain
+/// `FREQ=WEEKLY;BYDAY` rule (INTERVAL 1, at most one of UNTIL/COUNT).
+bool _isSimpleWeeklyCal(CalEvent cal) =>
+    !cal.allDay &&
+    !cal.hasExdate &&
+    !cal.hasRdate &&
+    _parseSimpleWeeklyRrule(cal.rrule ?? '') != null;
+
+/// Maps one timed [CalInstance] onto Orbit fields with the same rules
+/// as a single calendar event: same Kathmandu day, or end at next-day
+/// 00:00 -> endMinute 1440. Null when it cannot be represented.
+_ManagedWant? _timedInstanceWant(
+  CalInstance inst,
+  String name,
+  String? location,
+) {
+  final endUtc = inst.endUtcMs;
+  if (endUtc == null || endUtc <= inst.beginUtcMs) return null;
+  final (startDay, startMinute) = kathmanduDayAndMinute(inst.beginUtcMs);
+  final (rawEndDay, rawEndMinute) = kathmanduDayAndMinute(endUtc);
+  int endMinute;
+  if (rawEndDay == startDay) {
+    endMinute = rawEndMinute;
+  } else if (rawEndDay == addDays(startDay, 1) && rawEndMinute == 0) {
+    endMinute = 1440;
+  } else {
+    return null;
+  }
+  if (endMinute <= startMinute) return null;
+  return _ManagedWant(
+    day: startDay,
+    startMinute: startMinute,
+    endMinute: endMinute,
+    name: name,
+    location: location,
+  );
+}
 
 String? _emptyToNull(String? s) =>
     (s == null || s.trim().isEmpty) ? null : s;
@@ -766,6 +871,34 @@ class MutCreateEventRow extends OrbitMutation {
   final String importCs;
 }
 
+/// A calendar-owned one-off `plan_events` row: one day of an all-day
+/// event or one expanded repeat occurrence. Registered in the sync
+/// state's `managed` map (never `pairs`) once the insert returns its id.
+class MutCreateManagedEvent extends OrbitMutation {
+  const MutCreateManagedEvent({
+    required this.seriesKey,
+    required this.occKey,
+    required this.name,
+    required this.day,
+    required this.startMinute,
+    required this.endMinute,
+    this.location,
+  });
+
+  /// `a:<calEventId>` for an all-day event, `i:<calEventId>@<beginMs>`
+  /// for an expanded repeat occurrence.
+  final String seriesKey;
+
+  /// The covered day ('YYYY-MM-DD', UTC date for all-day rows) or the
+  /// instance begin ms for timed occurrences.
+  final String occKey;
+  final String name;
+  final String day;
+  final int startMinute;
+  final int endMinute;
+  final String? location;
+}
+
 /// Skip-reason buckets counted in [SyncCounts.skipReasons]. The service
 /// turns them into the parenthesised tail of the result line.
 const kSkipAllDay = 'all-day';
@@ -828,6 +961,8 @@ class SyncOutcome {
     required this.pushes,
     required this.pairs,
     required this.counts,
+    this.managed = const {},
+    this.calDeleted = const {},
   });
 
   final List<OrbitMutation> mutations;
@@ -837,6 +972,16 @@ class SyncOutcome {
   /// service fills in the id the channel returned; failed creates must
   /// be dropped by the service.
   final Map<String, SyncPair> pairs;
+
+  /// The next `SyncState.managed`: series key -> occurrence key ->
+  /// Orbit `plan_events` id for calendar-owned rows (all-day days and
+  /// expanded repeat occurrences). Rows created this run are absent
+  /// until the service merges its pending registrations.
+  final Map<String, Map<String, int>> managed;
+
+  /// The next `SyncState.calDeleted`: `seriesKey|occKey` tombstones for
+  /// calendar-owned rows the user deleted in Orbit.
+  final Set<String> calDeleted;
   final SyncCounts counts;
 }
 
@@ -869,6 +1014,9 @@ class SyncInput {
     required this.pairs,
     required this.today,
     this.direction = SyncDirection.both,
+    this.instances = const [],
+    this.managed = const {},
+    this.calDeleted = const {},
   });
 
   final List<OrbitPlanItem> items;
@@ -877,6 +1025,19 @@ class SyncInput {
   final Map<String, SyncPair> pairs;
   final String today;
   final SyncDirection direction;
+
+  /// Expanded occurrences of recurring events that cannot be held as
+  /// simple weekly items (other frequencies, intervals, EXDATE/RDATE,
+  /// COUNT+UNTIL, all-day series).
+  final List<CalInstance> instances;
+
+  /// Calendar-owned rows from the stored sync state: series key ->
+  /// occurrence key -> Orbit `plan_events` id.
+  final Map<String, Map<String, int>> managed;
+
+  /// `seriesKey|occKey` tombstones: calendar-owned days the user
+  /// deleted in Orbit — never re-imported while the parent lives.
+  final Set<String> calDeleted;
 }
 
 /// `orbit://plan/item/<id>` / `orbit://plan/event/<id>` -> orbit key.
@@ -1096,6 +1257,197 @@ SyncOutcome computeSync(SyncInput input) {
     );
   }
 
+  // -- managed calendar-owned rows --------------------------------------
+  // All-day events (and, later, expanded repeat occurrences) own one
+  // plan_events row per covered day. They live in the state's `managed`
+  // / `calDeleted` maps — never in `pairs` — are never pushed and never
+  // stamped; the calendar side is authoritative and Orbit edits are
+  // overwritten on the next run. Send mode leaves them completely alone.
+  final managed = <String, Map<String, int>>{
+    for (final e in input.managed.entries) e.key: Map.of(e.value),
+  };
+  final calDeleted = Set<String>.of(input.calDeleted);
+
+  if (input.direction != SyncDirection.send) {
+    final windowStart = addDays(input.today, -7);
+    final windowEnd = addDays(input.today, 90);
+
+    // Desired rows per series key, derived from the calendar snapshot.
+    final wants = <String, Map<String, _ManagedWant>>{};
+    final instancesByEvent = <int, List<CalInstance>>{};
+    for (final inst in input.instances) {
+      instancesByEvent.putIfAbsent(inst.eventId, () => []).add(inst);
+    }
+    for (final cal in input.calendarEvents) {
+      if (usedCalIds.contains(cal.id)) continue;
+      if (cal.customAppPackage == kOrbitCalendarPackage) continue;
+      if (cal.recurrenceId != null) continue;
+      final recurring = cal.rrule != null && cal.rrule!.trim().isNotEmpty;
+      if (!recurring && !cal.allDay) continue;
+      if (recurring && _isSimpleWeeklyCal(cal)) continue;
+      usedCalIds.add(cal.id);
+
+      final skippedBefore = counts.skipped;
+      var produced = false;
+      void addAllDayWants(
+        String sk,
+        int beginUtcMs,
+        int? endUtcMs,
+        String name,
+        String? location,
+      ) {
+        final days = allDayUtcDays(beginUtcMs, endUtcMs);
+        if (days.isEmpty) {
+          counts = skip(counts, kSkipUnmappable);
+          return;
+        }
+        final entry = wants.putIfAbsent(sk, () => {});
+        for (final day in days) {
+          if (day.compareTo(windowStart) < 0 ||
+              day.compareTo(windowEnd) > 0) {
+            continue;
+          }
+          entry[day] = _ManagedWant(
+            day: day,
+            startMinute: 0,
+            endMinute: 1440,
+            name: name,
+            location: location,
+          );
+          produced = true;
+        }
+      }
+
+      if (!recurring) {
+        // All-day single event: one Orbit row per covered UTC day.
+        addAllDayWants(
+          'a:${cal.id}',
+          cal.dtstartUtcMs,
+          cal.dtendUtcMs,
+          cal.title,
+          _emptyToNull(cal.location),
+        );
+      } else {
+        // A repeat the engine cannot hold as a simple weekly item:
+        // expand the provider-resolved instances into one-off rows.
+        final prefix = 'i:${cal.id}@';
+        for (final inst in instancesByEvent[cal.id] ?? const []) {
+          final name = inst.title.trim().isEmpty ? cal.title : inst.title;
+          final location = inst.location ?? cal.location;
+          if (inst.allDay) {
+            addAllDayWants(
+              '$prefix${inst.beginUtcMs}',
+              inst.beginUtcMs,
+              inst.endUtcMs,
+              name,
+              _emptyToNull(location),
+            );
+            continue;
+          }
+          final want = _timedInstanceWant(inst, name, _emptyToNull(location));
+          if (want == null) {
+            counts = skip(
+              counts,
+              inst.endUtcMs == null || inst.endUtcMs! <= inst.beginUtcMs
+                  ? kSkipUnmappable
+                  : kSkipMidnight,
+            );
+            continue;
+          }
+          if (want.day.compareTo(windowStart) < 0 ||
+              want.day.compareTo(windowEnd) > 0) {
+            continue;
+          }
+          wants.putIfAbsent('$prefix${inst.beginUtcMs}', () => {})[
+              '${inst.beginUtcMs}'] = want;
+          produced = true;
+        }
+      }
+      if (!produced && counts.skipped == skippedBefore) {
+        counts = skip(counts, kSkipWindow);
+      }
+    }
+
+    // Re-derive every managed series against the desired set.
+    final eventById = {for (final e in input.events) e.id: e};
+    final allSeries = <String>{...managed.keys, ...wants.keys};
+    for (final sk in allSeries) {
+      final wantsFor = wants[sk];
+      final entry = managed.putIfAbsent(sk, () => {});
+      if (wantsFor == null) {
+        // The calendar event is gone — remove every tracked row.
+        for (final id in entry.values) {
+          if (eventById.containsKey(id)) {
+            mutations.add(MutDeleteEventRow(id));
+            counts = counts.copyWith(removed: counts.removed + 1);
+          }
+        }
+        managed.remove(sk);
+        calDeleted.removeWhere((t) => t.startsWith('$sk|'));
+        continue;
+      }
+      for (final ok in entry.keys.toList()) {
+        final want = wantsFor[ok];
+        final id = entry[ok]!;
+        if (want == null) {
+          // The event no longer covers this day.
+          entry.remove(ok);
+          if (eventById.containsKey(id)) {
+            mutations.add(MutDeleteEventRow(id));
+            counts = counts.copyWith(removed: counts.removed + 1);
+          }
+          continue;
+        }
+        final row = eventById[id];
+        if (row == null) {
+          // The user deleted this day in Orbit — remember it so the
+          // next sync does not re-import it.
+          entry.remove(ok);
+          calDeleted.add('$sk|$ok');
+          continue;
+        }
+        if (row.name != want.name ||
+            row.startMinute != want.startMinute ||
+            row.endMinute != want.endMinute ||
+            row.location != want.location) {
+          mutations.add(
+            MutUpdateEventRow(
+              id: id,
+              name: want.name,
+              day: want.day,
+              startMinute: want.startMinute,
+              endMinute: want.endMinute,
+              location: want.location,
+              clearLocation: want.location == null,
+            ),
+          );
+        }
+      }
+      for (final w in wantsFor.entries) {
+        if (entry.containsKey(w.key)) continue;
+        if (calDeleted.contains('$sk|${w.key}')) continue;
+        mutations.add(
+          MutCreateManagedEvent(
+            seriesKey: sk,
+            occKey: w.key,
+            name: w.value.name,
+            day: w.value.day,
+            startMinute: w.value.startMinute,
+            endMinute: w.value.endMinute,
+            location: w.value.location,
+          ),
+        );
+        counts = counts.copyWith(imported: counts.imported + 1);
+      }
+      if (entry.isEmpty) managed.remove(sk);
+    }
+  }
+
+  // Orbit rows owned by the calendar must never be pushed back.
+  final calendarOwnedIds = <int>{
+    for (final m in managed.values) ...m.values,
+  };
+
   // -- pass D: unpaired Orbit rows -> create -------------------------------
   // Fetch mode never creates calendar events, so unpaired Orbit rows
   // are left alone entirely.
@@ -1130,6 +1482,7 @@ SyncOutcome computeSync(SyncInput input) {
     }
     for (final evt in input.events) {
       if (mutatedKeys.contains(evt.orbitKey)) continue;
+      if (calendarOwnedIds.contains(evt.id)) continue;
       if (pairs.containsKey(evt.orbitKey) ||
           claimed.containsKey(evt.orbitKey)) {
         continue;
@@ -1230,6 +1583,8 @@ SyncOutcome computeSync(SyncInput input) {
     pushes: pushes,
     pairs: pairs,
     counts: counts.copyWith(skipReasons: skipReasons),
+    managed: managed,
+    calDeleted: calDeleted,
   );
 }
 

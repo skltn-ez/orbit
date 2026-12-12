@@ -202,10 +202,13 @@ void main() {
     await pumpEventQueue();
     final start = kathmanduWallToUtcMs('2026-03-20', 540);
     bridge.events.addAll([
+      // All-day imports as a managed full-day row (UTC date of
+      // dtstart; no DTEND means a single day).
       CalEvent(
         id: 601,
         title: 'Holiday',
-        dtstartUtcMs: start,
+        dtstartUtcMs: DateTime.utc(2026, 3, 20).millisecondsSinceEpoch,
+        dtendUtcMs: DateTime.utc(2026, 3, 21).millisecondsSinceEpoch,
         allDay: true,
       ),
       CalEvent(
@@ -218,10 +221,17 @@ void main() {
     ]);
 
     final summary = await service.syncNow();
+    // The all-day event imports; the monthly series has no instances in
+    // the fake bridge, so it counts as outside-window.
     expect(
       summary!.resultLine,
-      '0 sent, 0 imported, 2 skipped (1 all-day, 1 repeat rule)',
+      '0 sent, 1 imported, 1 skipped (1 outside window)',
     );
+    final events = await plan.getEvents();
+    expect(events, hasLength(1));
+    expect(events.single.startMinute, 0);
+    expect(events.single.endMinute, 1440);
+    expect(events.single.day, '2026-03-20');
   });
 
   test('sync aborts when the stored calendar no longer exists', () async {
