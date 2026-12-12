@@ -94,6 +94,7 @@ void main() {
     expect(find.text('UPDATES'), findsOneWidget);
 
     for (final title in [
+      'Week starts',
       'Haptics',
       'Only today\u2019s habits',
       'Show paused group',
@@ -104,12 +105,7 @@ void main() {
       expect(find.text(title), findsOneWidget);
     }
     // Cut-line rows are not shown (QUESTIONS #15).
-    for (final cut in [
-      'Week starts',
-      'Day starts',
-      'Tick effect',
-      'Completed last',
-    ]) {
+    for (final cut in ['Day starts', 'Tick effect', 'Completed last']) {
       expect(find.text(cut), findsNothing);
     }
 

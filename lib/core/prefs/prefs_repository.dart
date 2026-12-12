@@ -14,13 +14,18 @@ const prefsShowPausedKey = 'prefs.showPaused';
 const prefsOnlyTodayKey = 'prefs.onlyToday';
 const prefsViewSwitcherKey = 'prefs.viewSwitcher';
 
-/// Every Preferences flag key, in screen order.
+/// `prefs.weekStart` — the first column of every week grid. Not a '1'/'0'
+/// flag: it stores 'mon' / 'sun' / 'sat' (default 'mon').
+const prefsWeekStartKey = 'prefs.weekStart';
+
+/// Every Preferences key, in screen order.
 const prefsFlagKeys = <String>[
   prefsHapticsKey,
   prefsOnlyTodayKey,
   prefsShowPausedKey,
   prefsViewSwitcherKey,
   prefsShrinkNavKey,
+  prefsWeekStartKey,
 ];
 
 /// Typed '1'/'0' access to the Preferences flags on top of the shared
@@ -44,4 +49,7 @@ class PrefsRepository {
 
   Future<void> set(String key, bool value) =>
       _settings.set(key, value ? '1' : '0');
+
+  /// Writes a non-flag value verbatim (e.g. `prefs.weekStart` = 'sun').
+  Future<void> setValue(String key, String value) => _settings.set(key, value);
 }

@@ -58,6 +58,7 @@ void main() {
     await repo.set(prefsShowPausedKey, false);
     await repo.set(prefsOnlyTodayKey, true);
     await repo.set(prefsViewSwitcherKey, false);
+    await repo.setValue(prefsWeekStartKey, 'sun');
     await SettingsRepository(db).set('update.enabled', 'false');
 
     final backup = await makeService().createSnapshotFile(db);
@@ -81,6 +82,7 @@ void main() {
     expect(await PrefsRepository(restored).get(prefsShowPausedKey, fallback: true), isFalse);
     expect(await PrefsRepository(restored).get(prefsOnlyTodayKey, fallback: false), isTrue);
     expect(await PrefsRepository(restored).get(prefsViewSwitcherKey, fallback: true), isFalse);
+    expect(await restored.get(prefsWeekStartKey), 'sun');
     expect(await restored.get('update.enabled'), 'false');
   });
 }

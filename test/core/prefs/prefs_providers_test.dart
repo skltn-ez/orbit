@@ -37,6 +37,7 @@ void main() {
     expect(state.showPaused, isTrue);
     expect(state.onlyToday, isFalse);
     expect(state.viewSwitcher, isTrue);
+    expect(state.weekStart, 'mon');
   });
 
   test("stored '1'/'0' values are read per flag", () async {
@@ -85,6 +86,45 @@ void main() {
     expect(state.shrinkNav, isTrue);
     expect(state.showPaused, isTrue);
     expect(state.viewSwitcher, isTrue);
+  });
+
+  /// Waits for [prefsProvider] to emit a state matching [matches].
+  Future<PrefsState> waitForState(bool Function(PrefsState) matches) async {
+    for (var i = 0; i < 100; i++) {
+      final state = container.read(prefsProvider).value;
+      if (state != null && matches(state)) return state;
+      await pumpEventQueue();
+    }
+    fail('prefsProvider never emitted the expected state');
+  }
+
+  test('weekStart reads mon/sun/sat and rejects anything else', () async {
+    var state = await container.read(prefsProvider.future);
+    expect(state.weekStart, 'mon');
+
+    await seedRaw({prefsWeekStartKey: 'sun'});
+    state = await waitForState((s) => s.weekStart == 'sun');
+    expect(state.weekStart, 'sun');
+
+    await seedRaw({prefsWeekStartKey: 'sat'});
+    state = await waitForState((s) => s.weekStart == 'sat');
+    expect(state.weekStart, 'sat');
+
+    await seedRaw({prefsWeekStartKey: 'tue'});
+    state = await waitForState((s) => s.weekStart == 'mon');
+    expect(state.weekStart, 'mon');
+  });
+
+  test('weekStartWeekdayProvider maps the choice to a weekday int', () async {
+    expect(container.read(weekStartWeekdayProvider), DateTime.monday);
+
+    await seedRaw({prefsWeekStartKey: 'sun'});
+    await waitForState((s) => s.weekStart == 'sun');
+    expect(container.read(weekStartWeekdayProvider), DateTime.sunday);
+
+    await seedRaw({prefsWeekStartKey: 'sat'});
+    await waitForState((s) => s.weekStart == 'sat');
+    expect(container.read(weekStartWeekdayProvider), DateTime.saturday);
   });
 
   test('PrefsRepository.get honours its fallback', () async {

@@ -9,9 +9,9 @@ import '../../../core/update/update_providers.dart';
 import '../../../core/theme/orbit_sizes.dart';
 
 /// Settings → Preferences (docs/redesign/REDESIGN-SPEC.md §4): grouped
-/// Off/On rows over the `prefs.*` flags in `app_settings`. The cut-line
-/// rows from the mockup (Week starts, Day starts, Tick effect, Completed
-/// last) are not built — QUESTIONS #15.
+/// Off/On rows over the `prefs.*` flags in `app_settings`. The remaining
+/// cut-line rows from the mockup (Day starts, Tick effect, Completed last)
+/// are not built — QUESTIONS #15.
 class PreferencesScreen extends ConsumerWidget {
   const PreferencesScreen({super.key});
 
@@ -40,6 +40,24 @@ class PreferencesScreen extends ConsumerWidget {
       onChanged: onChanged,
     );
 
+    Widget weekStartRow() => _PrefRow(
+      id: 'week-start',
+      icon: LucideIcons.calendar,
+      title: 'Week starts',
+      subtitle: 'First column of every grid',
+      trailing: _ChoiceSegments(
+        options: const [
+          (label: 'Sun', value: 'sun'),
+          (label: 'Mon', value: 'mon'),
+          (label: 'Sat', value: 'sat'),
+        ],
+        selected: prefs.weekStart,
+        onSelected: (value) =>
+            controller.setValue(prefsWeekStartKey, value),
+        keyPrefix: 'pref-week-start',
+      ),
+    );
+
     return Scaffold(
       backgroundColor: colors.ground,
       appBar: AppBar(
@@ -60,6 +78,7 @@ class PreferencesScreen extends ConsumerWidget {
             _PrefGroup(
               label: 'General',
               rows: [
+                weekStartRow(),
                 flagRow(
                   'haptics',
                   LucideIcons.vibrate,
@@ -190,8 +209,9 @@ class _PrefRow extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.value,
-    required this.onChanged,
+    this.value,
+    this.onChanged,
+    this.trailing,
   });
 
   /// Stable id used for the row and segment keys (`pref-<id>`).
@@ -199,8 +219,11 @@ class _PrefRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
+  final bool? value;
+  final ValueChanged<bool>? onChanged;
+
+  /// Replaces the Off/On segments (e.g. the Week starts choice).
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -247,11 +270,12 @@ class _PrefRow extends StatelessWidget {
             ),
           ),
           SizedBox(width: space.space2),
-          _BoolSegments(
-            value: value,
-            onChanged: onChanged,
-            keyPrefix: 'pref-$id',
-          ),
+          trailing ??
+              _BoolSegments(
+                value: value!,
+                onChanged: onChanged!,
+                keyPrefix: 'pref-$id',
+              ),
         ],
       ),
     );
@@ -340,6 +364,103 @@ class _BoolSegments extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: space.space1),
               child: Row(children: [cell(false), cell(true)]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Week starts control: the same monochrome segmented track as
+/// [_BoolSegments], with one cell per option. Selected = ink pill,
+/// unselected = transparent with `text3` labels.
+class _ChoiceSegments extends StatelessWidget {
+  const _ChoiceSegments({
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+    required this.keyPrefix,
+  });
+
+  /// (label, stored value) pairs in display order.
+  final List<({String label, String value})> options;
+
+  /// The stored value of the selected option.
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  /// Prefix for the segment keys (`<keyPrefix>-seg-<value>`).
+  final String keyPrefix;
+
+  static const double _segmentWidth = 44;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return SizedBox(
+      width: _segmentWidth * options.length + space.space1 * 2,
+      height: OrbitSizes.controlHeight,
+      child: Stack(
+        children: [
+          // Painted track, centred in the 48dp hit area.
+          Positioned(
+            top: (OrbitSizes.controlHeight - OrbitSizes.segmentHeight) / 2 -
+                space.space1,
+            bottom:
+                (OrbitSizes.controlHeight - OrbitSizes.segmentHeight) / 2 -
+                space.space1,
+            left: 0,
+            right: 0,
+            child: Container(
+              padding: EdgeInsets.all(space.space1),
+              decoration: ShapeDecoration(
+                color: colors.surface2,
+                shape: orbitShape(radius.chip),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: space.space1),
+              child: Row(
+                children: [
+                  for (final option in options)
+                    Expanded(
+                      child: GestureDetector(
+                        key: Key('$keyPrefix-seg-${option.value}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onSelected(option.value),
+                        child: Center(
+                          child: Container(
+                            width: _segmentWidth,
+                            height: OrbitSizes.segmentHeight,
+                            alignment: Alignment.center,
+                            decoration: option.value == selected
+                                ? ShapeDecoration(
+                                    color: colors.ink,
+                                    shape: orbitShape(radius.segment),
+                                  )
+                                : null,
+                            child: Text(
+                              option.label,
+                              style: text.labelS.copyWith(
+                                color: option.value == selected
+                                    ? colors.onAccent
+                                    : colors.text3,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
