@@ -17,7 +17,6 @@ import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/create_menu.dart';
 import '../../../core/widgets/orbit_header_button.dart';
-import '../../../app/shell_state.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../../appearance/providers/appearance_providers.dart';
@@ -85,39 +84,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     );
   }
 
-  /// Last reported scroll offset, for the nav pill's hysteresis.
-  double _lastPixels = 0;
-
-  /// Highest offset reached since the nav pill compacted; scrolling back
-  /// up more than 12 px from it expands the pill again.
-  double _peakPixels = 0;
-
-  /// Drives [orbitCollapse] for the nav pill only — the header itself
-  /// follows the sliver's shrink offset continuously and needs no driver.
-  ///
-  /// Compact when the offset passes 56 px while scrolling down; expand
-  /// when scrolling up more than 12 px from the peak, or back under 24 px.
-  /// Only the outer list reports (`depth == 0`).
-  bool _onScrollNotification(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    final pixels = notification.metrics.pixels;
-    final delta = pixels - _lastPixels;
-    _lastPixels = pixels;
-    final collapsed = orbitCollapse.value > 0.5;
-    if (!collapsed) {
-      if (pixels > 56 && delta > 0) {
-        orbitCollapse.value = 1;
-        _peakPixels = pixels;
-      }
-    } else {
-      _peakPixels = math.max(_peakPixels, pixels);
-      if (pixels < 24 || _peakPixels - pixels > 12) {
-        orbitCollapse.value = 0;
-      }
-    }
-    return false;
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
@@ -144,69 +110,66 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
 
     return Stack(
       children: [
-        NotificationListener<ScrollNotification>(
-          onNotification: _onScrollNotification,
-          child: CustomScrollView(
-            slivers: [
-              // ---- sticky header: date + title + settings, collapsing
-              // continuously with the scroll (never snaps) ----
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _TodayHeaderDelegate(
-                  today: today,
-                  statusBar: statusBar,
-                ),
+        CustomScrollView(
+          slivers: [
+            // ---- sticky header: date + title + settings, collapsing
+            // continuously with the scroll (never snaps) ----
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _TodayHeaderDelegate(
+                today: today,
+                statusBar: statusBar,
               ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  space.space5,
-                  space.space1,
-                  space.space5,
-                  // Clears the floating nav bar *and* the Create new
-                  // button, plus the system bottom inset the old SafeArea
-                  // used to absorb.
-                  EmptyTabScaffold.navBarReserve +
-                      AddFab.size +
-                      space.space4 +
-                      space.space3 +
-                      bottomInset,
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    // ---- update available (hidden unless a newer release) ----
-                    const UpdateBanner(),
-                    SizedBox(height: space.space3),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                space.space5,
+                space.space1,
+                space.space5,
+                // Clears the floating nav bar *and* the Create new
+                // button, plus the system bottom inset the old SafeArea
+                // used to absorb.
+                EmptyTabScaffold.navBarReserve +
+                    AddFab.size +
+                    space.space4 +
+                    space.space3 +
+                    bottomInset,
+              ),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  // ---- update available (hidden unless a newer release) ----
+                  const UpdateBanner(),
+                  SizedBox(height: space.space3),
 
-                    // ---- lilac hero ----
-                    heroAsync.when(
-                      loading: () => const SizedBox.shrink(),
-                      error: (e, _) => Text('$e'),
-                      data: (hero) => TodayHeroCard(
-                        hero: hero,
-                        today: today,
-                        onAddHabit: () => context.push('/habit/new'),
-                      ),
+                  // ---- lilac hero ----
+                  heroAsync.when(
+                    loading: () => const SizedBox.shrink(),
+                    error: (e, _) => Text('$e'),
+                    data: (hero) => TodayHeroCard(
+                      hero: hero,
+                      today: today,
+                      onAddHabit: () => context.push('/habit/new'),
                     ),
-                    SizedBox(height: space.space3),
+                  ),
+                  SizedBox(height: space.space3),
 
-                    // ---- area glance (Fuel / Wallet) ----
-                    const TodayGlanceRow(),
+                  // ---- area glance (Fuel / Wallet) ----
+                  const TodayGlanceRow(),
 
-                    // ---- next up (hidden when the day is clear) ----
-                    const TodayNextUpCard(),
-                    SizedBox(height: space.space3),
+                  // ---- next up (hidden when the day is clear) ----
+                  const TodayNextUpCard(),
+                  SizedBox(height: space.space3),
 
-                    // ---- habits ----
-                    const TodayHabitsSection(),
-                    SizedBox(height: space.space3),
+                  // ---- habits ----
+                  const TodayHabitsSection(),
+                  SizedBox(height: space.space3),
 
-                    // ---- to-dos (docs/phase8/SPEC.md) ----
-                    TodosSection(today: today),
-                  ]),
-                ),
+                  // ---- to-dos (docs/phase8/SPEC.md) ----
+                  TodosSection(today: today),
+                ]),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         // Full-bleed so the scrim covers the screen; the button itself is
         // anchored where AddFab sits on the other tabs.
@@ -234,11 +197,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
               CreateMenuItem(
                 icon: LucideIcons.wallet,
                 label: 'Expense',
-                onTap: () => TransactionSheet.show(
-                  context,
-                  day: today,
-                  kind: 'expense',
-                ),
+                onTap: () =>
+                    TransactionSheet.show(context, day: today, kind: 'expense'),
               ),
             ],
             columnItems: [
@@ -357,8 +317,7 @@ class _TodayHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _TodayHeaderDelegate oldDelegate) {
-    return oldDelegate.today != today ||
-        oldDelegate.statusBar != statusBar;
+    return oldDelegate.today != today || oldDelegate.statusBar != statusBar;
   }
 }
 
@@ -562,11 +521,7 @@ class _HeaderBlur extends StatelessWidget {
               shaderCallback: (bounds) => const LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white,
-                  Colors.white,
-                  Colors.transparent,
-                ],
+                colors: [Colors.white, Colors.white, Colors.transparent],
                 stops: [0, 0.55, 1],
               ).createShader(bounds),
               child: BackdropFilter(

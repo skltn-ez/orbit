@@ -90,7 +90,9 @@ SheetHabit, SheetHabitEdit, SheetFood, Fuel.
   blur 12*t, bg at alpha 0.92*t fading to 0, ShaderMask gradient on the bottom edge. No box, no border.
   Nothing readable behind the status bar.
 - Nav pill: compact when offset > 56 while scrolling down; expands when scrolling up > 12px or offset < 24.
-  Width 350 -> 236 and height over 280ms easeOutCubic; labels fade first (AnimatedOpacity 120ms +
+  Applies on every tab (the shell listens for the outermost vertical scroll only; horizontal strips
+  like the Plan day strip are ignored, and switching tabs resets to expanded). Width 350 -> 236 and
+  height over 280ms easeOutCubic; labels fade first (AnimatedOpacity 120ms +
   AnimatedSize). Selected indicator slides, never jumps. Compact: height 52, padding 6, item 40x40,
   radius 20, icons 22; the selected circle fits inside the pill. `prefs.shrinkNav` Off keeps the full pill.
 - Habit card: dash row keeps a 24px tap target, no visible height; 12 above the strip, 14 padding below.
