@@ -58,6 +58,8 @@ class OrbitPalette {
     required this.accent,
     required this.onAccent,
     required this.done,
+    required this.quoteRule,
+    required this.quoteText,
     this.customFrom,
     this.flatBlocks = false,
   });
@@ -91,6 +93,8 @@ class OrbitPalette {
     Color? accent,
     Color? onAccent,
     Color? done,
+    Color? quoteRule,
+    Color? quoteText,
     String? customFrom,
     bool flatBlocks = false,
   }) {
@@ -127,6 +131,8 @@ class OrbitPalette {
       accent: accent ?? ink,
       onAccent: onAccent ?? ground,
       done: resolvedDone,
+      quoteRule: quoteRule ?? blend(surface, ink, 0.10),
+      quoteText: quoteText ?? blend(ink, ground, 0.10),
       customFrom: customFrom,
       flatBlocks: flatBlocks,
     );
@@ -187,6 +193,12 @@ class OrbitPalette {
   /// The theme's own done colour; the `theme.doneColour` setting overrides it.
   final Color done;
 
+  /// 2px left rule on the Today quote.
+  final Color quoteRule;
+
+  /// Text of the Today quote.
+  final Color quoteText;
+
   /// Done at 45% alpha — partial progress, half-done strip cells.
   Color get donePartial => done.withValues(alpha: 0.45);
 
@@ -222,6 +234,8 @@ class OrbitPalette {
     text3: const Color(0xFF8B8B93),
     disabled: const Color(0xFF52525B),
     onAccent: const Color(0xFF141416),
+    quoteRule: const Color(0xFF3A3A42),
+    quoteText: const Color(0xFFD4D4D8),
     flatBlocks: true,
   );
 
@@ -529,6 +543,8 @@ class OrbitPalette {
           other.accent == accent &&
           other.onAccent == onAccent &&
           other.done == done &&
+          other.quoteRule == quoteRule &&
+          other.quoteText == quoteText &&
           other.customFrom == customFrom &&
           other.flatBlocks == flatBlocks;
 
@@ -562,6 +578,8 @@ class OrbitPalette {
     accent,
     onAccent,
     done,
+    quoteRule,
+    quoteText,
     customFrom,
     flatBlocks,
   ]);
@@ -597,9 +615,7 @@ String colorToHex(Color color) {
 
 /// Parses `#RRGGBB` or `RRGGBB`; returns null when it is not six hex digits.
 Color? parseHexColor(String input) {
-  final match = RegExp(
-    r'^#?([0-9a-fA-F]{6})$',
-  ).firstMatch(input.trim());
+  final match = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(input.trim());
   if (match == null) return null;
   return Color(0xFF000000 | int.parse(match.group(1)!, radix: 16));
 }

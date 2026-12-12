@@ -103,4 +103,37 @@ abstract final class OrbitSizes {
   /// 52px pill's inner 40px exactly.
   static const double navItemCompact = 40;
   static const double navItemCompactRadius = 20;
+
+  /// Today hero inner padding, horizontal (14).
+  static const double heroPadH = 14;
+
+  /// Today hero inner padding, vertical (16).
+  static const double heroPadV = 16;
+
+  /// Today hero count line size (28).
+  static const double heroCount = 28;
+
+  /// Today hero progress ring box (58).
+  static const double heroRing = 58;
+
+  /// Today glance card padding (12).
+  static const double glancePad = 12;
+
+  /// Today glance icon tile edge (28).
+  static const double glanceTile = 28;
+
+  /// Today glance value size (17).
+  static const double glanceValue = 17;
+
+  /// Today Next up card padding, horizontal (12).
+  static const double nextUpPadH = 12;
+
+  /// Today Next up card padding, vertical (10).
+  static const double nextUpPadV = 10;
+
+  /// Width of the quote's left rule (2).
+  static const double quoteRuleWidth = 2;
+
+  /// Today quote text size (13).
+  static const double quoteTextSize = 13;
 }

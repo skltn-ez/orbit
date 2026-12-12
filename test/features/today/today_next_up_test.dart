@@ -55,8 +55,8 @@ void main() {
       ),
     ]);
 
-    expect(find.text('Tomorrow · 09:00'), findsOneWidget);
-    expect(find.text('Exam'), findsOneWidget);
+    // One line: label · title.
+    expect(find.text('Tomorrow · 09:00 · Exam'), findsOneWidget);
   });
 
   testWidgets('shows weekday block for future', (tester) async {
@@ -77,7 +77,7 @@ void main() {
       ),
     ]);
 
-    expect(find.text('Sat · 14:00'), findsOneWidget);
-    expect(find.text('Class'), findsOneWidget);
+    // One line: label · title · place.
+    expect(find.text('Sat · 14:00 · Class'), findsOneWidget);
   });
 }

@@ -38,6 +38,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     required this.accent,
     required this.onAccent,
     required this.done,
+    required this.quoteRule,
+    required this.quoteText,
     this.flatBlocks = false,
   });
 
@@ -72,6 +74,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
         accent: palette.accent,
         onAccent: palette.onAccent,
         done: done ?? palette.done,
+        quoteRule: palette.quoteRule,
+        quoteText: palette.quoteText,
         flatBlocks: palette.flatBlocks,
       );
 
@@ -153,6 +157,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
   /// Done ticks, done strip cells, rings, streak flame ONLY.
   final Color done;
 
+  /// 2px left rule on the Today quote.
+  final Color quoteRule;
+
+  /// Text of the Today quote.
+  final Color quoteText;
+
   /// [done] at 45% alpha — partial progress.
   Color get donePartial => done.withValues(alpha: 0.45);
 
@@ -203,6 +213,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     'on-accent': Color(0xFF141416),
     'done': Color(0xFFF4F4F5),
     'done-partial': Color(0x73F4F4F5),
+    'quote-rule': Color(0xFF3A3A42),
+    'quote-text': Color(0xFFD4D4D8),
   };
 
   /// The default theme's colours, built from [OrbitPalette.mono].
@@ -240,6 +252,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
           other.accent == accent &&
           other.onAccent == onAccent &&
           other.done == done &&
+          other.quoteRule == quoteRule &&
+          other.quoteText == quoteText &&
           other.flatBlocks == flatBlocks;
 
   @override
@@ -270,6 +284,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     accent,
     onAccent,
     done,
+    quoteRule,
+    quoteText,
     flatBlocks,
   ]);
 
@@ -301,6 +317,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     Color? accent,
     Color? onAccent,
     Color? done,
+    Color? quoteRule,
+    Color? quoteText,
     bool? flatBlocks,
   }) {
     return OrbitColors(
@@ -331,6 +349,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       accent: accent ?? this.accent,
       onAccent: onAccent ?? this.onAccent,
       done: done ?? this.done,
+      quoteRule: quoteRule ?? this.quoteRule,
+      quoteText: quoteText ?? this.quoteText,
     );
   }
 
@@ -364,6 +384,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       accent: Color.lerp(accent, other.accent, t)!,
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       done: Color.lerp(done, other.done, t)!,
+      quoteRule: Color.lerp(quoteRule, other.quoteRule, t)!,
+      quoteText: Color.lerp(quoteText, other.quoteText, t)!,
       flatBlocks: t < 0.5 ? flatBlocks : other.flatBlocks,
     );
   }

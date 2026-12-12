@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/money/paisa.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../providers/today_providers.dart';
 
@@ -82,9 +83,9 @@ class _GlanceBlock extends StatelessWidget {
   final String? caption;
   final VoidCallback onTap;
 
-  /// Icon tile edge (mockup: 34 px) and glyph size inside it.
-  static const double tileSize = 34;
-  static const double iconSize = 17;
+  /// Icon tile edge (mockup: 28 px) and glyph size inside it.
+  static const double tileSize = OrbitSizes.glanceTile;
+  static const double iconSize = 15;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +103,7 @@ class _GlanceBlock extends StatelessWidget {
         customBorder: shape,
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.all(space.space4),
+          padding: EdgeInsets.all(OrbitSizes.glancePad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -133,7 +134,10 @@ class _GlanceBlock extends StatelessWidget {
               if (number != null)
                 Text(
                   number!,
-                  style: text.section.copyWith(color: colors.ink),
+                  style: text.section.copyWith(
+                    color: colors.ink,
+                    fontSize: OrbitSizes.glanceValue,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
