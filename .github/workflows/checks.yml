@@ -33,7 +33,7 @@ jobs:
       # Copilot agent PRs are squash-merged with a clean message, so their
       # branch commits are exempt; every other PR is merged as-is.
       - name: No AI attribution in this PR's commits
-        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.user.login, 'opilot')
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'copilot/')
         run: |
           git fetch --no-tags origin ${{ github.base_ref }}
           if git log --format=%B origin/${{ github.base_ref }}..HEAD | grep -iE 'co-authored-by|generated with'; then
