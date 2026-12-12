@@ -149,7 +149,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.27.4` (haptics on Focus, Plan, Notes editor and steppers).
+- Last tag `v0.27.5` (calendar sync reads Google event durations, in-sync count).
 
 ## Done
 
