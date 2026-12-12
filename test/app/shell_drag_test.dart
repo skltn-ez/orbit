@@ -6,6 +6,7 @@ import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/theme/orbit_sizes.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import '../helpers/orbit_test_harness.dart';
 
@@ -36,11 +37,19 @@ Future<void> _disposeApp(WidgetTester tester) async {
   await tester.runAsync(() => _db.close());
 }
 
-Offset _slotCenter(Offset barTopLeft, int i, double barWidth) {
-  final itemWidth = barWidth / OrbitTab.values.length;
+/// Centre of slot [i] inside the nav pill, accounting for the pill's
+/// inner padding and its centring inside the bar.
+Offset _slotCenter(WidgetTester tester, int i) {
+  final pill = tester.getRect(find.byType(ClipRSuperellipse));
+  final slotWidth =
+      (pill.width - OrbitSizes.navPillPadding * 2) /
+      OrbitTab.values.length;
   return Offset(
-    barTopLeft.dx + itemWidth * i + itemWidth / 2,
-    barTopLeft.dy + OrbitNavBar.height / 2,
+    pill.left +
+        OrbitSizes.navPillPadding +
+        slotWidth * i +
+        slotWidth / 2,
+    pill.center.dy,
   );
 }
 
@@ -54,9 +63,8 @@ void main() {
     await _pumpApp(tester);
     expect(find.text(_todayEmpty), findsOneWidget);
 
-    final rect = tester.getRect(find.byType(OrbitNavBar));
-    final gesture = await tester.startGesture(_slotCenter(rect.topLeft, 0, rect.width));
-    await gesture.moveTo(_slotCenter(rect.topLeft, 2, rect.width));
+    final gesture = await tester.startGesture(_slotCenter(tester, 0));
+    await gesture.moveTo(_slotCenter(tester, 2));
     await tester.pump();
     await tester.pump();
 
@@ -77,16 +85,16 @@ void main() {
   ) async {
     await _pumpApp(tester);
 
-    final rect = tester.getRect(find.byType(OrbitNavBar));
-    final gesture = await tester.startGesture(_slotCenter(rect.topLeft, 0, rect.width));
-    await gesture.moveTo(_slotCenter(rect.topLeft, 3, rect.width));
+    final pill = tester.getRect(find.byType(ClipRSuperellipse));
+    final gesture = await tester.startGesture(_slotCenter(tester, 0));
+    await gesture.moveTo(_slotCenter(tester, 3));
     await tester.pump();
     await tester.pump();
     expect(find.text('Spent this month'), findsOneWidget);
 
     // Leave the bar vertically by more than its height.
     await gesture.moveTo(
-      Offset(rect.center.dx, rect.top + OrbitNavBar.height * 3),
+      Offset(pill.center.dx, pill.bottom + OrbitNavBar.height * 2),
     );
     await tester.pumpAndSettle();
     expect(find.text(_todayEmpty), findsOneWidget);
