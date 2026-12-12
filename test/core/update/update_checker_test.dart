@@ -67,7 +67,7 @@ void main() {
     });
 
     test('isNewerVersion matches the banner rule', () {
-      expect(isNewerVersion('0.23.0', kAppVersion), isTrue);
+      expect(isNewerVersion('0.24.0', kAppVersion), isTrue);
       expect(isNewerVersion(kAppVersion, kAppVersion), isFalse);
       expect(isNewerVersion('0.15.0', kAppVersion), isFalse);
     });

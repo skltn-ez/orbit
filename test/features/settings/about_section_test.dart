@@ -140,15 +140,15 @@ void main() {
 
   testWidgets('Check now announces a newer version', (tester) async {
     fake.info = const UpdateInfo(
-      version: '0.23.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      version: '0.24.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
     );
     await pumpAbout(tester);
 
     await tester.tap(find.text('Check now'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Orbit 0.23.0 is available'), findsOneWidget);
+    expect(find.text('Orbit 0.24.0 is available'), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -158,8 +158,8 @@ void main() {
   ) async {
     installer.installResult = true;
     fake.info = const UpdateInfo(
-      version: '0.23.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      version: '0.24.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
     );
     await pumpAbout(tester);
 
@@ -168,7 +168,7 @@ void main() {
     await tester.tap(find.text('Install'));
     await tester.pumpAndSettle();
 
-    expect(installer.installedTags, ['v0.23.0']);
+    expect(installer.installedTags, ['v0.24.0']);
     expect(opener.opened, isEmpty);
 
     await disposeApp(tester);
@@ -178,8 +178,8 @@ void main() {
     tester,
   ) async {
     fake.info = const UpdateInfo(
-      version: '0.23.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      version: '0.24.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
     );
     await pumpAbout(tester);
 
@@ -188,9 +188,9 @@ void main() {
     await tester.tap(find.text('Install'));
     await tester.pumpAndSettle();
 
-    expect(installer.installedTags, ['v0.23.0']);
+    expect(installer.installedTags, ['v0.24.0']);
     expect(opener.opened, [
-      'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
     ]);
 
     await disposeApp(tester);
@@ -200,13 +200,13 @@ void main() {
     tester,
   ) async {
     fake.info = const UpdateInfo(
-      version: '0.23.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      version: '0.24.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
     );
     await pumpAbout(tester);
 
-    expect(find.text('v$kAppVersion · v0.23.0 available'), findsOneWidget);
-    expect(find.text('Install v0.23.0'), findsOneWidget);
+    expect(find.text('v$kAppVersion · v0.24.0 available'), findsOneWidget);
+    expect(find.text('Install v0.24.0'), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -216,10 +216,10 @@ void main() {
   ) async {
     installer.installResult = true;
     fake.info = const UpdateInfo(
-      version: '0.23.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      version: '0.24.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
       apkUrl:
-          'https://github.com/skltn-ez/orbit/releases/download/v0.23.0/'
+          'https://github.com/skltn-ez/orbit/releases/download/v0.24.0/'
           'app-arm64-v8a-release.apk',
     );
     await pumpAbout(tester);
@@ -227,7 +227,7 @@ void main() {
     await tester.tap(find.byKey(const Key('orbit-install')));
     await tester.pumpAndSettle();
 
-    expect(installer.installedTags, ['v0.23.0']);
+    expect(installer.installedTags, ['v0.24.0']);
     expect(opener.opened, isEmpty);
 
     await disposeApp(tester);
@@ -237,17 +237,17 @@ void main() {
     tester,
   ) async {
     fake.info = const UpdateInfo(
-      version: '0.23.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      version: '0.24.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
     );
     await pumpAbout(tester);
 
     await tester.tap(find.byKey(const Key('orbit-install')));
     await tester.pumpAndSettle();
 
-    expect(installer.installedTags, ['v0.23.0']);
+    expect(installer.installedTags, ['v0.24.0']);
     expect(opener.opened, [
-      'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
     ]);
 
     await disposeApp(tester);
