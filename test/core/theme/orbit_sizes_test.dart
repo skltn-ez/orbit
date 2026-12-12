@@ -12,10 +12,14 @@ void main() {
     expect(OrbitSizes.controlTall, 52);
     expect(OrbitSizes.controlCompact, 44);
     expect(OrbitSizes.controlSmall, 40);
+    expect(OrbitSizes.habitStripGap, 12);
+    expect(OrbitSizes.habitCardBottomPadding, 14);
+    expect(OrbitSizes.planSheetTopGap, 176);
     expect(OrbitSizes.chipHeight, 52);
     expect(OrbitSizes.segmentHeight, 36);
     expect(OrbitSizes.bigFieldHeight, 64);
     expect(OrbitSizes.amountFieldWidth, 180);
+    expect(OrbitSizes.keypadKey, 46);
     expect(OrbitSizes.stepperValueWidth, 28);
     expect(OrbitSizes.rowLabelWidth, 56);
     expect(OrbitSizes.loadingInset, 32);
@@ -39,5 +43,18 @@ void main() {
     expect(OrbitSizes.navPillPadding, 6);
     expect(OrbitSizes.navItemCompact, 40);
     expect(OrbitSizes.navItemCompactRadius, 20);
+    expect(OrbitSizes.heroPadH, 14);
+    expect(OrbitSizes.heroPadV, 16);
+    expect(OrbitSizes.heroCount, 28);
+    expect(OrbitSizes.heroRing, 58);
+    expect(OrbitSizes.glancePad, 12);
+    expect(OrbitSizes.glanceTile, 28);
+    expect(OrbitSizes.glanceValue, 17);
+    expect(OrbitSizes.nextUpPadH, 12);
+    expect(OrbitSizes.nextUpPadV, 10);
+    expect(OrbitSizes.sliderTrackHeight, 8);
+    expect(OrbitSizes.sliderThumb, 28);
+    expect(OrbitSizes.sliderNotchWidth, 3);
+    expect(OrbitSizes.sliderNotchHeight, 18);
   });
 }

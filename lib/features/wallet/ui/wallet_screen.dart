@@ -10,6 +10,7 @@ import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/create_menu.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_header_button.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/wallet_providers.dart';
@@ -17,7 +18,6 @@ import 'transaction_sheet.dart';
 import 'wallet_breakdown_card.dart';
 import 'wallet_budget_card.dart';
 import 'wallet_format.dart';
-import 'wallet_icons.dart';
 import 'wallet_summary_card.dart';
 
 /// Wallet — money in/out vs monthly budgets (Phase 4). Green `money` is
@@ -315,8 +315,6 @@ class _TransactionRow extends ConsumerWidget {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     final isIncome = txn.kind == 'income';
-    final iconName = category?.icon;
-    final icon = walletIconFor(iconName);
 
     return Material(
       color: colors.surface,
@@ -339,7 +337,12 @@ class _TransactionRow extends ConsumerWidget {
                   color: colors.line,
                   borderRadius: BorderRadius.circular(radius.iconTile),
                 ),
-                child: Icon(icon, size: _iconSize, color: colors.ink),
+                child: OrbitGlyph(
+                  icon: category?.icon,
+                  fallback: LucideIcons.tag,
+                  size: _iconSize,
+                  color: colors.ink,
+                ),
               ),
               SizedBox(width: space.space3),
               Expanded(

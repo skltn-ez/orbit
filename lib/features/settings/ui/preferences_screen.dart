@@ -113,6 +113,14 @@ class PreferencesScreen extends ConsumerWidget {
                   (v) => controller.set(prefsViewSwitcherKey, v),
                 ),
                 flagRow(
+                  'quotes',
+                  LucideIcons.quote,
+                  'Quotes',
+                  'A short line under Next up',
+                  prefs.quotes,
+                  (v) => controller.set(prefsQuotesKey, v),
+                ),
+                flagRow(
                   'shrink-nav',
                   LucideIcons.arrowDownToLine,
                   'Shrink nav on scroll',

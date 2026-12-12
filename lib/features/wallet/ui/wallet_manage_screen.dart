@@ -6,7 +6,9 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/emoji_icon_picker.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../data/wallet_repository.dart';
 import '../providers/wallet_providers.dart';
 import 'wallet_icons.dart';
@@ -158,8 +160,9 @@ class _CategoryRow extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              Icon(
-                walletIconFor(category.icon),
+              OrbitGlyph(
+                icon: category.icon,
+                fallback: LucideIcons.tag,
                 size: 20,
                 color: archived ? colors.muted : colors.money,
               ),
@@ -211,6 +214,49 @@ class _CategoryRow extends ConsumerWidget {
   }
 }
 
+/// The Icons tab of the category picker: the bundled Lucide grid.
+class _CategoryIconGrid extends StatelessWidget {
+  const _CategoryIconGrid({
+    required this.selected,
+    required this.dialogRadius,
+    required this.onSelected,
+  });
+
+  final String selected;
+  final double dialogRadius;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final space = context.orbitSpace;
+    return Wrap(
+      spacing: space.space2,
+      runSpacing: space.space2,
+      children: [
+        for (final i in walletCategoryIcons)
+          InkWell(
+            key: Key('wallet-icon-$i'),
+            onTap: () => onSelected(i),
+            borderRadius: BorderRadius.circular(dialogRadius / 2),
+            child: Container(
+              padding: EdgeInsets.all(space.space2),
+              decoration: BoxDecoration(
+                color: selected == i ? colors.money : colors.ground,
+                borderRadius: BorderRadius.circular(dialogRadius / 2),
+              ),
+              child: Icon(
+                walletIconFor(i),
+                size: 18,
+                color: selected == i ? colors.onBlock : colors.ink,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 Future<void> _editCategoryDialog(
   BuildContext context,
   WidgetRef ref,
@@ -254,28 +300,14 @@ Future<void> _editCategoryDialog(
                   ),
                 ),
                 SizedBox(height: space.space3),
-                Wrap(
-                  spacing: space.space2,
-                  runSpacing: space.space2,
-                  children: [
-                    for (final i in walletCategoryIcons)
-                      InkWell(
-                        onTap: () => setDialogState(() => icon = i),
-                        borderRadius: BorderRadius.circular(dialogRadius / 2),
-                        child: Container(
-                          padding: EdgeInsets.all(space.space2),
-                          decoration: BoxDecoration(
-                            color: icon == i ? colors.money : colors.ground,
-                            borderRadius: BorderRadius.circular(dialogRadius / 2),
-                          ),
-                          child: Icon(
-                            walletIconFor(i),
-                            size: 18,
-                            color: icon == i ? colors.onBlock : colors.ink,
-                          ),
-                        ),
-                      ),
-                  ],
+                EmojiIconPicker(
+                  selected: icon,
+                  onSelected: (value) => setDialogState(() => icon = value),
+                  iconBuilder: (context, selected) => _CategoryIconGrid(
+                    selected: selected,
+                    dialogRadius: dialogRadius,
+                    onSelected: (value) => setDialogState(() => icon = value),
+                  ),
                 ),
               ],
             ),
@@ -370,28 +402,14 @@ Future<void> _addCategoryDialog(
                   ),
                 ),
                 SizedBox(height: space.space3),
-                Wrap(
-                  spacing: space.space2,
-                  runSpacing: space.space2,
-                  children: [
-                    for (final i in walletCategoryIcons)
-                      InkWell(
-                        onTap: () => setDialogState(() => icon = i),
-                        borderRadius: BorderRadius.circular(dialogRadius / 2),
-                        child: Container(
-                          padding: EdgeInsets.all(space.space2),
-                          decoration: BoxDecoration(
-                            color: icon == i ? colors.money : colors.ground,
-                            borderRadius: BorderRadius.circular(dialogRadius / 2),
-                          ),
-                          child: Icon(
-                            walletIconFor(i),
-                            size: 18,
-                            color: icon == i ? colors.onBlock : colors.ink,
-                          ),
-                        ),
-                      ),
-                  ],
+                EmojiIconPicker(
+                  selected: icon,
+                  onSelected: (value) => setDialogState(() => icon = value),
+                  iconBuilder: (context, selected) => _CategoryIconGrid(
+                    selected: selected,
+                    dialogRadius: dialogRadius,
+                    onSelected: (value) => setDialogState(() => icon = value),
+                  ),
                 ),
               ],
             ),
@@ -497,7 +515,12 @@ class _BudgetsSection extends ConsumerWidget {
             child: OrbitCard(
               child: Row(
                 children: [
-                  Icon(walletIconFor(c.icon), size: 20, color: colors.money),
+                  OrbitGlyph(
+                    icon: c.icon,
+                    fallback: LucideIcons.tag,
+                    size: 20,
+                    color: colors.money,
+                  ),
                   SizedBox(width: space.space3),
                   Expanded(
                     child: Text(

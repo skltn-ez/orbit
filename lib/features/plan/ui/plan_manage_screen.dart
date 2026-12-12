@@ -4,7 +4,11 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/emoji_icon_picker.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
+import '../../../core/widgets/orbit_sheet.dart';
+import '../../appearance/providers/appearance_providers.dart';
 import '../../calendar_sync/ui/calendar_sync_section.dart';
 import '../data/plan_repository.dart';
 import '../providers/plan_providers.dart';
@@ -59,6 +63,9 @@ class PlanManageScreen extends ConsumerWidget {
                 style: text.caption.copyWith(color: colors.muted),
               ),
               SizedBox(height: space.space4),
+              _SectionHeader('Kind emoji'),
+              const _KindEmojiRows(),
+              SizedBox(height: space.space6),
               _SectionHeader('Active'),
               if (active.isEmpty)
                 Text(
@@ -290,5 +297,136 @@ class _PlanItemRow extends ConsumerWidget {
         ? ''
         : ' · Until ${planShortDate(until, today)}';
     return '$schedule · $time$window';
+  }
+}
+
+/// One "Kind emoji" row per Plan kind: the current emoji (or a muted dot),
+/// the kind label, and a tap target that opens the shared emoji picker with
+/// a "None" option. Stored in `app_settings` under `plan.kindEmoji.<kind>`.
+class _KindEmojiRows extends ConsumerWidget {
+  const _KindEmojiRows();
+
+  static const Map<String, PlanKind> _kinds = {
+    'class': PlanKind.classSession,
+    'training': PlanKind.training,
+    'exam': PlanKind.exam,
+    'other': PlanKind.other,
+  };
+
+  Future<void> _pick(
+    BuildContext context,
+    WidgetRef ref,
+    String kind,
+    PlanKind planKind,
+    String? current,
+  ) async {
+    final repo = ref.read(settingsRepositoryProvider);
+    final key = planKindEmojiKey(kind);
+    await showOrbitSheet<void>(
+      context,
+      builder: (sheetContext) {
+        final colors = sheetContext.orbitColors;
+        final text = sheetContext.orbitText;
+        final space = sheetContext.orbitSpace;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            space.space5,
+            space.space4,
+            space.space5,
+            space.space5,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Emoji for ${planKindLabel(planKind)}',
+                style: text.cardTitle.copyWith(color: colors.ink),
+              ),
+              SizedBox(height: space.space3),
+              EmojiIconPicker(
+                selected: current,
+                allowNone: true,
+                onNone: () => Navigator.of(sheetContext).pop(),
+                onSelected: (value) {
+                  repo.set(key, value);
+                  Navigator.of(sheetContext).pop();
+                },
+                iconBuilder: (context, selected) => const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final emoji = ref.watch(planKindEmojiProvider).value ?? const {};
+    final repo = ref.read(settingsRepositoryProvider);
+
+    return Column(
+      children: [
+        for (final entry in _kinds.entries)
+          Padding(
+            padding: EdgeInsets.only(bottom: space.space2),
+            child: Material(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(radius.radiusMd),
+              child: InkWell(
+                key: Key('kind-emoji-${entry.key}'),
+                borderRadius: BorderRadius.circular(radius.radiusMd),
+                onTap: () => _pick(
+                  context,
+                  ref,
+                  entry.key,
+                  entry.value,
+                  emoji[entry.key],
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: space.space4,
+                    vertical: space.space3,
+                  ),
+                  child: Row(
+                    children: [
+                      OrbitGlyph(
+                        icon: emoji[entry.key],
+                        fallback: LucideIcons.square,
+                        size: 20,
+                        color: colors.ink,
+                      ),
+                      SizedBox(width: space.space3),
+                      Expanded(
+                        child: Text(
+                          planKindLabel(entry.value),
+                          style: text.body.copyWith(color: colors.ink),
+                        ),
+                      ),
+                      if (emoji[entry.key] != null)
+                        TextButton(
+                          key: Key('kind-emoji-clear-${entry.key}'),
+                          onPressed: () =>
+                              repo.remove(planKindEmojiKey(entry.key)),
+                          child: const Text('None'),
+                        )
+                      else
+                        Text(
+                          'Pick',
+                          style: text.label.copyWith(color: colors.muted),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }

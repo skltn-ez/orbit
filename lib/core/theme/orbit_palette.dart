@@ -26,6 +26,7 @@ import 'package:flutter/painting.dart';
 /// - `sheetEdge` = `navEdge` = surface2
 /// - `text2` = `text3` = muted
 /// - `disabled` = muted blended 50% toward ground
+/// - `keypad` = surface blended 10% toward ink
 /// - `accent` = ink, `onAccent` = ground, `done` = habit
 @immutable
 class OrbitPalette {
@@ -55,9 +56,12 @@ class OrbitPalette {
     required this.text2,
     required this.text3,
     required this.disabled,
+    required this.keypad,
     required this.accent,
     required this.onAccent,
     required this.done,
+    required this.quoteRule,
+    required this.quoteText,
     this.customFrom,
     this.flatBlocks = false,
   });
@@ -88,9 +92,12 @@ class OrbitPalette {
     Color? text2,
     Color? text3,
     Color? disabled,
+    Color? keypad,
     Color? accent,
     Color? onAccent,
     Color? done,
+    Color? quoteRule,
+    Color? quoteText,
     String? customFrom,
     bool flatBlocks = false,
   }) {
@@ -124,9 +131,12 @@ class OrbitPalette {
       text2: text2 ?? muted,
       text3: text3 ?? muted,
       disabled: disabled ?? blend(muted, ground, 0.5),
+      keypad: keypad ?? blend(surface, ink, 0.10),
       accent: accent ?? ink,
       onAccent: onAccent ?? ground,
       done: resolvedDone,
+      quoteRule: quoteRule ?? blend(surface, ink, 0.10),
+      quoteText: quoteText ?? blend(ink, ground, 0.10),
       customFrom: customFrom,
       flatBlocks: flatBlocks,
     );
@@ -178,6 +188,9 @@ class OrbitPalette {
   /// Disabled controls and placeholder text.
   final Color disabled;
 
+  /// Calculator keypad operator keys (Wallet add-transaction sheet).
+  final Color keypad;
+
   /// Accent fill (FAB, selected segments, primary buttons).
   final Color accent;
 
@@ -186,6 +199,12 @@ class OrbitPalette {
 
   /// The theme's own done colour; the `theme.doneColour` setting overrides it.
   final Color done;
+
+  /// 2px left rule on the Today quote.
+  final Color quoteRule;
+
+  /// Text of the Today quote.
+  final Color quoteText;
 
   /// Done at 45% alpha — partial progress, half-done strip cells.
   Color get donePartial => done.withValues(alpha: 0.45);
@@ -221,7 +240,10 @@ class OrbitPalette {
     sheet: const Color(0xFF17171A),
     text3: const Color(0xFF8B8B93),
     disabled: const Color(0xFF52525B),
+    keypad: const Color(0xFF2E2E34),
     onAccent: const Color(0xFF141416),
+    quoteRule: const Color(0xFF3A3A42),
+    quoteText: const Color(0xFFD4D4D8),
     flatBlocks: true,
   );
 
@@ -526,9 +548,12 @@ class OrbitPalette {
           other.text2 == text2 &&
           other.text3 == text3 &&
           other.disabled == disabled &&
+          other.keypad == keypad &&
           other.accent == accent &&
           other.onAccent == onAccent &&
           other.done == done &&
+          other.quoteRule == quoteRule &&
+          other.quoteText == quoteText &&
           other.customFrom == customFrom &&
           other.flatBlocks == flatBlocks;
 
@@ -559,9 +584,12 @@ class OrbitPalette {
     text2,
     text3,
     disabled,
+    keypad,
     accent,
     onAccent,
     done,
+    quoteRule,
+    quoteText,
     customFrom,
     flatBlocks,
   ]);
@@ -597,9 +625,7 @@ String colorToHex(Color color) {
 
 /// Parses `#RRGGBB` or `RRGGBB`; returns null when it is not six hex digits.
 Color? parseHexColor(String input) {
-  final match = RegExp(
-    r'^#?([0-9a-fA-F]{6})$',
-  ).firstMatch(input.trim());
+  final match = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch(input.trim());
   if (match == null) return null;
   return Color(0xFF000000 | int.parse(match.group(1)!, radix: 16));
 }

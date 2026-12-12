@@ -26,6 +26,19 @@ abstract final class OrbitSizes {
   /// Small square controls: weekly stepper buttons and the add-step row (40).
   static const double controlSmall = 40;
 
+  /// Today habit card: gap between the header row and the dash strip (12,
+  /// mockup v2).
+  static const double habitStripGap = 12;
+
+  /// Today habit card: bottom padding under the dash strip (14, mockup v2).
+  static const double habitCardBottomPadding = 14;
+
+  /// Plan add/edit sheet: gap kept above the sheet, below the status bar,
+  /// so the Plan header and day strip stay visible behind it (176). The
+  /// sheet has this fixed height in both Weekly and One-off modes and its
+  /// content scrolls.
+  static const double planSheetTopGap = 176;
+
   /// Height of the recent-food chip strip (52).
   static const double chipHeight = 52;
 
@@ -37,6 +50,10 @@ abstract final class OrbitSizes {
 
   /// Width of the transaction amount field (180).
   static const double amountFieldWidth = 180;
+
+  /// Height of a wallet keypad key; keys stretch to fill their grid cell
+  /// (46, WalletCalc mockup).
+  static const double keypadKey = 46;
 
   /// Width of the weekly-count number between its steppers (28).
   static const double stepperValueWidth = 28;
@@ -103,4 +120,53 @@ abstract final class OrbitSizes {
   /// 52px pill's inner 40px exactly.
   static const double navItemCompact = 40;
   static const double navItemCompactRadius = 20;
+
+  /// Today hero inner padding, horizontal (14).
+  static const double heroPadH = 14;
+
+  /// Today hero inner padding, vertical (16).
+  static const double heroPadV = 16;
+
+  /// Today hero count line size (28).
+  static const double heroCount = 28;
+
+  /// Today hero progress ring box (58).
+  static const double heroRing = 58;
+
+  /// Today glance card padding (12).
+  static const double glancePad = 12;
+
+  /// Today glance icon tile edge (28).
+  static const double glanceTile = 28;
+
+  /// Today glance value size (17).
+  static const double glanceValue = 17;
+
+  /// Today Next up card padding, horizontal (12).
+  static const double nextUpPadH = 12;
+
+  /// Today Next up card padding, vertical (10).
+  static const double nextUpPadV = 10;
+
+  /// Width of the quote's left rule (2).
+  static const double quoteRuleWidth = 2;
+
+  /// Today quote text size (13).
+  static const double quoteTextSize = 13;
+
+  /// Height of the quote's left rule (18) and the card's vertical padding
+  /// (15) — together with the 18px line they make the 48dp tap target.
+  static const double quoteRuleHeight = 18;
+  static const double quotePadV = 15;
+
+  /// Log-sheet count slider: track height (8).
+  static const double sliderTrackHeight = 8;
+
+  /// Log-sheet count slider: thumb diameter (28); the hit area is
+  /// [controlHeight] (48).
+  static const double sliderThumb = 28;
+
+  /// Log-sheet count slider: target notch, 3 x 18.
+  static const double sliderNotchWidth = 3;
+  static const double sliderNotchHeight = 18;
 }

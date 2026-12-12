@@ -13,6 +13,7 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/time/week_start.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../notes/providers/notes_providers.dart';
 import '../data/habit_repository.dart';
 import '../engine/habit_engine.dart';
@@ -347,7 +348,12 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
             shape: orbitShape(radius.card),
           ),
           child: Center(
-            child: Icon(habitIconFor(habit.icon), size: 24, color: colors.ink),
+            child: OrbitGlyph(
+              icon: habit.icon,
+              fallback: LucideIcons.repeat,
+              size: 24,
+              color: colors.ink,
+            ),
           ),
         ),
         SizedBox(width: space.space3),

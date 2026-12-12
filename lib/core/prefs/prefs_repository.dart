@@ -15,6 +15,7 @@ const prefsOnlyTodayKey = 'prefs.onlyToday';
 const prefsViewSwitcherKey = 'prefs.viewSwitcher';
 const prefsTickEffectKey = 'prefs.tickEffect';
 const prefsCompletedLastKey = 'prefs.completedLast';
+const prefsQuotesKey = 'prefs.quotes';
 
 /// `prefs.weekStart` — dropped preference (QUESTIONS #15): week grids are
 /// always Monday-start and a stored 'mon' / 'sun' / 'sat' value is ignored.
@@ -33,6 +34,7 @@ const prefsFlagKeys = <String>[
   prefsWeekStartKey,
   prefsTickEffectKey,
   prefsCompletedLastKey,
+  prefsQuotesKey,
 ];
 
 /// Typed '1'/'0' access to the Preferences flags on top of the shared

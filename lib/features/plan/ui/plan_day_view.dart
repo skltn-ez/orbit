@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../providers/plan_providers.dart';
 import 'plan_exam_card.dart';
 import 'plan_format.dart';
@@ -456,10 +457,34 @@ class _KindChip extends StatelessWidget {
         color: colors.line,
         borderRadius: BorderRadius.circular(radius.segment),
       ),
-      child: Text(
-        planKindLabel(kind),
-        style: text.small.copyWith(color: colors.ink),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _KindEmoji(kind: kind),
+          Text(
+            planKindLabel(kind),
+            style: text.small.copyWith(color: colors.ink),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// The kind's optional emoji, drawn before its label. Renders nothing when
+/// the kind has no emoji set (the label alone is the fallback).
+class _KindEmoji extends ConsumerWidget {
+  const _KindEmoji({required this.kind});
+
+  final PlanKind kind;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final emoji = ref.watch(planKindEmojiForProvider(planKindKeyOf(kind)));
+    if (emoji == null) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(right: context.orbitSpace.space1),
+      child: OrbitGlyph(icon: emoji, fallback: LucideIcons.square, size: 11),
     );
   }
 }

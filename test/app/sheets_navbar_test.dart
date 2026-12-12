@@ -12,7 +12,6 @@ import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/features/fuel/ui/fuel_screen.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
-import 'package:orbit/features/habits/ui/habit_log_sheet.dart';
 import '../helpers/orbit_test_harness.dart';
 
 /// Sheets must open ABOVE the floating OrbitNavBar (root navigator), the
@@ -55,10 +54,7 @@ void main() {
 
   Future<void> goToTab(WidgetTester tester, String label) async {
     await tester.tap(
-      find.descendant(
-        of: find.byType(OrbitNavBar),
-        matching: find.text(label),
-      ),
+      find.descendant(of: find.byType(OrbitNavBar), matching: find.text(label)),
     );
     await tester.pumpAndSettle();
   }
@@ -133,13 +129,11 @@ void main() {
     await tester.tap(action);
     await tester.pumpAndSettle();
     expect(find.text('Stretch'), findsWidgets);
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(HabitLogSheet),
-        matching: find.byType(TextField),
-      ),
-      '20',
-    );
+    // No keyboard in the redesigned sheet: chips set the value instead.
+    await tester.tap(find.byKey(const Key('log-chip-+15')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('log-chip-+5')));
+    await tester.pump();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     final logs = await db.select(db.habitLogs).get();

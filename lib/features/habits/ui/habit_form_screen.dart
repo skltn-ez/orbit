@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_colors.dart';
+import '../../../core/widgets/emoji_icon_picker.dart';
 import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
@@ -15,6 +16,7 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/time/week_start.dart';
 import '../../../core/widgets/orbit_sheet.dart';
+import '../../../core/widgets/orbit_stepper.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../focus/providers/focus_providers.dart';
 import '../data/habit_repository.dart';
@@ -185,7 +187,6 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
   ];
 
   final _nameController = TextEditingController();
-  final _targetController = TextEditingController();
   final _unitController = TextEditingController();
 
   String _kind = 'check';
@@ -194,6 +195,10 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
   int _weeklyCount = 3;
   String? _icon;
   bool _saving = false;
+
+  /// Daily target for count/duration kinds — stepped, never typed.
+  /// Count: 1..999 step 1; duration: 5..600 step 5.
+  int _target = 10;
 
   /// The step checklist while the "Steps" kind is selected (2..10 rows).
   final List<_StepField> _steps = [];
@@ -218,12 +223,13 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
       _weeklyCount = _popcount(habit.scheduleMask).clamp(1, 7);
       _icon = habit.icon;
       if (habit.target != null) {
-        _targetController.text = habit.target.toString();
+        _target = _clampTarget(habit.kind, habit.target!);
+      } else {
+        _target = _defaultTarget(habit.kind);
       }
       _unitController.text = habit.unit ?? '';
       _focusOn = habit.focusMinutes != null;
-      _focusMinutes =
-          habit.focusMinutes ?? FocusController.defaultFocusMinutes;
+      _focusMinutes = habit.focusMinutes ?? FocusController.defaultFocusMinutes;
       // A steps habit looks like a count habit in the DB; read its rows to
       // show the checklist editor.
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadSteps());
@@ -237,7 +243,6 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
   @override
   void dispose() {
     _nameController.dispose();
-    _targetController.dispose();
     _unitController.dispose();
     for (final step in _steps) {
       step.controller.dispose();
@@ -304,6 +309,22 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
 
   bool get _isNumericKind => _kind == 'count' || _kind == 'duration';
 
+  /// Step size and bounds for the target stepper of the current kind.
+  ({int step, int min, int max}) get _targetRule => _kind == 'duration'
+      ? (step: 5, min: 5, max: 600)
+      : (step: 1, min: 1, max: 999);
+
+  static int _defaultTarget(String kind) => kind == 'duration' ? 30 : 10;
+
+  /// Keeps [_target] inside the kind's step/range when the Type changes.
+  static int _clampTarget(String kind, int value) {
+    if (kind == 'duration') {
+      return ((value / 5).round() * 5).clamp(5, 600);
+    }
+    if (kind == 'count') return value.clamp(1, 999);
+    return value;
+  }
+
   /// The mask the current schedule selection stores. "Weekly N times" has
   /// no column of its own, so it spreads N weekdays across the week —
   /// the engine only understands weekday masks. The spread starts on the
@@ -323,10 +344,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     if (_nameController.text.trim().length > 40) return false;
     if (_effectiveMask == 0) return false;
     if (_isStepsKind && !_stepsValid) return false;
-    if (_isNumericKind) {
-      final target = int.tryParse(_targetController.text.trim());
-      if (target == null || target <= 0) return false;
-    }
+    // The target stepper always holds an in-range value for count/duration.
     return true;
   }
 
@@ -370,7 +388,9 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
         for (var i = 0; i < order.length; i++)
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(right: i == order.length - 1 ? 0 : space.space1),
+              padding: EdgeInsets.only(
+                right: i == order.length - 1 ? 0 : space.space1,
+              ),
               child: _DayCell(
                 key: Key('habit-day-${order[i] - 1}'),
                 label: _dayLabels[order[i] - 1],
@@ -413,9 +433,11 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     if (mask == _weekdaysMask) return 'weekdays';
     final count = _popcount(mask);
     if (count > 0 &&
-        [DateTime.monday, DateTime.saturday, DateTime.sunday].any(
-          (start) => mask == _weeklyMask(count, start),
-        )) {
+        [
+          DateTime.monday,
+          DateTime.saturday,
+          DateTime.sunday,
+        ].any((start) => mask == _weeklyMask(count, start))) {
       return 'weekly';
     }
     return 'custom';
@@ -434,7 +456,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     final target = isSteps
         ? _steps.length
         : _isNumericKind
-        ? int.tryParse(_targetController.text.trim())
+        ? _target
         : null;
     final kind = isSteps ? 'count' : _kind;
     try {
@@ -631,23 +653,28 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                       // Icon grid
                       _FieldLabel('Icon', text, colors),
                       SizedBox(height: space.space2),
-                      GridView.count(
-                        crossAxisCount: 6,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: space.space2,
-                        crossAxisSpacing: space.space2,
-                        childAspectRatio: 1,
-                        children: [
-                          for (final choice in habitIconChoices)
-                            _IconTile(
-                              key: Key('habit-icon-${choice.name}'),
-                              icon: choice.icon,
-                              selected: _icon == choice.name,
-                              tooltip: choice.name,
-                              onTap: () => setState(() => _icon = choice.name),
-                            ),
-                        ],
+                      EmojiIconPicker(
+                        selected: _icon,
+                        onSelected: (value) => setState(() => _icon = value),
+                        iconBuilder: (context, selected) => GridView.count(
+                          crossAxisCount: 6,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: space.space2,
+                          crossAxisSpacing: space.space2,
+                          childAspectRatio: 1,
+                          children: [
+                            for (final choice in habitIconChoices)
+                              _IconTile(
+                                key: Key('habit-icon-${choice.name}'),
+                                icon: choice.icon,
+                                selected: selected == choice.name,
+                                tooltip: choice.name,
+                                onTap: () =>
+                                    setState(() => _icon = choice.name),
+                              ),
+                          ],
+                        ),
                       ),
                       SizedBox(height: space.space4),
 
@@ -666,6 +693,9 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                         onSelected: (i) => setState(() {
                           final value = _kindSegments[i].$1;
                           _kind = value;
+                          if (_isNumericKind) {
+                            _target = _clampTarget(value, _target);
+                          }
                           // A steps habit needs at least two rows to be valid.
                           if (value == 'steps' && _steps.isEmpty) {
                             _steps.addAll([
@@ -689,26 +719,13 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                         SizedBox(height: space.space2),
                         Row(
                           children: [
-                            Expanded(
-                              flex: 2,
-                              child: TextField(
-                                controller: _targetController,
-                                keyboardType: TextInputType.number,
-                                style: text.bodyStrong.copyWith(
-                                  color: colors.ink,
-                                ),
-                                decoration: _sheetInputDecoration(
-                                  'e.g. 8',
-                                  colors,
-                                  text,
-                                  radius,
-                                ),
-                                onChanged: (_) => setState(() {}),
-                              ),
+                            _TargetStepper(
+                              value: _target,
+                              rule: _targetRule,
+                              onChanged: (v) => setState(() => _target = v),
                             ),
                             SizedBox(width: space.space3),
                             Expanded(
-                              flex: 3,
                               child: TextField(
                                 controller: _unitController,
                                 style: text.bodyStrong.copyWith(
@@ -778,7 +795,8 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                             _selectSchedule(_scheduleSegments[i].$1),
                       ),
                       SizedBox(height: space.space3),
-                      if (_schedule == 'custom') _buildDayRow(space)
+                      if (_schedule == 'custom')
+                        _buildDayRow(space)
                       else if (_schedule == 'weekly')
                         _WeeklyStepper(
                           count: _weeklyCount,
@@ -997,6 +1015,71 @@ class _DayCell extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Daily target" stepper for count/duration kinds: − [value] + with
+/// tap = one step and accelerating long-press repeat. The value clamps
+/// to the kind's range; the unit stays a plain text field beside it.
+class _TargetStepper extends StatelessWidget {
+  const _TargetStepper({
+    required this.value,
+    required this.rule,
+    required this.onChanged,
+  });
+
+  final int value;
+  final ({int step, int min, int max}) rule;
+  final ValueChanged<int> onChanged;
+
+  void _bump(int delta) {
+    onChanged((value + delta * rule.step).clamp(rule.min, rule.max));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space2,
+        vertical: space.space2,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surface2,
+        shape: orbitShape(radius.card),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          OrbitStepButton(
+            key: const Key('habit-target-minus'),
+            icon: LucideIcons.minus,
+            tooltip: 'Lower target',
+            onTap: () => _bump(-1),
+          ),
+          SizedBox(
+            width: OrbitSizes.stepperValueWidth * 2,
+            child: Center(
+              child: Text(
+                '$value',
+                key: const Key('habit-target-value'),
+                style: text.cardTitle.copyWith(color: colors.ink),
+              ),
+            ),
+          ),
+          OrbitStepButton(
+            key: const Key('habit-target-plus'),
+            icon: LucideIcons.plus,
+            tooltip: 'Raise target',
+            onTap: () => _bump(1),
+          ),
+        ],
       ),
     );
   }

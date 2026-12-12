@@ -35,9 +35,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     required this.text2,
     required this.text3,
     required this.disabled,
+    required this.keypad,
     required this.accent,
     required this.onAccent,
     required this.done,
+    required this.quoteRule,
+    required this.quoteText,
     this.flatBlocks = false,
   });
 
@@ -69,9 +72,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
         text2: palette.text2,
         text3: palette.text3,
         disabled: palette.disabled,
+        keypad: palette.keypad,
         accent: palette.accent,
         onAccent: palette.onAccent,
         done: done ?? palette.done,
+        quoteRule: palette.quoteRule,
+        quoteText: palette.quoteText,
         flatBlocks: palette.flatBlocks,
       );
 
@@ -144,6 +150,9 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
   /// Disabled controls and placeholder text.
   final Color disabled;
 
+  /// Calculator keypad operator keys (Wallet add-transaction sheet).
+  final Color keypad;
+
   /// Accent fill (FAB, selected segments, primary buttons).
   final Color accent;
 
@@ -152,6 +161,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
 
   /// Done ticks, done strip cells, rings, streak flame ONLY.
   final Color done;
+
+  /// 2px left rule on the Today quote.
+  final Color quoteRule;
+
+  /// Text of the Today quote.
+  final Color quoteText;
 
   /// [done] at 45% alpha — partial progress.
   Color get donePartial => done.withValues(alpha: 0.45);
@@ -187,6 +202,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     'text-2': Color(0xFFA1A1AA),
     'text-3': Color(0xFF8B8B93),
     'disabled': Color(0xFF52525B),
+    'keypad': Color(0xFF2E2E34),
     'on-block': Color(0xFF141416),
     'habit': Color(0xFFF4F4F5),
     'habit-mid': Color(0xFFA5A5A6),
@@ -203,6 +219,8 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     'on-accent': Color(0xFF141416),
     'done': Color(0xFFF4F4F5),
     'done-partial': Color(0x73F4F4F5),
+    'quote-rule': Color(0xFF3A3A42),
+    'quote-text': Color(0xFFD4D4D8),
   };
 
   /// The default theme's colours, built from [OrbitPalette.mono].
@@ -237,9 +255,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
           other.text2 == text2 &&
           other.text3 == text3 &&
           other.disabled == disabled &&
+          other.keypad == keypad &&
           other.accent == accent &&
           other.onAccent == onAccent &&
           other.done == done &&
+          other.quoteRule == quoteRule &&
+          other.quoteText == quoteText &&
           other.flatBlocks == flatBlocks;
 
   @override
@@ -267,9 +288,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     text2,
     text3,
     disabled,
+    keypad,
     accent,
     onAccent,
     done,
+    quoteRule,
+    quoteText,
     flatBlocks,
   ]);
 
@@ -298,9 +322,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     Color? text2,
     Color? text3,
     Color? disabled,
+    Color? keypad,
     Color? accent,
     Color? onAccent,
     Color? done,
+    Color? quoteRule,
+    Color? quoteText,
     bool? flatBlocks,
   }) {
     return OrbitColors(
@@ -328,9 +355,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       text2: text2 ?? this.text2,
       text3: text3 ?? this.text3,
       disabled: disabled ?? this.disabled,
+      keypad: keypad ?? this.keypad,
       accent: accent ?? this.accent,
       onAccent: onAccent ?? this.onAccent,
       done: done ?? this.done,
+      quoteRule: quoteRule ?? this.quoteRule,
+      quoteText: quoteText ?? this.quoteText,
     );
   }
 
@@ -361,9 +391,12 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       text2: Color.lerp(text2, other.text2, t)!,
       text3: Color.lerp(text3, other.text3, t)!,
       disabled: Color.lerp(disabled, other.disabled, t)!,
+      keypad: Color.lerp(keypad, other.keypad, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       done: Color.lerp(done, other.done, t)!,
+      quoteRule: Color.lerp(quoteRule, other.quoteRule, t)!,
+      quoteText: Color.lerp(quoteText, other.quoteText, t)!,
       flatBlocks: t < 0.5 ? flatBlocks : other.flatBlocks,
     );
   }

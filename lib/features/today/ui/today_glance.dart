@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/money/paisa.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../providers/today_providers.dart';
 
 /// The 2-column glance row under the hero: Fuel and Wallet.
@@ -38,7 +40,11 @@ class _FuelBlock extends ConsumerWidget {
     final fuel = ref.watch(todayFuelProvider).value;
     return _GlanceBlock(
       key: const Key('glance-fuel'),
-      icon: LucideIcons.utensils,
+      icon: OrbitGlyph(
+        icon: null,
+        fallback: LucideIcons.utensils,
+        size: _GlanceBlock.iconSize,
+      ),
       label: 'Fuel',
       number: fuel?.number,
       caption: fuel?.caption,
@@ -55,7 +61,11 @@ class _WalletBlock extends ConsumerWidget {
     final spend = ref.watch(todaySpendProvider).value;
     return _GlanceBlock(
       key: const Key('glance-wallet'),
-      icon: LucideIcons.wallet,
+      icon: OrbitGlyph(
+        icon: null,
+        fallback: LucideIcons.wallet,
+        size: _GlanceBlock.iconSize,
+      ),
       label: 'Wallet',
       number: spend == null ? null : formatPaisa(spend.expensePaisa),
       caption: 'spent today',
@@ -76,15 +86,15 @@ class _GlanceBlock extends StatelessWidget {
     super.key,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String label;
   final String? number;
   final String? caption;
   final VoidCallback onTap;
 
-  /// Icon tile edge (mockup: 34 px) and glyph size inside it.
-  static const double tileSize = 34;
-  static const double iconSize = 17;
+  /// Icon tile edge (mockup: 28 px) and glyph size inside it.
+  static const double tileSize = OrbitSizes.glanceTile;
+  static const double iconSize = 15;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +112,7 @@ class _GlanceBlock extends StatelessWidget {
         customBorder: shape,
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.all(space.space4),
+          padding: EdgeInsets.all(OrbitSizes.glancePad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -116,7 +126,7 @@ class _GlanceBlock extends StatelessWidget {
                       color: colors.surface2,
                       shape: orbitShape(radius.iconTile),
                     ),
-                    child: Icon(icon, size: iconSize, color: colors.ink),
+                    child: icon,
                   ),
                   SizedBox(width: space.space2),
                   Expanded(
@@ -133,7 +143,10 @@ class _GlanceBlock extends StatelessWidget {
               if (number != null)
                 Text(
                   number!,
-                  style: text.section.copyWith(color: colors.ink),
+                  style: text.section.copyWith(
+                    color: colors.ink,
+                    fontSize: OrbitSizes.glanceValue,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

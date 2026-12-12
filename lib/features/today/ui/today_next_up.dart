@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../plan/providers/plan_providers.dart';
 import '../../plan/ui/plan_format.dart' show planWeekdayName;
@@ -32,9 +33,12 @@ class TodayNextUpCard extends ConsumerWidget {
 
     final nowMinute = ref.watch(planNowMinuteProvider);
     final daysAhead = lookahead.daysAhead;
+    final kindEmoji = ref.watch(
+      planKindEmojiForProvider(planKindKeyOf(next.kind)),
+    );
 
     final String label;
-    final String right;
+    final String? right;
 
     if (daysAhead == 0) {
       final left = next.endMinute - nowMinute;
@@ -47,16 +51,28 @@ class TodayNextUpCard extends ConsumerWidget {
           : (minutesUntil <= 0 ? 'now' : 'in $minutesUntil min');
     } else if (daysAhead == 1) {
       label = 'Tomorrow · ${formatMinutes(next.startMinute)}';
-      right = '';
+      right = null;
     } else if (daysAhead >= 2 && daysAhead <= 6) {
       final weekday = planWeekdayName(weekdayOf(next.day));
       label = '$weekday · ${formatMinutes(next.startMinute)}';
-      right = '';
+      right = null;
     } else {
       final weekday = planWeekdayName(weekdayOf(next.day));
       label = 'Next $weekday · ${formatMinutes(next.startMinute)}';
-      right = '';
+      right = null;
     }
+
+    // One compact line: time label · name · place, then the "in 54 min"
+    // hint. The kind emoji (when one is set) sits in front of the name.
+    final place = next.location;
+    final name = (kindEmoji != null && kindEmoji.isNotEmpty)
+        ? '$kindEmoji ${next.name}'
+        : next.name;
+    final line = [
+      label,
+      name,
+      if (right == null && place != null && place.isNotEmpty) place,
+    ].join(' · ');
 
     return Padding(
       padding: EdgeInsets.only(top: space.space3),
@@ -70,41 +86,25 @@ class TodayNextUpCard extends ConsumerWidget {
           onTap: () => context.go('/plan'),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: space.space4,
-              vertical: space.space3 + space.space1,
+              horizontal: OrbitSizes.nextUpPadH,
+              vertical: OrbitSizes.nextUpPadV,
             ),
             child: Row(
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: text.caption.copyWith(
-                          color: colors.muted,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      SizedBox(height: space.space1),
-                      Text(
-                        next.name,
-                        style: text.rowTitle.copyWith(color: colors.ink),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                  child: Text(
+                    line,
+                    style: text.label.copyWith(color: colors.ink),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (right.isNotEmpty) ...[
+                if (right != null) ...[
                   SizedBox(width: space.space2),
                   Text(
                     right,
                     style: text.caption.copyWith(
-                      color: colors.ink,
+                      color: colors.muted,
                       fontWeight: FontWeight.w700,
                     ),
                     maxLines: 1,
