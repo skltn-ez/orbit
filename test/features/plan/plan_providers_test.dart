@@ -258,6 +258,34 @@ void main() {
       // 12:00 — nothing left.
       expect(currentOrNextUp(items, noEvents, today, 720), isNull);
     });
+
+    test('a full-day event is never "next up" or "running"', () {
+      const allDay = PlanEventInfo(
+        id: 9,
+        name: 'Holiday',
+        kind: 'other',
+        day: '2026-03-11',
+        startMinute: 0,
+        endMinute: 1440,
+      );
+      const noItems = <PlanItemInfo>[];
+      // Alone: nothing timed left -> null even mid-day.
+      expect(currentOrNextUp(noItems, const [allDay], today, 600), isNull);
+      // With a timed block it is skipped, running or not.
+      final items = [
+        PlanItemInfo(
+          id: 1,
+          name: 'Gym',
+          kind: 'training',
+          weekdayMask: 127,
+          startMinute: 1095,
+          endMinute: 1155,
+        ),
+      ];
+      final up = currentOrNextUp(items, const [allDay], today, 600)!;
+      expect(up.occurrence.name, 'Gym');
+      expect(up.isRunning, isFalse);
+    });
   });
 
   test('planNowUpProvider is null when nothing is left today', () async {

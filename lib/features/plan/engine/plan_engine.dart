@@ -260,11 +260,21 @@ PlanOccurrence? nextUp(
   return null;
 }
 
+/// True for a full-day block (00:00–24:00). These render as a compact
+/// strip, never as a timeline block, and never count as "next up" or
+/// conflicts.
+bool isPlanAllDay(PlanOccurrence occurrence) =>
+    occurrence.startMinute == 0 && occurrence.endMinute == 1440;
+
 /// All overlapping pairs among [occurrences] (same day by construction of
 /// [occurrencesForDay]). Blocks compare half-open: 10:00-11:00 and
-/// 11:00-12:00 do NOT conflict.
+/// 11:00-12:00 do NOT conflict. Full-day strips never conflict — they
+/// would overlap everything.
 List<PlanConflict> planConflicts(List<PlanOccurrence> occurrences) {
-  final sorted = [...occurrences]..sort(compareOccurrences);
+  final sorted = [
+    for (final o in occurrences)
+      if (!isPlanAllDay(o)) o,
+  ]..sort(compareOccurrences);
   final conflicts = <PlanConflict>[];
   for (var i = 0; i < sorted.length; i++) {
     for (var j = i + 1; j < sorted.length; j++) {

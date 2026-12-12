@@ -782,6 +782,50 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('a full-day event renders as a strip and never as next up', (
+      tester,
+    ) async {
+      final holidayId = await plan.addEvent(
+        name: 'Public holiday',
+        kind: 'other',
+        day: today,
+        startMinute: 0,
+        endMinute: 1440,
+      );
+      await plan.addEvent(
+        name: 'Gym',
+        kind: 'training',
+        day: today,
+        startMinute: 1095, // 18:15
+        endMinute: 1155,
+      );
+      await pumpPlan(tester, at: at1520);
+
+      // Compact strip at the top of the day, not a 24-hour timeline row.
+      expect(
+        find.byKey(Key('plan-allday-oneOff-$holidayId-$today')),
+        findsOneWidget,
+      );
+      expect(find.text('All day: '), findsOneWidget);
+      expect(
+        find.byKey(Key('plan-occ-oneOff-$holidayId-$today')),
+        findsNothing,
+      );
+      expect(inTimeline('00:00'), findsNothing);
+
+      // Next up skips it: Gym is next, the holiday never "running".
+      final hero = find.byKey(const Key('plan-next-up'));
+      expect(
+        find.descendant(of: hero, matching: find.text('Gym')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: hero, matching: find.text('Public holiday')),
+        findsNothing,
+      );
+      await disposeApp(tester);
+    });
+
     testWidgets('320 px wide at 1.3x text: day and week fit without overflow', (
       tester,
     ) async {

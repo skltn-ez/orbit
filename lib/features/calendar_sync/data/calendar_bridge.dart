@@ -48,6 +48,16 @@ abstract class CalendarBridge {
     required int windowEndUtcMs,
   });
 
+  /// Provider-expanded instances of recurring events overlapping the
+  /// UTC-ms window in [calendarId] (EXDATE/RDATE/moved occurrences
+  /// already applied). Null means the read failed — same contract as
+  /// [readEvents].
+  Future<List<CalInstance>?> readInstances({
+    required int calendarId,
+    required int windowStartUtcMs,
+    required int windowEndUtcMs,
+  });
+
   /// Inserts (no [CalEventWrite.customAppUri] match needed) or updates
   /// the event [id] when non-null. Returns the event `_id`, or -1 on
   /// failure.
@@ -143,6 +153,32 @@ class ChannelCalendarBridge extends CalendarBridge {
   );
 
   @override
+  Future<List<CalInstance>?> readInstances({
+    required int calendarId,
+    required int windowStartUtcMs,
+    required int windowEndUtcMs,
+  }) async {
+    final raw = await _call<List<dynamic>>('readInstances', {
+      'calendarId': calendarId,
+      'startUtcMs': windowStartUtcMs,
+      'endUtcMs': windowEndUtcMs,
+    });
+    if (raw == null) return null;
+    return [
+      for (final e in raw)
+        if (e is Map)
+          CalInstance(
+            eventId: (e['eventId'] as num?)?.toInt() ?? 0,
+            beginUtcMs: (e['begin'] as num?)?.toInt() ?? 0,
+            endUtcMs: (e['end'] as num?)?.toInt(),
+            title: e['title'] as String? ?? '',
+            allDay: e['allDay'] as bool? ?? false,
+            location: e['location'] as String?,
+          ),
+    ];
+  }
+
+  @override
   Future<int> upsertEvent({
     int? id,
     required int calendarId,
@@ -181,17 +217,21 @@ class FakeCalendarBridge extends CalendarBridge {
     this.requestResult = true,
     List<CalCalendar>? calendars,
     List<CalEvent>? events,
+    List<CalInstance>? instances,
   }) : calendars = calendars ?? [],
-       events = events ?? [];
+       events = events ?? [],
+       instances = instances ?? [];
 
   bool permissions;
   bool requestResult;
   List<CalCalendar> calendars;
   List<CalEvent> events;
+  List<CalInstance> instances;
 
   int permissionCalls = 0;
   int listCalls = 0;
   int readCalls = 0;
+  int instanceReadCalls = 0;
   int nextEventId = 900000;
   final List<({int? id, int calendarId, CalEventWrite write})> upserts = [];
   final List<int> deletes = [];
@@ -227,6 +267,16 @@ class FakeCalendarBridge extends CalendarBridge {
   }) async {
     readCalls++;
     return readFails ? null : events;
+  }
+
+  @override
+  Future<List<CalInstance>?> readInstances({
+    required int calendarId,
+    required int windowStartUtcMs,
+    required int windowEndUtcMs,
+  }) async {
+    instanceReadCalls++;
+    return readFails ? null : instances;
   }
 
   @override

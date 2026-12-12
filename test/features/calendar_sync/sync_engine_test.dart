@@ -120,7 +120,10 @@ SyncOutcome run({
   List<OrbitPlanItem> items = const [],
   List<OrbitPlanEvent> events = const [],
   List<CalEvent> calendar = const [],
+  List<CalInstance> instances = const [],
   Map<String, SyncPair> pairs = const {},
+  Map<String, Map<String, int>> managed = const {},
+  Set<String> calDeleted = const {},
   String day = today,
   SyncDirection direction = SyncDirection.both,
 }) => computeSync(
@@ -131,6 +134,9 @@ SyncOutcome run({
     pairs: pairs,
     today: day,
     direction: direction,
+    instances: instances,
+    managed: managed,
+    calDeleted: calDeleted,
   ),
 );
 
@@ -490,7 +496,10 @@ void main() {
       expect(m.validUntil, '2026-04-03');
     });
 
-    test('complex recurrence is skipped', () {
+    test('complex recurrence expands through instances, not a weekly item',
+        () {
+      // No instances in the window -> counted as outside-window skips,
+      // never imported as plan_items.
       final out = run(
         calendar: [
           foreign(
@@ -503,17 +512,28 @@ void main() {
       );
       expect(out.mutations, isEmpty);
       expect(out.counts.skipped, 2);
+      expect(out.counts.skipReasons, {kSkipWindow: 2});
     });
 
-    test('all-day and exception instances are skipped', () {
+    test('all-day events import as managed rows; exceptions stay skipped',
+        () {
       final out = run(
         calendar: [
-          foreign(id: 105, title: 'Holiday', allDay: true),
+          CalEvent(
+            id: 105,
+            title: 'Holiday',
+            dtstartUtcMs: DateTime.utc(2026, 3, 20).millisecondsSinceEpoch,
+            dtendUtcMs: DateTime.utc(2026, 3, 22).millisecondsSinceEpoch,
+            allDay: true,
+          ),
           foreign(id: 106, title: 'Moved once', recurrenceId: '20260320T054000Z'),
         ],
       );
-      expect(out.mutations, isEmpty);
-      expect(out.counts.skipped, 2);
+      expect(out.mutations, hasLength(2));
+      expect(out.mutations.every((m) => m is MutCreateManagedEvent), isTrue);
+      expect(out.counts.imported, 2);
+      expect(out.counts.skipped, 1);
+      expect(out.counts.skipReasons, {kSkipOccurrence: 1});
     });
 
     test('ended series outside the window is skipped', () {
@@ -559,8 +579,10 @@ void main() {
     test('each unmappable shape lands in its bucket', () {
       final out = run(
         calendar: [
-          skipped(id: 1, allDay: true),
+          // All-day now imports (managed rows) — covered elsewhere.
           skipped(id: 2, recurrenceId: '20260320T054000Z'),
+          // Recurring shapes the engine cannot hold expand via
+          // Instances; with none in the window they count as 'window'.
           skipped(id: 3, rrule: 'FREQ=MONTHLY;BYMONTHDAY=1'),
           skipped(id: 4, rrule: 'FREQ=WEEKLY;BYDAY=MO', hasExdate: true),
           // 23:00 -> 01:00 next day crosses midnight.
@@ -577,14 +599,12 @@ void main() {
           ),
         ],
       );
-      expect(out.counts.skipped, 8);
+      expect(out.counts.skipped, 7);
       expect(out.counts.skipReasons, {
-        kSkipAllDay: 1,
         kSkipOccurrence: 1,
-        kSkipRepeat: 2,
         kSkipMidnight: 1,
         kSkipUnmappable: 1,
-        kSkipWindow: 2,
+        kSkipWindow: 4,
       });
       expect(out.mutations, isEmpty);
     });
@@ -791,6 +811,260 @@ void main() {
       expect(out.pairs['item:2']!.os, pair2.os);
       expect(out.pairs, isNot(contains('item:3')));
       expect(out.pairs, isNot(contains('item:4')));
+    });
+  });
+
+  group('managed calendar-owned rows', () {
+    /// All-day event covering [days] UTC dates from 2026-03-20.
+    CalEvent allDayCal({
+      int id = 200,
+      String title = 'Holiday',
+      int startDayOffset = 0,
+      int dayCount = 1,
+      String? location = 'Home',
+    }) {
+      final start = DateTime.utc(2026, 3, 20 + startDayOffset);
+      final end = DateTime.utc(2026, 3, 20 + startDayOffset + dayCount);
+      return CalEvent(
+        id: id,
+        title: title,
+        dtstartUtcMs: start.millisecondsSinceEpoch,
+        dtendUtcMs: end.millisecondsSinceEpoch,
+        allDay: true,
+        location: location,
+      );
+    }
+
+    /// The Orbit rows + managed state a previous sync would have left
+    /// for [days] covered days of [calId].
+    (List<OrbitPlanEvent>, Map<String, Map<String, int>>) managedRows({
+      required int calId,
+      required List<String> days,
+      int firstId = 50,
+      String name = 'Holiday',
+      String? location = 'Home',
+    }) {
+      final events = <OrbitPlanEvent>[];
+      final occs = <String, int>{};
+      for (var i = 0; i < days.length; i++) {
+        final id = firstId + i;
+        events.add(
+          evt(
+            id: id,
+            name: name,
+            day: days[i],
+            startMinute: 0,
+            endMinute: 1440,
+            location: location,
+          ),
+        );
+        occs[days[i]] = id;
+      }
+      return (events, {'a:$calId': occs});
+    }
+
+    test('multi-day all-day maps to one full-day row per UTC day', () {
+      final out = run(calendar: [allDayCal(dayCount: 3)]);
+      expect(out.mutations, hasLength(3));
+      final creates = out.mutations.cast<MutCreateManagedEvent>().toList();
+      expect(
+        creates.map((m) => m.day),
+        ['2026-03-20', '2026-03-21', '2026-03-22'],
+      );
+      for (final m in creates) {
+        expect(m.seriesKey, 'a:200');
+        expect(m.startMinute, 0);
+        expect(m.endMinute, 1440);
+        expect(m.name, 'Holiday');
+        expect(m.location, 'Home');
+      }
+      expect(out.counts.imported, 3);
+      expect(out.pushes, isEmpty);
+    });
+
+    test('a shrunk all-day event removes the days it no longer covers',
+        () {
+      final (events, managed) = managedRows(
+        calId: 200,
+        days: ['2026-03-20', '2026-03-21', '2026-03-22'],
+      );
+      // Same event now covers only two days.
+      final out = run(
+        events: events,
+        calendar: [allDayCal(dayCount: 2)],
+        managed: managed,
+      );
+      expect(out.mutations, hasLength(1));
+      final del = out.mutations.single as MutDeleteEventRow;
+      expect(del.id, 52); // 2026-03-22
+      expect(out.counts.removed, 1);
+      expect(out.managed['a:200']!.keys, ['2026-03-20', '2026-03-21']);
+    });
+
+    test('an Orbit delete of one day is remembered, not re-imported', () {
+      final (events, managed) = managedRows(
+        calId: 200,
+        days: ['2026-03-20', '2026-03-21'],
+      );
+      // The user deleted the 03-21 row in Orbit: it is gone from events.
+      final out = run(
+        events: [events.first],
+        calendar: [allDayCal(dayCount: 2)],
+        managed: managed,
+      );
+      expect(out.mutations, isEmpty);
+      expect(out.counts.imported, 0);
+      expect(out.calDeleted, {'a:200|2026-03-21'});
+      expect(out.managed['a:200']!.keys, ['2026-03-20']);
+
+      // Next run: still not re-imported.
+      final again = run(
+        events: [events.first],
+        calendar: [allDayCal(dayCount: 2)],
+        managed: out.managed,
+        calDeleted: out.calDeleted,
+      );
+      expect(again.mutations, isEmpty);
+      expect(again.counts.imported, 0);
+    });
+
+    test('title and location edits update every owned row', () {
+      final (events, managed) = managedRows(
+        calId: 200,
+        days: ['2026-03-20', '2026-03-21'],
+      );
+      final out = run(
+        events: events,
+        calendar: [allDayCal(dayCount: 2, title: 'Holiday (moved)', location: null)],
+        managed: managed,
+      );
+      expect(out.mutations, hasLength(2));
+      final updates = out.mutations.cast<MutUpdateEventRow>().toList();
+      expect(updates.map((m) => m.id), [50, 51]);
+      for (final m in updates) {
+        expect(m.name, 'Holiday (moved)');
+        expect(m.clearLocation, isTrue);
+      }
+    });
+
+    test('the calendar event going away removes all its rows', () {
+      final (events, managed) = managedRows(
+        calId: 200,
+        days: ['2026-03-20', '2026-03-21'],
+      );
+      final out = run(events: events, calendar: const [], managed: managed);
+      expect(out.mutations, hasLength(2));
+      expect(
+        out.mutations.every((m) => m is MutDeleteEventRow),
+        isTrue,
+      );
+      expect(out.counts.removed, 2);
+      expect(out.managed, isEmpty);
+      expect(out.calDeleted, isEmpty);
+    });
+
+    test('managed rows are never pushed back to the calendar', () {
+      final (events, managed) = managedRows(
+        calId: 200,
+        days: ['2026-03-20'],
+      );
+      // An Orbit-side edit is overwritten, not pushed: the row's name
+      // differs from the calendar title, so a pull mutation restores it.
+      final edited = [
+        evt(
+          id: 50,
+          name: 'Renamed in Orbit',
+          day: '2026-03-20',
+          startMinute: 0,
+          endMinute: 1440,
+        ),
+      ];
+      final out = run(
+        events: edited,
+        calendar: [allDayCal()],
+        managed: managed,
+      );
+      expect(out.pushes, isEmpty);
+      expect(out.mutations.single, isA<MutUpdateEventRow>());
+      expect((out.mutations.single as MutUpdateEventRow).name, 'Holiday');
+    });
+
+    test('instances expand a monthly series into timed one-off rows', () {
+      final begin1 = DateTime.utc(2026, 3, 20, 10, 30);
+      final begin2 = DateTime.utc(2026, 4, 20, 10, 30);
+      final cal = CalEvent(
+        id: 300,
+        title: 'Rent',
+        dtstartUtcMs: begin1.millisecondsSinceEpoch,
+        dtendUtcMs: begin1.add(const Duration(minutes: 15)).millisecondsSinceEpoch,
+        durationMinutes: 15,
+        rrule: 'FREQ=MONTHLY;INTERVAL=2;WKST=MO',
+      );
+      final out = run(
+        calendar: [cal],
+        instances: [
+          CalInstance(
+            eventId: 300,
+            beginUtcMs: begin1.millisecondsSinceEpoch,
+            endUtcMs: begin1.add(const Duration(minutes: 15)).millisecondsSinceEpoch,
+            title: 'Rent',
+          ),
+          CalInstance(
+            eventId: 300,
+            beginUtcMs: begin2.millisecondsSinceEpoch,
+            endUtcMs: begin2.add(const Duration(minutes: 15)).millisecondsSinceEpoch,
+            title: 'Rent',
+          ),
+        ],
+      );
+      expect(out.mutations, hasLength(2));
+      final creates = out.mutations.cast<MutCreateManagedEvent>().toList();
+      expect(creates.first.seriesKey, 'i:300@${begin1.millisecondsSinceEpoch}');
+      expect(creates.first.day, '2026-03-20'); // 10:30 UTC = 16:15 KTM
+      expect(creates.first.startMinute, 16 * 60 + 15);
+      expect(creates.first.endMinute, 16 * 60 + 30);
+      expect(creates.last.day, '2026-04-20');
+      expect(out.counts.imported, 2);
+    });
+
+    test('a gone series removes all of its occurrences', () {
+      final begin = DateTime.utc(2026, 3, 20, 10, 30).millisecondsSinceEpoch;
+      final (events, managed) = (
+        [
+          evt(
+            id: 60,
+            name: 'Rent',
+            day: '2026-03-20',
+            startMinute: 975,
+            endMinute: 990,
+          ),
+        ],
+        {
+          'i:300@$begin': {'$begin': 60},
+        },
+      );
+      // The series event is gone from the calendar read entirely.
+      final out = run(events: events, calendar: const [], managed: managed);
+      expect(out.mutations.single, isA<MutDeleteEventRow>());
+      expect((out.mutations.single as MutDeleteEventRow).id, 60);
+      expect(out.managed, isEmpty);
+    });
+
+    test('send mode leaves managed rows and state alone', () {
+      final (events, managed) = managedRows(
+        calId: 200,
+        days: ['2026-03-20'],
+      );
+      final out = run(
+        events: events,
+        calendar: [allDayCal(dayCount: 2)], // grew a day
+        managed: managed,
+        direction: SyncDirection.send,
+      );
+      expect(out.mutations, isEmpty);
+      expect(out.pushes, isEmpty);
+      expect(out.managed, managed);
+      expect(out.counts.imported, 0);
     });
   });
 

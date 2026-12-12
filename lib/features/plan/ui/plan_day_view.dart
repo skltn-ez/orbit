@@ -49,9 +49,19 @@ class PlanDayView extends ConsumerWidget {
       ),
       data: (plan) {
         final occurrences = plan.occurrences;
+        // Full-day blocks (00:00-24:00) render as compact strips above
+        // the timeline, never as 24-hour blocks.
+        final allDay = [
+          for (final o in occurrences)
+            if (isPlanAllDay(o)) o,
+        ];
+        final timed = [
+          for (final o in occurrences)
+            if (!isPlanAllDay(o)) o,
+        ];
         // The NOW line sits before the first block that starts after now (or
         // at the end when every block has started). Today only.
-        final nowSlot = isToday ? planNowSlot(occurrences, nowMinute) : -1;
+        final nowSlot = isToday ? planNowSlot(timed, nowMinute) : -1;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,32 +80,46 @@ class PlanDayView extends ConsumerWidget {
                     today: today,
                     count: occurrences.length,
                   ),
-                  SizedBox(height: space.space3),
                   if (occurrences.isEmpty)
-                    const _EmptyDay()
-                  else
-                    for (var i = 0; i < occurrences.length; i++) ...[
-                      if (i == nowSlot) ...[
+                    Padding(
+                      padding: EdgeInsets.only(top: space.space3),
+                      child: const _EmptyDay(),
+                    )
+                  else ...[
+                    if (allDay.isNotEmpty) ...[
+                      SizedBox(height: space.space3),
+                      for (final o in allDay) ...[
+                        _AllDayStrip(
+                          occurrence: o,
+                          onTap: () => onEdit(o),
+                        ),
+                        SizedBox(height: space.space2),
+                      ],
+                    ],
+                    if (timed.isNotEmpty) ...[
+                      SizedBox(height: space.space3),
+                      for (var i = 0; i < timed.length; i++) ...[
+                        if (i == nowSlot) ...[
+                          _NowLine(time: formatMinutes(nowMinute)),
+                          SizedBox(height: space.space3),
+                        ],
+                        _TimelineRow(
+                          occurrence: timed[i],
+                          state: planItemState(
+                            timed[i],
+                            today: today,
+                            nowMinute: nowMinute,
+                          ),
+                          conflicted: plan.conflictsOf(timed[i]),
+                          onTap: () => onEdit(timed[i]),
+                        ),
+                        SizedBox(height: space.space3),
+                      ],
+                      if (isToday && nowSlot == timed.length) ...[
                         _NowLine(time: formatMinutes(nowMinute)),
                         SizedBox(height: space.space3),
                       ],
-                      _TimelineRow(
-                        occurrence: occurrences[i],
-                        state: planItemState(
-                          occurrences[i],
-                          today: today,
-                          nowMinute: nowMinute,
-                        ),
-                        conflicted: plan.conflictsOf(occurrences[i]),
-                        onTap: () => onEdit(occurrences[i]),
-                      ),
-                      SizedBox(height: space.space3),
                     ],
-                  if (isToday &&
-                      occurrences.isNotEmpty &&
-                      nowSlot == occurrences.length) ...[
-                    _NowLine(time: formatMinutes(nowMinute)),
-                    SizedBox(height: space.space3),
                   ],
                   if (exams.isNotEmpty) ...[
                     SizedBox(height: space.space3),
@@ -396,6 +420,74 @@ class _ItemCard extends StatelessWidget {
                   ],
                 ],
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A compact strip for a full-day block (00:00-24:00): "All day: name"
+/// on one line at the top of the day, tappable like a timeline row.
+class _AllDayStrip extends StatelessWidget {
+  const _AllDayStrip({required this.occurrence, required this.onTap});
+
+  final PlanOccurrence occurrence;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final place = occurrence.location;
+
+    return Material(
+      key: Key(
+        'plan-allday-${occurrence.source.name}-${occurrence.sourceId}-'
+        '${occurrence.day}',
+      ),
+      color: colors.surface,
+      shape: orbitShape(radius.card),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: orbitShape(radius.card),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: space.space3,
+            vertical: space.space2 + space.space1,
+          ),
+          child: Row(
+            children: [
+              Text(
+                'All day: ',
+                style: text.label.copyWith(color: colors.muted),
+              ),
+              Expanded(
+                child: Text(
+                  occurrence.name,
+                  style: text.label.copyWith(
+                    color: colors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (place != null && place.isNotEmpty) ...[
+                SizedBox(width: space.space2),
+                Flexible(
+                  child: Text(
+                    place,
+                    style: text.caption.copyWith(color: colors.muted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

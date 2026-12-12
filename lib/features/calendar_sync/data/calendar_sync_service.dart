@@ -167,6 +167,7 @@ class CalendarSyncService {
 
   Future<SyncSummary> _runSync() async {
     _pendingPairs.clear();
+    _pendingManaged.clear();
     final calendarId = await _calendarId();
     if (calendarId == null) {
       return const SyncSummary(counts: SyncCounts(), resultLine: '');
@@ -201,6 +202,20 @@ class CalendarSyncService {
         resultLine: 'Calendar read failed',
       );
     }
+    // Expanded instances feed the repeat-import path; a failed read
+    // must abort like a failed events read — an empty list would look
+    // like "every series lost its occurrences" and delete the rows.
+    final instances = await _bridge.readInstances(
+      calendarId: calendarId,
+      windowStartUtcMs: windowStart,
+      windowEndUtcMs: windowEnd,
+    );
+    if (instances == null) {
+      return const SyncSummary(
+        counts: SyncCounts(),
+        resultLine: 'Calendar read failed',
+      );
+    }
 
     final direction = await _direction();
     final outcome = computeSync(
@@ -211,6 +226,9 @@ class CalendarSyncService {
         pairs: state.pairs,
         today: today,
         direction: direction,
+        instances: instances,
+        managed: state.managed,
+        calDeleted: state.calDeleted,
       ),
     );
 
@@ -240,7 +258,22 @@ class CalendarSyncService {
     // how many plans the calendar holds in sync.
     final linked = pairs.values.where((p) => p.eventId > 0).length;
     if (linked > 0) resultLine = '$linked in sync · $resultLine';
-    await _saveState(CalendarSyncState(pairs: pairs, lastSyncMs: nowMs));
+    final managed = <String, Map<String, int>>{
+      for (final e in outcome.managed.entries)
+        e.key: Map.of(e.value),
+    };
+    for (final e in _pendingManaged.entries) {
+      managed.putIfAbsent(e.key, () => {}).addAll(e.value);
+    }
+    _pendingManaged.clear();
+    await _saveState(
+      CalendarSyncState(
+        pairs: pairs,
+        managed: managed,
+        calDeleted: outcome.calDeleted,
+        lastSyncMs: nowMs,
+      ),
+    );
     await _settings.set(calendarSyncLastResultKey, resultLine);
     await _settings.set(calendarSyncLastSyncKey, '$nowMs');
     return SyncSummary(counts: outcome.counts, resultLine: resultLine);
@@ -442,6 +475,16 @@ class CalendarSyncService {
             cs: m.importCs,
             imported: true,
           );
+        case MutCreateManagedEvent():
+          final id = await _plan.addEvent(
+            name: m.name,
+            kind: 'other',
+            day: m.day,
+            startMinute: m.startMinute,
+            endMinute: m.endMinute,
+            location: m.location,
+          );
+          _pendingManaged.putIfAbsent(m.seriesKey, () => {})[m.occKey] = id;
       }
     }
   }
@@ -449,6 +492,10 @@ class CalendarSyncService {
   /// Pairs registered by import mutations during [_applyMutations];
   /// merged into the outcome pairs by [_executePushes].
   final Map<String, SyncPair> _pendingPairs = {};
+
+  /// Managed rows registered by [MutCreateManagedEvent] during
+  /// [_applyMutations]; merged into the outcome managed map on save.
+  final Map<String, Map<String, int>> _pendingManaged = {};
 
   /// Executes the push ops and returns the pair map to persist.
   /// Failed ops revert their pair to the pre-sync snapshot so the next
