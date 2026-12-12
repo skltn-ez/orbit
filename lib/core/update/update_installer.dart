@@ -14,9 +14,7 @@ String? releaseTagFor(UpdateInfo info) {
   if (page != null) return page.group(1);
   final apk = info.apkUrl;
   if (apk == null) return null;
-  return RegExp(
-    r'/releases/download/([^/?#]+)/',
-  ).firstMatch(apk)?.group(1);
+  return RegExp(r'/releases/download/([^/?#]+)/').firstMatch(apk)?.group(1);
 }
 
 /// Native in-app install and background-check control through the
@@ -38,6 +36,12 @@ abstract class UpdateInstaller {
   /// Mirrors `update.enabled` to the native background-check job.
   /// True schedules the ~12 h check, false cancels it.
   Future<bool> setBackgroundChecks(bool enabled);
+
+  /// Called when the app resumes: when an earlier install attempt parked
+  /// on the "install unknown apps" settings screen and the permission is
+  /// now granted, the native side starts the stored download without a
+  /// second tap. True when a download was queued.
+  Future<bool> resumePendingInstall();
 }
 
 /// The real [UpdateInstaller] backed by the `orbit/update` MethodChannel.
@@ -63,19 +67,28 @@ class ChannelUpdateInstaller extends UpdateInstaller {
   @override
   Future<bool> setBackgroundChecks(bool enabled) =>
       _call('setBackgroundChecks', enabled);
+
+  @override
+  Future<bool> resumePendingInstall() => _call('resumePendingInstall');
 }
 
 /// In-memory [UpdateInstaller] for tests. Records every call and returns
 /// configurable results; [install] defaults to false so existing
 /// urlOpener-fallback tests keep their behaviour.
 class FakeUpdateInstaller extends UpdateInstaller {
-  FakeUpdateInstaller({this.installResult = false, this.backgroundResult = true});
+  FakeUpdateInstaller({
+    this.installResult = false,
+    this.backgroundResult = true,
+    this.resumeResult = false,
+  });
 
   bool installResult;
   bool backgroundResult;
+  bool resumeResult;
 
   final List<String> installedTags = [];
   final List<bool> backgroundCalls = [];
+  int resumeCalls = 0;
 
   @override
   Future<bool> install(String tag) async {
@@ -87,6 +100,12 @@ class FakeUpdateInstaller extends UpdateInstaller {
   Future<bool> setBackgroundChecks(bool enabled) async {
     backgroundCalls.add(enabled);
     return backgroundResult;
+  }
+
+  @override
+  Future<bool> resumePendingInstall() async {
+    resumeCalls++;
+    return resumeResult;
   }
 }
 
