@@ -450,7 +450,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                             key: const Key('txn-note'),
                             controller: _note,
                             focusNode: _noteFocus,
-                            hint: 'e.g. Momo at Thamel',
+                            hint: 'Note (optional)',
                             semanticsLabel: 'Note',
                             colors: colors,
                             text: text,

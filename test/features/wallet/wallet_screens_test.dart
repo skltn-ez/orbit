@@ -1724,6 +1724,23 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('the empty note field shows the Note (optional) hint', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('txn-note')),
+          matching: find.text('Note (optional)'),
+        ),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+
     testWidgets('closing the system keyboard brings the keypad back', (
       tester,
     ) async {
