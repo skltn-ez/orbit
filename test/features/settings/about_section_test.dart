@@ -118,6 +118,7 @@ void main() {
     expect(find.byKey(const Key('orbit-version')), findsOneWidget);
     expect(find.text('v$kAppVersion · up to date'), findsOneWidget);
     expect(find.text('Check now'), findsOneWidget);
+    expect(find.textContaining('Install v'), findsNothing);
 
     await disposeApp(tester);
   });
@@ -205,6 +206,49 @@ void main() {
     await pumpAbout(tester);
 
     expect(find.text('v$kAppVersion · v0.23.0 available'), findsOneWidget);
+    expect(find.text('Install v0.23.0'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('the Install button starts the native install flow', (
+    tester,
+  ) async {
+    installer.installResult = true;
+    fake.info = const UpdateInfo(
+      version: '0.23.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      apkUrl:
+          'https://github.com/skltn-ez/orbit/releases/download/v0.23.0/'
+          'app-arm64-v8a-release.apk',
+    );
+    await pumpAbout(tester);
+
+    await tester.tap(find.byKey(const Key('orbit-install')));
+    await tester.pumpAndSettle();
+
+    expect(installer.installedTags, ['v0.23.0']);
+    expect(opener.opened, isEmpty);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('the Install button falls back to the release page', (
+    tester,
+  ) async {
+    fake.info = const UpdateInfo(
+      version: '0.23.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+    );
+    await pumpAbout(tester);
+
+    await tester.tap(find.byKey(const Key('orbit-install')));
+    await tester.pumpAndSettle();
+
+    expect(installer.installedTags, ['v0.23.0']);
+    expect(opener.opened, [
+      'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+    ]);
 
     await disposeApp(tester);
   });
