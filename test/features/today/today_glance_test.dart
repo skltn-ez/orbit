@@ -158,8 +158,7 @@ void main() {
         ],
       );
 
-      expect(find.text('Next up · 10:00'), findsOneWidget);
-      expect(find.text('Math class'), findsOneWidget);
+      expect(find.text('Next up · 10:00 · Math class'), findsOneWidget);
       expect(find.text('in 54 min'), findsOneWidget);
     });
 
@@ -180,8 +179,7 @@ void main() {
         ],
       );
 
-      expect(find.text('Now · until 10:06'), findsOneWidget);
-      expect(find.text('Math class'), findsOneWidget);
+      expect(find.text('Now · until 10:06 · Math class'), findsOneWidget);
       expect(find.text('60 min left'), findsOneWidget);
       expect(find.textContaining('Next up'), findsNothing);
     });
@@ -207,8 +205,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('🎓'), findsOneWidget);
-      expect(find.text('Math class'), findsOneWidget);
+      // One line: label · emoji name.
+      expect(find.text('Next up · 10:00 · 🎓 Math class'), findsOneWidget);
     });
 
     testWidgets('is hidden when nothing else is planned', (tester) async {

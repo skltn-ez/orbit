@@ -43,5 +43,14 @@ void main() {
     expect(OrbitSizes.navPillPadding, 6);
     expect(OrbitSizes.navItemCompact, 40);
     expect(OrbitSizes.navItemCompactRadius, 20);
+    expect(OrbitSizes.heroPadH, 14);
+    expect(OrbitSizes.heroPadV, 16);
+    expect(OrbitSizes.heroCount, 28);
+    expect(OrbitSizes.heroRing, 58);
+    expect(OrbitSizes.glancePad, 12);
+    expect(OrbitSizes.glanceTile, 28);
+    expect(OrbitSizes.glanceValue, 17);
+    expect(OrbitSizes.nextUpPadH, 12);
+    expect(OrbitSizes.nextUpPadV, 10);
   });
 }

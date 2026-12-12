@@ -28,6 +28,7 @@ class OrbitText extends ThemeExtension<OrbitText> {
     required this.bodyStrong,
     required this.labelS,
     required this.small,
+    required this.quote,
   });
 
   /// 40/42, weight 800, -1px tracking. Key numbers on hero blocks.
@@ -83,6 +84,9 @@ class OrbitText extends ThemeExtension<OrbitText> {
 
   /// 11/14, weight 700. Smallest text (badges, hints).
   final TextStyle small;
+
+  /// 13/18, weight 600. The Today quote.
+  final TextStyle quote;
 
   static const String fontFamily = 'PlusJakartaSans';
 
@@ -141,29 +145,31 @@ class OrbitText extends ThemeExtension<OrbitText> {
     bodyStrong: _style(size: 14, height: 20, weight: FontWeight.w600),
     labelS: _style(size: 12, height: 16, weight: FontWeight.w700),
     small: _style(size: 11, height: 14, weight: FontWeight.w700),
+    quote: _style(size: 13, height: 18, weight: FontWeight.w600),
   );
 
   /// Raw token name → style. Keys match the style names in `tokens.json`.
   static Map<String, TextStyle> get tokenValues => {
-        'hero-number': standard.heroNumber,
-        'screen-title': standard.screenTitle,
-        'block-number': standard.blockNumber,
-        'row-title': standard.rowTitle,
-        'body': standard.body,
-        'label': standard.label,
-        'caption': standard.caption,
-        'nav-label': standard.navLabel,
-        'tab-title': standard.tabTitle,
-        'compact-title': standard.compactTitle,
-        'page-title': standard.pageTitle,
-        'sheet-title': standard.sheetTitle,
-        'section': standard.section,
-        'card-title': standard.cardTitle,
-        'body-m': standard.bodyM,
-        'body-strong': standard.bodyStrong,
-        'label-s': standard.labelS,
-        'small': standard.small,
-      };
+    'hero-number': standard.heroNumber,
+    'screen-title': standard.screenTitle,
+    'block-number': standard.blockNumber,
+    'row-title': standard.rowTitle,
+    'body': standard.body,
+    'label': standard.label,
+    'caption': standard.caption,
+    'nav-label': standard.navLabel,
+    'tab-title': standard.tabTitle,
+    'compact-title': standard.compactTitle,
+    'page-title': standard.pageTitle,
+    'sheet-title': standard.sheetTitle,
+    'section': standard.section,
+    'card-title': standard.cardTitle,
+    'body-m': standard.bodyM,
+    'body-strong': standard.bodyStrong,
+    'label-s': standard.labelS,
+    'small': standard.small,
+    'quote': standard.quote,
+  };
 
   @override
   OrbitText copyWith({
@@ -185,6 +191,7 @@ class OrbitText extends ThemeExtension<OrbitText> {
     TextStyle? bodyStrong,
     TextStyle? labelS,
     TextStyle? small,
+    TextStyle? quote,
   }) {
     return OrbitText(
       heroNumber: heroNumber ?? this.heroNumber,
@@ -205,6 +212,7 @@ class OrbitText extends ThemeExtension<OrbitText> {
       bodyStrong: bodyStrong ?? this.bodyStrong,
       labelS: labelS ?? this.labelS,
       small: small ?? this.small,
+      quote: quote ?? this.quote,
     );
   }
 
@@ -230,6 +238,7 @@ class OrbitText extends ThemeExtension<OrbitText> {
       bodyStrong: TextStyle.lerp(bodyStrong, other.bodyStrong, t)!,
       labelS: TextStyle.lerp(labelS, other.labelS, t)!,
       small: TextStyle.lerp(small, other.small, t)!,
+      quote: TextStyle.lerp(quote, other.quote, t)!,
     );
   }
 }

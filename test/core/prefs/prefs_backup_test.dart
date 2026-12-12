@@ -61,6 +61,7 @@ void main() {
     await repo.setValue(prefsWeekStartKey, 'sun');
     await repo.set(prefsTickEffectKey, false);
     await repo.set(prefsCompletedLastKey, true);
+    await repo.set(prefsQuotesKey, false);
     await SettingsRepository(db).set('update.enabled', 'false');
 
     final backup = await makeService().createSnapshotFile(db);
@@ -109,6 +110,10 @@ void main() {
         restored,
       ).get(prefsCompletedLastKey, fallback: false),
       isTrue,
+    );
+    expect(
+      await PrefsRepository(restored).get(prefsQuotesKey, fallback: true),
+      isFalse,
     );
     expect(await restored.get('update.enabled'), 'false');
   });

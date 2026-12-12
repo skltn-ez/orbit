@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/animated_number.dart';
 import '../providers/today_providers.dart';
@@ -33,10 +34,10 @@ class TodayHeroCard extends StatelessWidget {
   /// Opens the new-habit form (empty state only).
   final VoidCallback? onAddHabit;
 
-  /// Progress ring geometry (mockup: 76 px box, 31 px radius, 7 px stroke).
-  static const double ringSize = 76;
-  static const double ringRadius = 31;
-  static const double ringStroke = 7;
+  /// Progress ring geometry (mockup: 58 px box, 24 px radius, 6 px stroke).
+  static const double ringSize = OrbitSizes.heroRing;
+  static const double ringRadius = 24;
+  static const double ringStroke = 6;
 
   /// Ring fill animation length. Snaps when the platform disables animations.
   static const Duration ringDuration = Duration(milliseconds: 400);
@@ -73,7 +74,10 @@ class TodayHeroCard extends StatelessWidget {
       return Container(
         key: const Key('today-hero'),
         width: double.infinity,
-        padding: EdgeInsets.all(space.space5),
+        padding: EdgeInsets.symmetric(
+          horizontal: OrbitSizes.heroPadH,
+          vertical: OrbitSizes.heroPadV,
+        ),
         decoration: ShapeDecoration(
           color: colors.done,
           shape: orbitShape(radius.hero),
@@ -136,7 +140,10 @@ class TodayHeroCard extends StatelessWidget {
     return Container(
       key: const Key('today-hero'),
       width: double.infinity,
-      padding: EdgeInsets.all(space.space5),
+      padding: EdgeInsets.symmetric(
+        horizontal: OrbitSizes.heroPadH,
+        vertical: OrbitSizes.heroPadV,
+      ),
       decoration: ShapeDecoration(
         color: colors.surface,
         shape: orbitShape(radius.hero),
@@ -165,7 +172,10 @@ class TodayHeroCard extends StatelessWidget {
                         child: AnimatedNumber(
                           value: hero.done,
                           format: (v) => '${v.round()} of ${hero.scheduled}',
-                          style: text.heroNumber.copyWith(color: colors.ink),
+                          style: text.heroNumber.copyWith(
+                            color: colors.ink,
+                            fontSize: OrbitSizes.heroCount,
+                          ),
                           maxLines: 1,
                         ),
                       ),
