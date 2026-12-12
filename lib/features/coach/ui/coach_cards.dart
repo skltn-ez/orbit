@@ -19,6 +19,7 @@ import '../../wallet/ui/wallet_format.dart';
 import '../../wallet/ui/wallet_summary_card.dart';
 import '../domain/coach_card_tags.dart';
 import '../providers/coach_providers.dart';
+import 'cards/habit_whatif_card.dart';
 
 /// One card a Coach reply asked for, drawn from the phone's own data.
 ///
@@ -109,7 +110,12 @@ class CoachCardTile extends ConsumerWidget {
         child: PlanNextUpCard(cardKey: Key('coach-card-${card.id.tag}')),
       ),
       CoachCardId.nextExam => _nextExam(ref, card.id, context),
-      CoachCardId.habitWhatif => const _CoachCardNote(''),
+      CoachCardId.habitWhatif => HabitWhatIfCard(
+        habitName: card.params['habit']! as String,
+        days: card.params['days']! as int,
+        weeks: card.params['weeks']! as int,
+        changeSchedule: card.params['schedule'] == 'change',
+      ),
       CoachCardId.budgetProjection => const _CoachCardNote(''),
     };
 
