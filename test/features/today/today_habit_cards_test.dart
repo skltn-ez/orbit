@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/dash_strip.dart';
+import 'package:orbit/core/widgets/segmented_selector.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/habits/engine/habit_engine.dart';
 import 'package:orbit/features/today/providers/today_habit_strip_providers.dart';
@@ -295,7 +297,13 @@ void main() {
     Future<void> pumpSection(
       WidgetTester tester, {
       double textScale = 1,
+      Map<String, String> seeded = const {},
     }) async {
+      for (final entry in seeded.entries) {
+        await db.into(db.appSettings).insertOnConflictUpdate(
+          AppSettingsCompanion.insert(key: entry.key, value: entry.value),
+        );
+      }
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -452,6 +460,58 @@ void main() {
 
       expect(find.byKey(Key('habit-day-action-$id')), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await disposeSection(tester);
+    });
+
+    testWidgets('prefs.showPaused off hides the Paused group', (tester) async {
+      await habits.createHabit(name: 'Read', kind: 'check');
+      final paused = await habits.createHabit(name: 'Travel', kind: 'check');
+      await habits.pauseHabit(paused, '2026-03-11', '2026-03-11');
+      await pumpSection(tester, seeded: {prefsShowPausedKey: '0'});
+
+      expect(find.text('Read'), findsOneWidget);
+      expect(find.text('Paused (1)'), findsNothing);
+      expect(find.text('Travel'), findsNothing);
+      await disposeSection(tester);
+    });
+
+    testWidgets('prefs.onlyToday on hides the Not scheduled group', (
+      tester,
+    ) async {
+      await habits.createHabit(name: 'Read', kind: 'check');
+      // Friday-only habit; today is Wednesday -> unscheduled.
+      await habits.createHabit(
+        name: 'Friday review',
+        kind: 'check',
+        scheduleMask: 16,
+      );
+      await pumpSection(tester, seeded: {prefsOnlyTodayKey: '1'});
+
+      expect(find.text('Read'), findsOneWidget);
+      expect(find.text('Not scheduled today (1)'), findsNothing);
+      expect(find.text('Friday review'), findsNothing);
+      await disposeSection(tester);
+    });
+
+    testWidgets('prefs.viewSwitcher off hides the switch and pins Week', (
+      tester,
+    ) async {
+      await habits.createHabit(name: 'Stretch', kind: 'check');
+      await pumpSection(tester);
+
+      await tester.tap(find.text('Month'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('dash-cell-29')), findsOneWidget);
+
+      // Turning the flag off mid-session snaps the strip back to Week.
+      await db.into(db.appSettings).insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: prefsViewSwitcherKey, value: '0'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SegmentedSelector), findsNothing);
+      expect(find.byKey(const Key('dash-cell-6')), findsOneWidget);
+      expect(find.byKey(const Key('dash-cell-29')), findsNothing);
       await disposeSection(tester);
     });
 

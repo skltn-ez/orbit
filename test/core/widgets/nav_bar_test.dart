@@ -13,6 +13,7 @@ Widget _wrap({
   ValueChanged<int>? onPreviewChanged,
   ValueChanged<int?>? onPreviewEnded,
   ValueListenable<double>? collapse,
+  bool hapticsEnabled = true,
 }) {
   return MaterialApp(
     theme: buildOrbitTheme(),
@@ -27,6 +28,7 @@ Widget _wrap({
             onPreviewChanged: onPreviewChanged,
             onPreviewEnded: onPreviewEnded,
             collapse: collapse,
+            hapticsEnabled: hapticsEnabled,
           ),
         ),
       ),
@@ -202,6 +204,38 @@ void main() {
         .where((c) => c.method == 'HapticFeedback.vibrate')
         .toList();
     expect(haptics.length, 2);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('hapticsEnabled false silences the drag tick', (tester) async {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          calls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await tester.pumpWidget(
+      _wrap(index: 0, onSelected: (_) {}, hapticsEnabled: false),
+    );
+
+    final topLeft = tester.getTopLeft(find.byType(OrbitNavBar));
+    final gesture = await tester.startGesture(_slotCenter(topLeft, 0));
+    await gesture.moveTo(_slotCenter(topLeft, 2));
+    await tester.pump();
+    await gesture.moveTo(_slotCenter(topLeft, 4));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(
+      calls.where((c) => c.method == 'HapticFeedback.vibrate'),
+      isEmpty,
+    );
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 

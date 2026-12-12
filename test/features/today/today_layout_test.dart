@@ -8,6 +8,7 @@ import 'package:orbit/app/router.dart';
 import 'package:orbit/app/shell_state.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
@@ -51,7 +52,15 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  Future<void> pumpToday(WidgetTester tester) async {
+  Future<void> pumpToday(
+    WidgetTester tester, {
+    Map<String, String> seeded = const {},
+  }) async {
+    for (final entry in seeded.entries) {
+      await db.into(db.appSettings).insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: entry.key, value: entry.value),
+      );
+    }
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -138,6 +147,77 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
 
     await disposeToday(tester);
+  });
+
+  testWidgets('prefs.shrinkNav off: header collapses, nav pill stays full', (
+    tester,
+  ) async {
+    // Enough content to scroll.
+    await habits.createHabit(name: 'Read', kind: 'check', scheduleMask: 127);
+    await todos.addTodo(title: 'Pay the bill');
+    await pumpToday(tester, seeded: {prefsShrinkNavKey: '0'});
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
+    await tester.pumpAndSettle();
+
+    // The collapse driver still ran — the header is the compact one.
+    expect(orbitCollapse.value, 1);
+    expect(find.byKey(const Key('today-settings-compact')), findsOneWidget);
+    // But the nav pill never shrank: the tab labels are still there.
+    expect(find.text('Insights'), findsOneWidget);
+
+    await disposeToday(tester);
+  });
+
+  group('prefs.haptics', () {
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            return null;
+          });
+    });
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    Future<int> tickAndCountVibrations(
+      WidgetTester tester, {
+      required bool hapticsOn,
+    }) async {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            calls.add(call);
+            return null;
+          });
+      final id = await habits.createHabit(
+        name: 'Stretch',
+        kind: 'check',
+        scheduleMask: 127,
+      );
+      await pumpToday(
+        tester,
+        seeded: {prefsHapticsKey: hapticsOn ? '1' : '0'},
+      );
+      final tick = find.byKey(Key('habit-card-tick-$id'));
+      await tester.ensureVisible(tick);
+      await tester.pumpAndSettle();
+      await tester.tap(tick);
+      await tester.pumpAndSettle();
+      await disposeToday(tester);
+      return calls
+          .where((c) => c.method == 'HapticFeedback.vibrate')
+          .length;
+    }
+
+    testWidgets('on: the tick buzzes', (tester) async {
+      expect(await tickAndCountVibrations(tester, hapticsOn: true), 1);
+    });
+
+    testWidgets('off: the tick stays silent', (tester) async {
+      expect(await tickAndCountVibrations(tester, hapticsOn: false), 0);
+    });
   });
 
   testWidgets('scrolling back above 40px restores the header', (tester) async {
