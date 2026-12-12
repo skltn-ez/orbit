@@ -507,7 +507,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Not set'), findsOneWidget);
 
-      await tester.tap(find.text('Daily calorie target'));
+      await tester.tap(find.text('Fuel'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('kcal-target')), '2000');
       await tester.tap(find.text('Save'));
