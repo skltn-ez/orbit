@@ -215,15 +215,15 @@ object UpdateJob {
         val manager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        val launch = context.packageManager
-            .getLaunchIntentForPackage(context.packageName)
-            ?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
+        val install = Intent(context, UpdateInstallReceiver::class.java)
+            .putExtra(EXTRA_TAG, release.tag)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val content = launch?.let {
-            PendingIntent.getActivity(context, NOTIFICATION_ID, it, flags)
-        }
+        val content = PendingIntent.getBroadcast(
+            context,
+            NOTIFICATION_ID,
+            install,
+            flags
+        )
 
         val icon = context.applicationInfo.icon
             .takeIf { it != 0 }

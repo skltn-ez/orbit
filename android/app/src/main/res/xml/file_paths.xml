@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Update APKs land in getExternalFilesDir(DIRECTORY_DOWNLOADS),
+         i.e. Android/data/<pkg>/files/Download/. -->
+    <external-files-path name="update_downloads" path="Download/"/>
+</paths>

@@ -66,6 +66,23 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orbit/update")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "install" -> {
+                        val tag = call.arguments as? String
+                        result.success(
+                            tag != null && UpdateInstaller.install(this, tag)
+                        )
+                    }
+                    "setBackgroundChecks" -> {
+                        val enabled = call.arguments as? Boolean ?: true
+                        UpdateJob.setBackgroundChecks(this, enabled)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     /// Android 13+ needs the POST_NOTIFICATIONS runtime grant before any
