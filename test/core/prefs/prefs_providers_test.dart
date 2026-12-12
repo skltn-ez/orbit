@@ -24,9 +24,11 @@ void main() {
   /// restore would leave them.
   Future<void> seedRaw(Map<String, String> values) async {
     for (final entry in values.entries) {
-      await db.into(db.appSettings).insertOnConflictUpdate(
-        AppSettingsCompanion.insert(key: entry.key, value: entry.value),
-      );
+      await db
+          .into(db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(key: entry.key, value: entry.value),
+          );
     }
   }
 
@@ -38,6 +40,8 @@ void main() {
     expect(state.onlyToday, isFalse);
     expect(state.viewSwitcher, isTrue);
     expect(state.weekStart, 'mon');
+    expect(state.tickEffect, isTrue);
+    expect(state.completedLast, isFalse);
   });
 
   test("stored '1'/'0' values are read per flag", () async {
@@ -47,6 +51,8 @@ void main() {
       prefsShowPausedKey: '0',
       prefsOnlyTodayKey: '1',
       prefsViewSwitcherKey: '0',
+      prefsTickEffectKey: '0',
+      prefsCompletedLastKey: '1',
     });
     final state = await container.read(prefsProvider.future);
     expect(state.haptics, isFalse);
@@ -54,6 +60,8 @@ void main() {
     expect(state.showPaused, isFalse);
     expect(state.onlyToday, isTrue);
     expect(state.viewSwitcher, isFalse);
+    expect(state.tickEffect, isFalse);
+    expect(state.completedLast, isTrue);
   });
 
   test('an unexpected value falls back to the default', () async {

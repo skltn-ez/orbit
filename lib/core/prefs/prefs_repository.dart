@@ -13,6 +13,8 @@ const prefsShrinkNavKey = 'prefs.shrinkNav';
 const prefsShowPausedKey = 'prefs.showPaused';
 const prefsOnlyTodayKey = 'prefs.onlyToday';
 const prefsViewSwitcherKey = 'prefs.viewSwitcher';
+const prefsTickEffectKey = 'prefs.tickEffect';
+const prefsCompletedLastKey = 'prefs.completedLast';
 
 /// `prefs.weekStart` — the first column of every week grid. Not a '1'/'0'
 /// flag: it stores 'mon' / 'sun' / 'sat' (default 'mon').
@@ -26,6 +28,8 @@ const prefsFlagKeys = <String>[
   prefsViewSwitcherKey,
   prefsShrinkNavKey,
   prefsWeekStartKey,
+  prefsTickEffectKey,
+  prefsCompletedLastKey,
 ];
 
 /// Typed '1'/'0' access to the Preferences flags on top of the shared
