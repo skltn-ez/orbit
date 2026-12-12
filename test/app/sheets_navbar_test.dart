@@ -77,11 +77,11 @@ void main() {
     await goToTab(tester, 'Fuel');
     await tester.tap(find.byIcon(LucideIcons.plus));
     await tester.pumpAndSettle();
-    expect(find.text('Add food'), findsOneWidget);
+    expect(find.text('Log food'), findsOneWidget);
     // The bar stays mounted behind the modal; the sheet is on top of it.
     expect(find.byType(OrbitNavBar), findsOneWidget);
     // warnIfMissed (default) fails if the nav bar covered this button.
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Add to dinner'));
     await tester.pumpAndSettle();
     await disposeApp(tester);
   });
@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('weight-kg')), findsOneWidget);
     await tester.enterText(find.byKey(const Key('weight-kg')), '72.4');
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Save weight'));
     await tester.pumpAndSettle();
     expect(find.text('72.4 kg'), findsOneWidget);
     await disposeApp(tester);
@@ -161,10 +161,10 @@ void main() {
 
     await tester.tap(find.byIcon(LucideIcons.plus));
     await tester.pumpAndSettle();
-    expect(find.text('Add food'), findsOneWidget);
+    expect(find.text('Log food'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('food-name')), 'Poha');
     await tester.enterText(find.byKey(const Key('food-kcal')), '350');
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Add to dinner'));
     await tester.pumpAndSettle();
 
     final entries = await db.select(db.foodEntries).get();

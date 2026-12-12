@@ -685,7 +685,7 @@ class _MealCard extends StatelessWidget {
           SizedBox(height: space.space2),
           _AddMealRow(
             label: 'Add $meal',
-            onTap: () => FoodEntrySheet.show(context, day: day),
+            onTap: () => FoodEntrySheet.show(context, day: day, meal: meal),
           ),
         ],
       ),

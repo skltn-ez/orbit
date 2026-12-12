@@ -14,26 +14,49 @@ import '../providers/fuel_providers.dart';
 
 const _meals = ['breakfast', 'lunch', 'snack', 'dinner'];
 
+/// Meal preselected when the sheet opens without one (values file: Dinner).
+const _defaultMeal = 'dinner';
+
+/// Handle bar: 40x4, centred under the sheet edge (no token exists).
+const double _handleWidth = 40;
+const double _handleHeight = 4;
+
+/// Close button and recent chip sizes from the Log food values file.
+const double _closeSize = 44;
+const double _chipHeight = 52;
+const double _fieldHeight = 48;
+const double _kcalFieldHeight = 64;
+const double _segmentHeight = 36;
+const double _ctaHeight = 52;
+
 String _mealLabel(String meal) => meal[0].toUpperCase() + meal.substring(1);
 
 /// Bottom sheet for adding or editing one food entry.
 ///
 /// [day] is the 'YYYY-MM-DD' the entry belongs to. [existing] non-null
-/// switches to edit mode (prefills fields, shows Delete).
+/// switches to edit mode (prefills fields, shows Delete). [meal] preselects
+/// the meal for a new entry; the CTA follows the selected meal.
 class FoodEntrySheet extends ConsumerStatefulWidget {
-  const FoodEntrySheet({required this.day, this.existing, super.key});
+  const FoodEntrySheet({
+    required this.day,
+    this.existing,
+    this.meal,
+    super.key,
+  });
 
   final String day;
   final FoodEntry? existing;
+  final String? meal;
 
   static Future<void> show(
     BuildContext context, {
     required String day,
     FoodEntry? existing,
+    String? meal,
   }) {
     return showOrbitSheet<void>(
       context,
-      builder: (_) => FoodEntrySheet(day: day, existing: existing),
+      builder: (_) => FoodEntrySheet(day: day, existing: existing, meal: meal),
     );
   }
 
@@ -47,7 +70,8 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
   final _protein = TextEditingController();
   final _carbs = TextEditingController();
   final _fat = TextEditingController();
-  String _meal = 'lunch';
+  late String _meal;
+  bool _macrosOpen = false;
   String? _error;
 
   bool get _isEdit => widget.existing != null;
@@ -55,14 +79,16 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
   @override
   void initState() {
     super.initState();
+    _meal = widget.existing?.meal ?? widget.meal ?? _defaultMeal;
     final e = widget.existing;
     if (e != null) {
       _name.text = e.name;
-      _meal = e.meal;
       _kcal.text = e.kcal.toString();
       if (e.proteinG != null) _protein.text = _trimNum(e.proteinG!);
       if (e.carbsG != null) _carbs.text = _trimNum(e.carbsG!);
       if (e.fatG != null) _fat.text = _trimNum(e.fatG!);
+      // Show macros already present on an entry being edited.
+      _macrosOpen = e.proteinG != null || e.carbsG != null || e.fatG != null;
     }
   }
 
@@ -159,183 +185,263 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
     final radius = context.orbitRadius;
     final recentAsync = ref.watch(recentFoodsProvider);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: space.space5,
-        right: space.space5,
-        top: space.space4,
-        bottom: MediaQuery.of(context).viewInsets.bottom + space.space5,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _isEdit ? 'Edit food' : 'Add food',
-              style: text.rowTitle.copyWith(color: colors.ink),
-            ),
-            SizedBox(height: space.space1),
-            Text(widget.day, style: text.caption.copyWith(color: colors.muted)),
-            SizedBox(height: space.space4),
-
-            // Recent chips — one tap fills the form.
-            recentAsync.when(
-              loading: () => const SizedBox.shrink(),
-              error: (_, _) => const SizedBox.shrink(),
-              data: (recent) {
-                if (recent.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Recent',
-                      style: text.caption.copyWith(color: colors.muted),
-                    ),
-                    SizedBox(height: space.space2),
-                    Wrap(
-                      spacing: space.space2,
-                      runSpacing: space.space2,
-                      children: [
-                        for (final e in recent)
-                          ActionChip(
-                            label: Text(
-                              '${e.name} · ${e.kcal}',
-                              style: text.caption.copyWith(color: colors.ink),
-                            ),
-                            backgroundColor: colors.ground,
-                            side: BorderSide(color: colors.hairline),
-                            onPressed: () => _fillFromRecent(e),
-                          ),
-                      ],
-                    ),
-                    SizedBox(height: space.space4),
-                  ],
-                );
-              },
-            ),
-
-            _field(
-              key: const Key('food-name'),
-              controller: _name,
-              hint: 'Name (e.g. Dal bhat)',
-              colors: colors,
-              text: text,
-              radius: radius,
-            ),
-            SizedBox(height: space.space3),
-
-            // Meal chips.
-            Wrap(
-              spacing: space.space2,
-              children: [
-                for (final m in _meals)
-                  ChoiceChip(
-                    label: Text(
-                      _mealLabel(m),
-                      style: text.caption.copyWith(
-                        color: _meal == m ? colors.onBlock : colors.ink,
-                      ),
-                    ),
-                    selected: _meal == m,
-                    selectedColor: colors.food,
-                    backgroundColor: colors.ground,
-                    side: BorderSide(color: colors.hairline),
-                    onSelected: (_) => setState(() => _meal = m),
-                  ),
-              ],
-            ),
-            SizedBox(height: space.space3),
-
-            _field(
-              key: const Key('food-kcal'),
-              controller: _kcal,
-              hint: 'Calories (kcal)',
-              colors: colors,
-              text: text,
-              radius: radius,
-              number: true,
-            ),
-            SizedBox(height: space.space3),
-
-            // Optional macros.
-            Row(
-              children: [
-                Expanded(
-                  child: _field(
-                    controller: _protein,
-                    hint: 'Protein g',
-                    key: const Key('food-protein'),
-                    colors: colors,
-                    text: text,
-                    radius: radius,
-                    number: true,
-                  ),
-                ),
-                SizedBox(width: space.space2),
-                Expanded(
-                  child: _field(
-                    controller: _carbs,
-                    hint: 'Carbs g',
-                    key: const Key('food-carbs'),
-                    colors: colors,
-                    text: text,
-                    radius: radius,
-                    number: true,
-                  ),
-                ),
-                SizedBox(width: space.space2),
-                Expanded(
-                  child: _field(
-                    controller: _fat,
-                    hint: 'Fat g',
-                    key: const Key('food-fat'),
-                    colors: colors,
-                    text: text,
-                    radius: radius,
-                    number: true,
-                  ),
-                ),
-              ],
-            ),
-            if (_error != null) ...[
-              SizedBox(height: space.space2),
-              Text(_error!, style: text.caption.copyWith(color: colors.alert)),
-            ],
-            SizedBox(height: space.space4),
-
-            Row(
-              children: [
-                if (_isEdit) ...[
-                  _SheetButton(
-                    label: 'Delete',
-                    color: colors.alert,
-                    onPressed: _delete,
-                  ),
-                  SizedBox(width: space.space3),
-                ],
-                Expanded(
-                  child: _SheetButton(
-                    label: 'Save',
-                    color: colors.food,
-                    onPressed: _save,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: space.space2),
-            Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'Cancel',
-                  style: text.body.copyWith(color: colors.muted),
-                ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(
+          child: Padding(
+            padding: EdgeInsets.only(top: space.space3, bottom: space.space2),
+            child: Container(
+              width: _handleWidth,
+              height: _handleHeight,
+              decoration: BoxDecoration(
+                color: colors.line,
+                borderRadius: BorderRadius.circular(_handleHeight / 2),
               ),
             ),
-          ],
+          ),
         ),
-      ),
+        // Header: title and close.
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            space.space5,
+            space.space2,
+            space.space3,
+            space.space3,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _isEdit ? 'Edit food' : 'Log food',
+                  style: text.sheetTitle.copyWith(color: colors.ink),
+                ),
+              ),
+              Material(
+                color: colors.surface2,
+                shape: orbitShape(radius.segTrack),
+                child: SizedBox(
+                  width: _closeSize,
+                  height: _closeSize,
+                  child: IconButton(
+                    tooltip: 'Close',
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.close, size: 18, color: colors.ink),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              space.space5,
+              0,
+              space.space5,
+              space.space3,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Recent chips: one tap fills the form.
+                recentAsync.when(
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
+                  data: (recent) {
+                    if (recent.isEmpty) return const SizedBox.shrink();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _SectionLabel(label: 'Recent'),
+                        SizedBox(height: space.space2),
+                        SizedBox(
+                          height: _chipHeight,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: recent.length,
+                            separatorBuilder: (_, _) =>
+                                SizedBox(width: space.space2),
+                            itemBuilder: (_, i) => _RecentChip(
+                              entry: recent[i],
+                              onTap: () => _fillFromRecent(recent[i]),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: space.space4),
+                      ],
+                    );
+                  },
+                ),
+
+                _SectionLabel(label: 'Food'),
+                SizedBox(height: space.space2),
+                _field(
+                  key: const Key('food-name'),
+                  controller: _name,
+                  hint: 'e.g. Dal bhat',
+                  colors: colors,
+                  text: text,
+                  radius: radius,
+                  height: _fieldHeight,
+                ),
+                SizedBox(height: space.space4),
+
+                // Meal segmented control.
+                _SectionLabel(label: 'Meal'),
+                SizedBox(height: space.space2),
+                Container(
+                  padding: EdgeInsets.all(space.space1),
+                  decoration: ShapeDecoration(
+                    color: colors.surface,
+                    shape: orbitShape(radius.segTrack),
+                  ),
+                  child: Row(
+                    children: [
+                      for (final m in _meals)
+                        Expanded(
+                          child: _MealSegment(
+                            label: _mealLabel(m),
+                            selected: _meal == m,
+                            onTap: () => setState(() => _meal = m),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: space.space4),
+
+                _SectionLabel(label: 'Calories'),
+                SizedBox(height: space.space2),
+                _field(
+                  key: const Key('food-kcal'),
+                  controller: _kcal,
+                  hint: '0',
+                  colors: colors,
+                  text: text,
+                  radius: radius,
+                  height: _kcalFieldHeight,
+                  number: true,
+                  bigNumber: true,
+                  suffix: 'kcal',
+                ),
+                SizedBox(height: space.space4),
+
+                // Optional macros: collapsed by default.
+                InkWell(
+                  onTap: () => setState(() => _macrosOpen = !_macrosOpen),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: space.space2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _SectionLabel(label: 'Macros (optional)'),
+                        ),
+                        Icon(
+                          _macrosOpen
+                              ? Icons.keyboard_arrow_up
+                              : Icons.keyboard_arrow_down,
+                          size: 18,
+                          color: colors.text3,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_macrosOpen) ...[
+                  SizedBox(height: space.space2),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _field(
+                          controller: _protein,
+                          hint: 'Protein',
+                          key: const Key('food-protein'),
+                          colors: colors,
+                          text: text,
+                          radius: radius,
+                          height: _fieldHeight,
+                          number: true,
+                          suffix: 'g',
+                        ),
+                      ),
+                      SizedBox(width: space.space2),
+                      Expanded(
+                        child: _field(
+                          controller: _carbs,
+                          hint: 'Carbs',
+                          key: const Key('food-carbs'),
+                          colors: colors,
+                          text: text,
+                          radius: radius,
+                          height: _fieldHeight,
+                          number: true,
+                          suffix: 'g',
+                        ),
+                      ),
+                      SizedBox(width: space.space2),
+                      Expanded(
+                        child: _field(
+                          controller: _fat,
+                          hint: 'Fat',
+                          key: const Key('food-fat'),
+                          colors: colors,
+                          text: text,
+                          radius: radius,
+                          height: _fieldHeight,
+                          number: true,
+                          suffix: 'g',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_error != null) ...[
+                  SizedBox(height: space.space2),
+                  Text(
+                    _error!,
+                    style: text.caption.copyWith(color: colors.alert),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+
+        // Footer: divider, CTA, and Delete in edit mode.
+        Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.surface2)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            space.space5,
+            space.space3,
+            space.space5,
+            space.space5 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _CtaButton(
+                label: _isEdit ? 'Save' : 'Add to $_meal',
+                onPressed: _save,
+              ),
+              if (_isEdit) ...[
+                SizedBox(height: space.space2),
+                TextButton(
+                  onPressed: _delete,
+                  child: Text(
+                    'Delete',
+                    style: text.label.copyWith(color: colors.alert),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -346,42 +452,78 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
     required OrbitColors colors,
     required OrbitText text,
     required OrbitRadius radius,
+    required double height,
     bool number = false,
+    bool bigNumber = false,
+    String? suffix,
   }) {
-    return TextField(
-      key: key,
-      controller: controller,
-      keyboardType: number
-          ? const TextInputType.numberWithOptions(decimal: true)
-          : TextInputType.text,
-      inputFormatters: number
-          ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
-          : null,
-      style: text.body.copyWith(color: colors.ink),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: text.body.copyWith(color: colors.muted),
-        filled: true,
-        fillColor: colors.ground,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius.radiusMd),
-          borderSide: BorderSide.none,
+    final textStyle = bigNumber
+        ? text.blockNumber.copyWith(color: colors.ink)
+        : text.rowTitle.copyWith(color: colors.ink);
+    return SizedBox(
+      height: height,
+      child: TextField(
+        key: key,
+        controller: controller,
+        keyboardType: number
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : TextInputType.text,
+        inputFormatters: number
+            ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))]
+            : null,
+        style: textStyle,
+        textAlignVertical: TextAlignVertical.center,
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: text.rowTitle.copyWith(color: colors.text2),
+          suffixText: suffix,
+          suffixStyle: text.label.copyWith(color: colors.text2),
+          isDense: true,
+          filled: true,
+          fillColor: colors.surface,
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: context.orbitSpace.space4,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(radius.card),
+            borderSide: BorderSide(color: colors.line, width: 1.5),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(radius.card),
+            borderSide: BorderSide(color: colors.line, width: 1.5),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(radius.card),
+            borderSide: BorderSide(color: colors.text2, width: 1.5),
+          ),
         ),
       ),
     );
   }
 }
 
-class _SheetButton extends StatelessWidget {
-  const _SheetButton({
-    required this.label,
-    required this.color,
-    required this.onPressed,
-  });
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({required this.label});
 
   final String label;
-  final Color color;
-  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: context.orbitText.labelS.copyWith(
+        color: context.orbitColors.text2,
+      ),
+    );
+  }
+}
+
+/// One recent food: name over kcal, tap fills the form.
+class _RecentChip extends StatelessWidget {
+  const _RecentChip({required this.entry, required this.onTap});
+
+  final FoodEntry entry;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -391,17 +533,106 @@ class _SheetButton extends StatelessWidget {
     final radius = context.orbitRadius;
 
     return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(radius.radiusMd),
+      color: colors.surface,
+      shape: orbitShape(
+        radius.card,
+        side: BorderSide(color: colors.line, width: 1.5),
+      ),
       child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
+        customBorder: orbitShape(radius.card),
+        onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: space.space3),
+          padding: EdgeInsets.symmetric(horizontal: space.space4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(entry.name, style: text.label.copyWith(color: colors.ink)),
+              Text(
+                '${entry.kcal} kcal',
+                style: text.small.copyWith(color: colors.text2),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One segment of the meal control: white fill when selected.
+class _MealSegment extends StatelessWidget {
+  const _MealSegment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? colors.accent : Colors.transparent,
+        shape: orbitShape(radius.segment),
+        child: InkWell(
+          customBorder: orbitShape(radius.segment),
+          onTap: onTap,
+          child: SizedBox(
+            height: _segmentHeight,
+            child: Center(
+              child: Text(
+                label,
+                style: text.label.copyWith(
+                  color: selected ? colors.onAccent : colors.text2,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-width white CTA (accent fill, onAccent text), 52 high.
+class _CtaButton extends StatelessWidget {
+  const _CtaButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+
+    return Material(
+      color: colors.accent,
+      shape: orbitShape(radius.hero),
+      child: InkWell(
+        customBorder: orbitShape(radius.hero),
+        onTap: onPressed,
+        child: SizedBox(
+          width: double.infinity,
+          height: _ctaHeight,
           child: Center(
             child: Text(
               label,
-              style: text.label.copyWith(color: colors.onBlock),
+              style: text.cardTitle.copyWith(
+                color: colors.onAccent,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),
