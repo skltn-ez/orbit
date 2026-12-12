@@ -41,10 +41,10 @@ class FakeOpener extends UrlOpener {
 }
 
 const apkUrl =
-    'https://github.com/skltn-ez/orbit/releases/download/v0.25.0/'
+    'https://github.com/skltn-ez/orbit/releases/download/v0.26.0/'
     'app-arm64-v8a-release.apk';
 const pageUrl =
-    'https://github.com/skltn-ez/orbit/releases/tag/v0.25.0';
+    'https://github.com/skltn-ez/orbit/releases/tag/v0.26.0';
 
 void main() {
   setUp(useOrbitReducedMotion);
@@ -61,7 +61,7 @@ void main() {
     db = AppDatabase.test(NativeDatabase.memory());
     fake = FakeChecker(
       const UpdateInfo(
-        version: '0.25.0',
+        version: '0.26.0',
         releasePageUrl: pageUrl,
         apkUrl: apkUrl,
       ),
@@ -117,7 +117,7 @@ void main() {
     await pumpApp(tester);
 
     expect(find.byKey(const Key('update-banner-title')), findsOneWidget);
-    expect(find.text('Orbit 0.25.0 is available'), findsOneWidget);
+    expect(find.text('Orbit 0.26.0 is available'), findsOneWidget);
     expect(find.text('You have $kAppVersion'), findsOneWidget);
     expect(find.text('Later'), findsOneWidget);
     expect(find.text('Update'), findsOneWidget);
@@ -151,7 +151,7 @@ void main() {
     // Dismissed version.
     db = AppDatabase.test(NativeDatabase.memory());
     fake.info = const UpdateInfo(
-      version: '0.25.0',
+      version: '0.26.0',
       releasePageUrl: pageUrl,
       apkUrl: apkUrl,
     );
@@ -160,7 +160,7 @@ void main() {
         .insertOnConflictUpdate(
           AppSettingsCompanion.insert(
             key: updateDismissedKey,
-            value: '0.25.0',
+            value: '0.26.0',
           ),
         );
     await pumpApp(tester);
@@ -194,7 +194,7 @@ void main() {
     final rows = await db.select(db.appSettings).get();
     expect(
       rows.where((r) => r.key == updateDismissedKey).single.value,
-      '0.25.0',
+      '0.26.0',
     );
 
     await disposeApp(tester);
@@ -218,7 +218,7 @@ void main() {
     await tester.tap(find.byKey(const Key('update-banner-update')));
     await tester.pumpAndSettle();
 
-    expect(installer.installedTags, ['v0.25.0']);
+    expect(installer.installedTags, ['v0.26.0']);
     expect(opener.opened, isEmpty);
 
     await disposeApp(tester);
@@ -227,7 +227,7 @@ void main() {
   testWidgets('Update falls back to the release page without an APK', (
     tester,
   ) async {
-    fake.info = const UpdateInfo(version: '0.25.0', releasePageUrl: pageUrl);
+    fake.info = const UpdateInfo(version: '0.26.0', releasePageUrl: pageUrl);
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('update-banner-update')));
     await tester.pumpAndSettle();
@@ -253,7 +253,7 @@ void main() {
     const openerUnderTest = UrlOpener();
     expect(
       UrlOpener.isAllowed(
-        'https://github.com/skltn-ez/orbit/releases/download/v0.25.0/app-arm64-v8a-release.apk',
+        'https://github.com/skltn-ez/orbit/releases/download/v0.26.0/app-arm64-v8a-release.apk',
       ),
       isTrue,
     );
