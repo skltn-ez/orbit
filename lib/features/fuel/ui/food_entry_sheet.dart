@@ -88,8 +88,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
       if (e.carbsG != null) _carbs.text = _trimNum(e.carbsG!);
       if (e.fatG != null) _fat.text = _trimNum(e.fatG!);
       // Show macros already present on an entry being edited.
-      _macrosOpen =
-          e.proteinG != null || e.carbsG != null || e.fatG != null;
+      _macrosOpen = e.proteinG != null || e.carbsG != null || e.fatG != null;
     }
   }
 
@@ -512,7 +511,9 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: context.orbitText.labelS.copyWith(color: context.orbitColors.text2),
+      style: context.orbitText.labelS.copyWith(
+        color: context.orbitColors.text2,
+      ),
     );
   }
 }
@@ -546,10 +547,7 @@ class _RecentChip extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                entry.name,
-                style: text.label.copyWith(color: colors.ink),
-              ),
+              Text(entry.name, style: text.label.copyWith(color: colors.ink)),
               Text(
                 '${entry.kcal} kcal',
                 style: text.small.copyWith(color: colors.text2),
