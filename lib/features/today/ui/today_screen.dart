@@ -11,6 +11,7 @@ import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
+import '../../../core/update/update_installer.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/add_fab.dart';
@@ -105,6 +106,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
     // picked up as soon as the app is back.
     ref.invalidate(nowTickProvider);
     ref.read(updateProvider.notifier).checkIfDue();
+    // If an update install parked on the "install unknown apps" screen,
+    // returning here with the permission granted starts the download.
+    unawaited(ref.read(updateInstallerProvider).resumePendingInstall());
   }
 
   @override
@@ -565,4 +569,3 @@ class _HeaderFade extends StatelessWidget {
     );
   }
 }
-

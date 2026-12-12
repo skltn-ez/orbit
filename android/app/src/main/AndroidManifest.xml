@@ -53,10 +53,13 @@
         <receiver
             android:name=".UpdateInstallReceiver"
             android:exported="false"/>
-        <!-- DownloadManager finished -> hand the APK to the installer. -->
+        <!-- DownloadManager finished -> hand the APK to the installer.
+             Exported because the broadcast comes from the system
+             DownloadProvider (another UID); the receiver ignores
+             download ids Orbit did not queue. -->
         <receiver
             android:name=".UpdateDownloadReceiver"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.DOWNLOAD_COMPLETE"/>
             </intent-filter>

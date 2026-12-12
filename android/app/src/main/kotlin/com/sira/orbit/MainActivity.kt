@@ -80,6 +80,9 @@ class MainActivity : FlutterActivity() {
                         UpdateJob.setBackgroundChecks(this, enabled)
                         result.success(true)
                     }
+                    "resumePendingInstall" -> {
+                        result.success(UpdateInstaller.resumePendingInstall(this))
+                    }
                     else -> result.notImplemented()
                 }
             }
