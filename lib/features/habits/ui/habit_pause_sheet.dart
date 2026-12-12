@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../todos/ui/todo_format.dart';
@@ -127,8 +128,8 @@ class _HabitPauseSheetState extends ConsumerState<HabitPauseSheet> {
           // Drag handle, matching the other sheets.
           Center(
             child: Container(
-              width: 40,
-              height: 4,
+              width: OrbitSizes.sheetHandleWidth,
+              height: OrbitSizes.sheetHandleHeight,
               margin: EdgeInsets.only(bottom: space.space3),
               decoration: BoxDecoration(
                 color: colors.line,
@@ -177,7 +178,7 @@ class _HabitPauseSheetState extends ConsumerState<HabitPauseSheet> {
               key: const Key('pause-save'),
               onTap: _save,
               child: SizedBox(
-                height: 48,
+                height: OrbitSizes.controlHeight,
                 child: Center(
                   child: Text(
                     'Save pause',
@@ -239,7 +240,7 @@ class _DateRow extends StatelessWidget {
     return Row(
       children: [
         SizedBox(
-          width: 56,
+          width: OrbitSizes.rowLabelWidth,
           child: Text(
             label,
             style: text.bodyStrong.copyWith(color: colors.ink),
@@ -256,7 +257,7 @@ class _DateRow extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 child: SizedBox(
-                  height: 48,
+                  height: OrbitSizes.controlHeight,
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: space.space4),
                     child: Align(
@@ -276,7 +277,11 @@ class _DateRow extends StatelessWidget {
         ),
         if (onClear != null)
           IconButton(
-            icon: Icon(LucideIcons.x, size: 18, color: colors.muted),
+            icon: Icon(
+              LucideIcons.x,
+              size: OrbitSizes.iconMedium,
+              color: colors.muted,
+            ),
             onPressed: onClear,
           ),
       ],

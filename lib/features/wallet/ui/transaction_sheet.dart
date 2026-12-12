@@ -10,6 +10,7 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
@@ -236,7 +237,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                     ),
                     SizedBox(width: space.space2),
                     SizedBox(
-                      width: 180,
+                      width: OrbitSizes.amountFieldWidth,
                       child: TextField(
                         key: const Key('txn-amount'),
                         controller: _amount,
@@ -326,7 +327,10 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                 color: colors.surface,
                 shape: orbitShape(
                   radius.card,
-                  side: BorderSide(color: colors.line, width: 1.5),
+                  side: BorderSide(
+                    color: colors.line,
+                    width: OrbitSizes.fieldBorder,
+                  ),
                 ),
               ),
               child: Row(
@@ -381,7 +385,11 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
             SizedBox(height: space.space3),
 
             // Footer: divider, then the white CTA (Delete only when editing).
-            Divider(height: 1, thickness: 1, color: colors.hairline),
+            Divider(
+              height: OrbitSizes.hairline,
+              thickness: OrbitSizes.hairline,
+              color: colors.hairline,
+            ),
             SizedBox(height: space.space3),
             Row(
               children: [
@@ -443,15 +451,24 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius.card),
-          borderSide: BorderSide(color: colors.line, width: 1.5),
+          borderSide: BorderSide(
+            color: colors.line,
+            width: OrbitSizes.fieldBorder,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius.card),
-          borderSide: BorderSide(color: colors.line, width: 1.5),
+          borderSide: BorderSide(
+            color: colors.line,
+            width: OrbitSizes.fieldBorder,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius.card),
-          borderSide: BorderSide(color: colors.text2, width: 1.5),
+          borderSide: BorderSide(
+            color: colors.text2,
+            width: OrbitSizes.fieldBorder,
+          ),
         ),
       ),
     );

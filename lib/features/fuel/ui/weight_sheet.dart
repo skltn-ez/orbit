@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
@@ -17,16 +18,6 @@ const int _stepGrams = 100;
 
 /// Fallback starting value when there is no earlier weigh-in to seed from.
 const int _fallbackGrams = 70000;
-
-/// Stepper buttons are 52 square (48 dp minimum touch target).
-const double _stepSize = 52;
-
-/// Handle bar: 40x4, centred under the sheet edge (no token exists).
-const double _handleWidth = 40;
-const double _handleHeight = 4;
-
-/// Close button size from the Log weight values file.
-const double _closeSize = 44;
 
 /// Bottom sheet for logging or editing one day's weigh-in.
 ///
@@ -171,11 +162,13 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
           child: Padding(
             padding: EdgeInsets.only(top: space.space3, bottom: space.space2),
             child: Container(
-              width: _handleWidth,
-              height: _handleHeight,
+              width: OrbitSizes.sheetHandleWidth,
+              height: OrbitSizes.sheetHandleHeight,
               decoration: BoxDecoration(
                 color: colors.line,
-                borderRadius: BorderRadius.circular(_handleHeight / 2),
+                borderRadius: BorderRadius.circular(
+                  OrbitSizes.sheetHandleHeight / 2,
+                ),
               ),
             ),
           ),
@@ -199,12 +192,16 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
                 color: colors.surface2,
                 shape: orbitShape(radius.segTrack),
                 child: SizedBox(
-                  width: _closeSize,
-                  height: _closeSize,
+                  width: OrbitSizes.controlCompact,
+                  height: OrbitSizes.controlCompact,
                   child: IconButton(
                     tooltip: 'Close',
                     padding: EdgeInsets.zero,
-                    icon: Icon(Icons.close, size: 18, color: colors.ink),
+                    icon: Icon(
+                      Icons.close,
+                      size: OrbitSizes.iconMedium,
+                      color: colors.ink,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
@@ -319,7 +316,7 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
 
                 // Date: the day this sheet was opened for.
                 Container(
-                  height: 48,
+                  height: OrbitSizes.controlHeight,
                   padding: EdgeInsets.symmetric(horizontal: space.space4),
                   decoration: ShapeDecoration(
                     color: colors.surface2,
@@ -370,7 +367,7 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
               onTap: _save,
               child: SizedBox(
                 width: double.infinity,
-                height: 52,
+                height: OrbitSizes.controlTall,
                 child: Center(
                   child: Text(
                     'Save weight',
@@ -439,8 +436,8 @@ class _StepButton extends StatelessWidget {
           customBorder: orbitShape(radius.hero),
           onTap: onTap,
           child: SizedBox(
-            width: _stepSize,
-            height: _stepSize,
+            width: OrbitSizes.controlTall,
+            height: OrbitSizes.controlTall,
             child: Center(
               child: Text(
                 label,

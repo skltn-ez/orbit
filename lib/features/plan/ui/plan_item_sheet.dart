@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/orbit_sheet.dart';
@@ -493,7 +494,7 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
                 children: [
                   Icon(
                     LucideIcons.alertTriangle,
-                    size: 16,
+                    size: OrbitSizes.iconSmall,
                     color: colors.alert,
                   ),
                   SizedBox(width: space.space1),
@@ -517,7 +518,11 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
 
             // Footer: divider, full-width CTA, then Delete for edits.
             SizedBox(height: space.space4),
-            Divider(height: 1, thickness: 1, color: colors.line),
+            Divider(
+              height: OrbitSizes.hairline,
+              thickness: OrbitSizes.hairline,
+              color: colors.line,
+            ),
             SizedBox(height: space.space4),
             _saveButton(),
             if (_isEdit)
@@ -566,9 +571,13 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
           customBorder: orbitShape(radius.segTrack),
           onTap: () => Navigator.of(context).pop(),
           child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(LucideIcons.x, size: 18, color: colors.ink),
+            width: OrbitSizes.controlCompact,
+            height: OrbitSizes.controlCompact,
+            child: Icon(
+              LucideIcons.x,
+              size: OrbitSizes.iconMedium,
+              color: colors.ink,
+            ),
           ),
         ),
       ),
@@ -628,7 +637,7 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(radius.segment),
         child: SizedBox(
-          height: 48,
+          height: OrbitSizes.controlHeight,
           child: Center(
             child: Text(
               label,
@@ -697,14 +706,14 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
           radius.segTrack,
           side: BorderSide(
             color: on ? colors.ink : colors.hairline,
-            width: 1.5,
+            width: OrbitSizes.fieldBorder,
           ),
         ),
         child: InkWell(
           customBorder: orbitShape(radius.segTrack),
           onTap: () => _toggleWeekday(weekday),
           child: SizedBox(
-            height: 48,
+            height: OrbitSizes.controlHeight,
             child: Center(
               child: Text(
                 _dayLetters[weekday - 1],
@@ -738,13 +747,13 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
       color: colors.surface,
       shape: orbitShape(
         radius.card,
-        side: BorderSide(color: colors.hairline, width: 1.5),
+        side: BorderSide(color: colors.hairline, width: OrbitSizes.fieldBorder),
       ),
       child: InkWell(
         customBorder: orbitShape(radius.card),
         onTap: onTap,
         child: SizedBox(
-          height: 48,
+          height: OrbitSizes.controlHeight,
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: space.space3),
             child: Row(
@@ -766,7 +775,9 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
                       color: colors.ink,
                       fontWeight: FontWeight.w600,
                     ),
-                    textAlign: caption == null ? TextAlign.start : TextAlign.end,
+                    textAlign: caption == null
+                        ? TextAlign.start
+                        : TextAlign.end,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -776,19 +787,23 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
                     behavior: HitTestBehavior.opaque,
                     onTap: onClear,
                     child: SizedBox(
-                      width: 48,
-                      height: 48,
+                      width: OrbitSizes.controlHeight,
+                      height: OrbitSizes.controlHeight,
                       child: Center(
                         child: Icon(
                           LucideIcons.x,
-                          size: 16,
+                          size: OrbitSizes.iconSmall,
                           color: colors.text2,
                         ),
                       ),
                     ),
                   )
                 else
-                  Icon(LucideIcons.chevronDown, size: 16, color: colors.text2),
+                  Icon(
+                    LucideIcons.chevronDown,
+                    size: OrbitSizes.iconSmall,
+                    color: colors.text2,
+                  ),
               ],
             ),
           ),
@@ -808,7 +823,10 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
     final radius = context.orbitRadius;
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius.card),
-      borderSide: BorderSide(color: colors.hairline, width: 1.5),
+      borderSide: BorderSide(
+        color: colors.hairline,
+        width: OrbitSizes.fieldBorder,
+      ),
     );
     return TextField(
       key: key,
@@ -828,7 +846,10 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
         border: border,
         enabledBorder: border,
         focusedBorder: border.copyWith(
-          borderSide: BorderSide(color: colors.ink, width: 1.5),
+          borderSide: BorderSide(
+            color: colors.ink,
+            width: OrbitSizes.fieldBorder,
+          ),
         ),
       ),
     );
@@ -849,7 +870,7 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
           customBorder: orbitShape(radius.hero),
           onTap: _save,
           child: SizedBox(
-            height: 52,
+            height: OrbitSizes.controlTall,
             child: Center(
               child: Text(
                 'Save',
