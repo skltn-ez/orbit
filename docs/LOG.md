@@ -13,6 +13,22 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.23.0
+
+- Task: ship redesign phase 7 (Notes) plus owner-requested update work as v0.23.0 (0.23.0+32).
+- Merged: #61 Notes (OpenCode): screen with search, filters, groups (Pinned / Today / This week /
+  Earlier), note sheet (pin, habit or day tag), Today header button, speed-dial Note, habit detail
+  section; a test proves note text never reaches the Coach context or logs. #62 native Focus
+  alarm (Devin): `FocusAlarm.kt` exact alarm with inexact fallback, notification channel,
+  `lib/core/alarm/focus_alarm.dart` (unused until the Focus screens). #63 update notifications
+  and in-app install (Devin): periodic `JobScheduler` check of `releases.atom`, one notification per
+  version, `DownloadManager` + `FileProvider` install with the unknown-apps prompt, browser
+  fallback; Install on the Today banner, the Check now snackbar and the Orbit card.
+- Owner reports handled: Check now had no install option (Settings only showed a snackbar).
+- Builders: Pi task 31 stopped after 18 min without commits; its work went into #63.
+- Release fixes: update-check test fixtures bumped (next version 0.24.0).
+- Checks: analyze ✅ · tests 1015 passed, 1 skipped · release APK built by check.ps1.
+
 ## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.22.0
 
 - Task: ship redesign phase 6 as v0.22.0 (0.22.0+31).
