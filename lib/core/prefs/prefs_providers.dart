@@ -1,0 +1,73 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/appearance/providers/appearance_providers.dart';
+import 'prefs_repository.dart';
+
+/// The Preferences flags as the app sees them right now. Every field
+/// defaults to the spec value when its `app_settings` key is absent.
+class PrefsState {
+  const PrefsState({
+    this.haptics = true,
+    this.shrinkNav = true,
+    this.showPaused = true,
+    this.onlyToday = false,
+    this.viewSwitcher = true,
+  });
+
+  /// `prefs.haptics` — a light buzz on tick and log.
+  final bool haptics;
+
+  /// `prefs.shrinkNav` — the nav pill collapses to icons on scroll.
+  final bool shrinkNav;
+
+  /// `prefs.showPaused` — the collapsed Paused group under habits.
+  final bool showPaused;
+
+  /// `prefs.onlyToday` — hide habits not scheduled today.
+  final bool onlyToday;
+
+  /// `prefs.viewSwitcher` — Week/Month/Year buttons on Today.
+  final bool viewSwitcher;
+
+  static bool _flag(Map<String, String> values, String key, bool fallback) =>
+      switch (values[key]) {
+        '1' => true,
+        '0' => false,
+        _ => fallback,
+      };
+
+  factory PrefsState.fromValues(Map<String, String> values) => PrefsState(
+    haptics: _flag(values, prefsHapticsKey, true),
+    shrinkNav: _flag(values, prefsShrinkNavKey, true),
+    showPaused: _flag(values, prefsShowPausedKey, true),
+    onlyToday: _flag(values, prefsOnlyTodayKey, false),
+    viewSwitcher: _flag(values, prefsViewSwitcherKey, true),
+  );
+}
+
+/// Live Preferences flags, read from `app_settings`. Follows restores:
+/// the settings stream re-emits after `appDatabaseProvider` is swapped.
+final prefsProvider = StreamProvider<PrefsState>(
+  (ref) => ref
+      .watch(settingsRepositoryProvider)
+      .watchAll()
+      .map(PrefsState.fromValues),
+);
+
+/// Commands for the Preferences screen. Writes go to `app_settings`; the
+/// [prefsProvider] stream updates every listener.
+class PrefsController {
+  PrefsController(this._repository);
+
+  final PrefsRepository _repository;
+
+  Future<void> set(String key, bool value) => _repository.set(key, value);
+}
+
+final prefsRepositoryProvider = Provider<PrefsRepository>(
+  (ref) => PrefsRepository(ref.watch(settingsRepositoryProvider)),
+);
+
+final prefsControllerProvider = Provider<PrefsController>(
+  (ref) => PrefsController(ref.watch(prefsRepositoryProvider)),
+);
