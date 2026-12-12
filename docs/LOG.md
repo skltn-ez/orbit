@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator — ship/v0.27.4
+
+- Task: ship v0.27.4 — haptics on Focus, Plan, Notes editor and steppers
+- Changed: pubspec 0.27.4+40, kAppVersion 0.27.4, update-test fixtures, STATUS, LOG.
+- Commits: this ship commit (ship.sh).
+- Checks: analyze ✅ · tests 1334 passed, 1 skipped · build ✅ (scripts/check.ps1) · installed — (GitHub prerelease only)
+- Notes / assumptions / left undone: none.
+
 ## 2026-12-12 — Orchestrator — ship/v0.27.3
 
 - Task: ship v0.27.3 — calendar sync: weekly plans visible, skip reasons, direction setting
