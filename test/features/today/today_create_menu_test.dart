@@ -202,7 +202,13 @@ void main() {
 
     expect(find.byType(FoodEntrySheet), findsOneWidget);
     // The sheet is seeded with today's date and opens closed.
-    expect(find.text('Add food'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FoodEntrySheet),
+        matching: find.text('Log food'),
+      ),
+      findsOneWidget,
+    );
     expect(
       tester.widget<FoodEntrySheet>(find.byType(FoodEntrySheet)).day,
       today,
