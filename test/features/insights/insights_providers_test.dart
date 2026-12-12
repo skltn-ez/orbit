@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,7 +83,7 @@ void main() {
     expect(s.fuel.averageKcal, isNull);
     expect(s.wallet.spentPaisa, 0);
     expect(s.plan.examCount, 0);
-    expect(container.read(coachContextProvider)!.split('\n'), hasLength(5));
+    expect(container.read(coachContextProvider)!.split('\n'), hasLength(6));
   });
 
   test('seeded data flows into every card', () async {
@@ -143,6 +144,22 @@ void main() {
       endMinute: 660,
     );
 
+    // A finished 25-minute focus session on Monday linked to Gym. Focus
+    // sessions carry no title or note, so only minutes + the habit name
+    // can reach the context.
+    await db.into(db.focusSessions).insert(
+      FocusSessionsCompanion.insert(
+        startedAt: DateTime.utc(2026, 3, 9, 4).millisecondsSinceEpoch,
+        endedAt: Value(
+          DateTime.utc(2026, 3, 9, 4, 25).millisecondsSinceEpoch,
+        ),
+        plannedMin: const Value(25),
+        mode: 'timer',
+        habitId: Value(gym),
+        completed: const Value(1),
+      ),
+    );
+
     final s = await snapshot();
     expect(s.habits.activeHabits, 2);
     // Mon 9th done, Tue 10th missed, today pending and out of both counts:
@@ -159,6 +176,9 @@ void main() {
     expect(s.plan.examCount, 1);
     expect(s.plan.nextExamName, 'Database exam');
     expect(s.plan.nextExamDaysAhead, 0);
+    expect(s.focus.totalMinutes, 25);
+    expect(s.focus.byHabit.single.name, 'Gym');
+    expect(s.focus.byHabit.single.minutes, 25);
     expect(s.isEmpty, isFalse);
 
     // The coach context is numbers, names and kinds only — never a note or
@@ -168,6 +188,7 @@ void main() {
     expect(text, isNot(contains(secretTxnNote)));
     expect(text, isNot(contains(secretHabitNote)));
     expect(text, isNot(contains(secretPlanNote)));
+    expect(text, contains('Focus: 25 min, "Gym" 25 min'));
     expect(text, contains('"Gym"'));
     expect(text, contains('"Food"'));
     expect(text.length, lessThanOrEqualTo(coachContextMaxChars));

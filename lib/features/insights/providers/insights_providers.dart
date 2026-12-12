@@ -11,6 +11,8 @@ import '../../../core/time/week_start.dart'
     show startOfWeekKey, weekRowOf;
 import '../../fuel/data/fuel_repository.dart';
 import '../../fuel/engine/fuel_engine.dart' show FoodEntryInfo, WeightEntryInfo;
+import '../../focus/data/focus_repository.dart';
+import '../../focus/domain/focus_info.dart' show FocusSessionInfo;
 import '../../habits/data/habit_repository.dart';
 import '../../habits/data/steps_repository.dart';
 import '../../habits/engine/habit_engine.dart'
@@ -32,6 +34,8 @@ export '../engine/insights_engine.dart'
     show
         BudgetState,
         FuelInsight,
+        FocusHabitMinutes,
+        FocusInsight,
         HabitsInsight,
         InsightsInput,
         InsightsPeriod,
@@ -163,6 +167,7 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
   final wallet = ref.watch(walletRepositoryProvider);
   final plan = ref.watch(planRepositoryProvider);
   final profile = ref.watch(profileRepositoryProvider);
+  final focus = ref.watch(focusRepositoryProvider);
 
   final today = ref.watch(insightsTodayProvider);
   final firstWeekday = ref.watch(weekStartWeekdayProvider);
@@ -183,6 +188,9 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
       // Active steps per habit: a steps habit scores partial days as credit
       // in the aggregates, same as on its detail screen (DECISIONS #33).
       ref.watch(stepsRepositoryProvider).watchAllSteps(),
+      // Focus sessions feed the Coach context's Focus line; the engine
+      // keeps only minutes and habit ids — never titles or notes.
+      focus.watchFocusSessions(),
     ],
     (values) {
       final habitRows = values[0] as List<Habit>;
@@ -196,6 +204,7 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
       final itemRows = values[8] as List<PlanItem>;
       final eventRows = values[9] as List<PlanEvent>;
       final stepRows = values[10] as List<HabitStep>;
+      final focusRows = values[11] as List<FocusSession>;
       final habitIdsWithSteps = {for (final step in stepRows) step.habitId};
 
       final logsByHabit = <int, Map<String, int>>{};
@@ -222,6 +231,14 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
         monthBudgetPaisa: budgetRow?.amountPaisa,
         planItems: [for (final item in itemRows) planItemInfoOf(item)],
         planEvents: [for (final event in eventRows) planEventInfoOf(event)],
+        focusSessions: [
+          for (final session in focusRows)
+            FocusSessionInfo(
+              startedAtMs: session.startedAt,
+              endedAtMs: session.endedAt,
+              habitId: session.habitId,
+            ),
+        ],
       );
 
       return computeInsights(input, period, firstWeekday: firstWeekday);

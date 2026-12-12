@@ -31,7 +31,7 @@ void main() {
       }
     });
 
-    test('the id list is exactly the documented nine', () {
+    test('the id list is exactly the documented ten', () {
       expect(CoachCardId.values.map((card) => card.tag), [
         'habits_week',
         'fuel_today',
@@ -42,6 +42,7 @@ void main() {
         'next_exam',
         'habit_whatif',
         'budget_projection',
+        'focus_vs_goal',
       ]);
     });
   });

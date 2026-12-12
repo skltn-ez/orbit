@@ -35,7 +35,10 @@ enum CoachCardId {
   habitWhatif('habit_whatif'),
 
   /// Month-end spend projection from the current pace vs budget.
-  budgetProjection('budget_projection');
+  budgetProjection('budget_projection'),
+
+  /// Focus minutes for the last days=7|30 vs the previous period.
+  focusVsGoal('focus_vs_goal');
 
   const CoachCardId(this.tag);
 

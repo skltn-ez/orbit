@@ -10,8 +10,21 @@ void main() {
       }
     });
 
-    test('focus_vs_goal is not registered yet (ships with Focus v0.24)', () {
-      expect(CoachCardId.values.map((id) => id.tag), isNot(contains('focus_vs_goal')));
+    test('focus_vs_goal is registered with days=7|30', () {
+      final entry = coachCardEntry(CoachCardId.focusVsGoal);
+      expect(entry, isNotNull);
+      // No args -> the 30-day default; explicit windows validate.
+      expect(validateCoachCardParams(CoachCardId.focusVsGoal, ''), {
+        'days': 30,
+      });
+      expect(
+        validateCoachCardParams(CoachCardId.focusVsGoal, ' days=7'),
+        {'days': 7},
+      );
+      expect(
+        validateCoachCardParams(CoachCardId.focusVsGoal, ' days=14'),
+        isNull,
+      );
     });
   });
 

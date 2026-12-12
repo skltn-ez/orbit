@@ -65,10 +65,6 @@ class CoachCardRegistryEntry {
 
 /// Every card the model may request, parameterless ones included (an
 /// empty [CoachCardRegistryEntry.params] means the tag takes no arguments).
-///
-/// `focus_vs_goal` is deliberately absent: Focus ships in v0.24 — register
-/// it then.
-// TODO(focus-v0.24): register focus_vs_goal once the Focus feature ships.
 final List<CoachCardRegistryEntry> coachCardRegistry = [
   const CoachCardRegistryEntry(
     id: CoachCardId.habitsWeek,
@@ -152,6 +148,20 @@ final List<CoachCardRegistryEntry> coachCardRegistry = [
     prompt:
         'month-end spend projection from the current pace vs the monthly '
         'budget.',
+  ),
+  const CoachCardRegistryEntry(
+    id: CoachCardId.focusVsGoal,
+    params: [
+      CoachParamSpec(
+        key: 'days',
+        type: CoachParamType.integer,
+        values: [7, 30],
+        fallback: 30,
+      ),
+    ],
+    prompt:
+        'focus minutes vs the previous period, split per habit; '
+        'days=7 or days=30 (default 30).',
   ),
 ];
 
