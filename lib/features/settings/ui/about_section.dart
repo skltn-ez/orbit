@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/app_version.dart';
+import '../../../core/platform/open_url.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/update/update_checker.dart';
+import '../../../core/update/update_installer.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/widgets/orbit_card.dart';
 
@@ -42,7 +44,13 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
       final info = result.info;
       if (info != null && isNewerVersion(info.version, kAppVersion)) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Orbit ${info.version} is available')),
+          SnackBar(
+            content: Text('Orbit ${info.version} is available'),
+            action: SnackBarAction(
+              label: 'Install',
+              onPressed: () => _installUpdate(info),
+            ),
+          ),
         );
       } else {
         messenger.showSnackBar(
@@ -54,6 +62,17 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
         const SnackBar(content: Text("Couldn't reach GitHub. Try again later.")),
       );
     }
+  }
+
+  /// The snackbar's Install action: native download+install first,
+  /// urlOpener as the fallback (same rule as the Today banner).
+  Future<void> _installUpdate(UpdateInfo info) async {
+    final installer = ref.read(updateInstallerProvider);
+    final opener = ref.read(urlOpenerProvider);
+    final tag = releaseTagFor(info);
+    if (tag != null && await installer.install(tag)) return;
+    final url = info.apkUrl ?? info.releasePageUrl;
+    if (url.isNotEmpty) await opener.open(url);
   }
 
   @override

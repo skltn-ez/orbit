@@ -6,6 +6,7 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/update/update_checker.dart';
+import 'package:orbit/core/update/update_installer.dart';
 import 'package:orbit/core/update/update_providers.dart';
 import 'package:orbit/features/settings/data/settings_repository.dart';
 
@@ -28,6 +29,7 @@ void main() {
   late AppDatabase db;
   late SettingsRepository repo;
   late FakeChecker fake;
+  late FakeUpdateInstaller installer;
   late ProviderContainer container;
 
   Future<void> pumpLoad() async {
@@ -57,6 +59,7 @@ void main() {
             'https://github.com/skltn-ez/orbit/releases/download/v0.23.0/app-arm64-v8a-release.apk',
       ),
     );
+    installer = FakeUpdateInstaller();
   });
 
   tearDown(() async {
@@ -70,6 +73,7 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(() => instant ?? fixedInstant),
         updateCheckerProvider.overrideWithValue(fake),
+        updateInstallerProvider.overrideWithValue(installer),
       ],
     );
     return container;
@@ -134,11 +138,12 @@ void main() {
     expect(container.read(updateProvider).enabled, isFalse);
     expect(container.read(updateProvider).showBanner, isFalse);
 
-    // Re-enabling checks at once.
+    // Re-enabling checks at once, and the native job is told both ways.
     await container.read(updateProvider.notifier).setEnabled(true);
     expect(fake.calls, 1);
     expect(await repo.get(updateEnabledKey), 'true');
     expect(container.read(updateProvider).showBanner, isTrue);
+    expect(installer.backgroundCalls, containsAllInOrder([false, true]));
   });
 
   test('the 12-hour throttle blocks a second automatic check', () async {
@@ -169,6 +174,7 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(() => later),
         updateCheckerProvider.overrideWithValue(fake),
+        updateInstallerProvider.overrideWithValue(installer),
       ],
     );
     addTearDown(laterContainer.dispose);

@@ -5,6 +5,7 @@ import '../../features/settings/data/settings_repository.dart';
 import '../app_version.dart';
 import '../time/clock.dart';
 import 'update_checker.dart';
+import 'update_installer.dart';
 
 /// The three update-check settings keys in `app_settings`.
 const updateEnabledKey = 'update.enabled';
@@ -61,9 +62,11 @@ class UpdateController extends StateNotifier<UpdateState> {
     required SettingsRepository repository,
     required UpdateChecker checker,
     required Clock clock,
+    required UpdateInstaller installer,
   }) : _repository = repository,
        _checker = checker,
        _clock = clock,
+       _installer = installer,
        super(const UpdateState()) {
     _load();
   }
@@ -71,6 +74,7 @@ class UpdateController extends StateNotifier<UpdateState> {
   final SettingsRepository _repository;
   final UpdateChecker _checker;
   final Clock _clock;
+  final UpdateInstaller _installer;
 
   /// The check currently in flight, so a manual "Check now" tapped during
   /// an automatic check waits for its real answer instead of reporting the
@@ -89,6 +93,9 @@ class UpdateController extends StateNotifier<UpdateState> {
         enabled: enabledRaw != 'false',
         dismissedVersion: dismissed,
       );
+      // Mirror the flag so the native background job matches even when
+      // the setting changed outside setEnabled (e.g. a restore).
+      await _mirrorBackgroundChecks(state.enabled);
       await checkIfDue();
     } catch (_) {
       // No settings yet (or a closed database): stay silent, no banner.
@@ -157,9 +164,18 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// Turns automatic checks on or off. Turning on checks at once.
   Future<void> setEnabled(bool enabled) async {
     await _repository.set(updateEnabledKey, enabled ? 'true' : 'false');
+    await _mirrorBackgroundChecks(enabled);
     if (!mounted) return;
     state = state.copyWith(enabled: enabled);
     if (enabled) await checkIfDue();
+  }
+
+  /// Mirrors `update.enabled` to the native JobScheduler job. Never
+  /// throws — a missing channel or platform refusal is not fatal.
+  Future<void> _mirrorBackgroundChecks(bool enabled) async {
+    try {
+      await _installer.setBackgroundChecks(enabled);
+    } catch (_) {}
   }
 
   /// "Later": hide this version until a newer one appears.
@@ -192,5 +208,6 @@ final updateProvider = StateNotifierProvider<UpdateController, UpdateState>((
     repository: ref.watch(settingsRepositoryProvider),
     checker: ref.watch(updateCheckerProvider),
     clock: ref.watch(clockProvider),
+    installer: ref.watch(updateInstallerProvider),
   );
 });
