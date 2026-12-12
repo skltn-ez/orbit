@@ -278,6 +278,7 @@ class _CalCell extends StatelessWidget {
         selected: selected,
         label: planLongDate(day!, today),
         child: Material(
+          key: Key('plan-cal-day-$day'),
           color: selected ? colors.accent : Colors.transparent,
           shape: shape,
           clipBehavior: Clip.antiAlias,
@@ -297,6 +298,7 @@ class _CalCell extends StatelessWidget {
                   ),
                   SizedBox(height: space.space1 / 2),
                   Container(
+                    key: Key('plan-cal-dot-$day'),
                     width: OrbitSizes.planDotSize,
                     height: OrbitSizes.planDotSize,
                     decoration: BoxDecoration(

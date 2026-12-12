@@ -266,6 +266,7 @@ class _StripChip extends StatelessWidget {
                 ),
                 SizedBox(height: space.space1),
                 Container(
+                  key: Key('plan-strip-dot-$day'),
                   width: OrbitSizes.planDotSize,
                   height: OrbitSizes.planDotSize,
                   decoration: BoxDecoration(
