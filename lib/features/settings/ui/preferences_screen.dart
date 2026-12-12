@@ -9,9 +9,9 @@ import '../../../core/update/update_providers.dart';
 import '../../../core/theme/orbit_sizes.dart';
 
 /// Settings → Preferences (docs/redesign/REDESIGN-SPEC.md §4): grouped
-/// Off/On rows over the `prefs.*` flags in `app_settings`. The cut-line
-/// rows from the mockup (Week starts, Day starts, Tick effect, Completed
-/// last) are not built — QUESTIONS #15.
+/// Off/On rows over the `prefs.*` flags in `app_settings`. Week starts and
+/// Day starts are not built (QUESTIONS #15: Week starts is its own task,
+/// Day starts is dropped).
 class PreferencesScreen extends ConsumerWidget {
   const PreferencesScreen({super.key});
 
@@ -61,6 +61,14 @@ class PreferencesScreen extends ConsumerWidget {
               label: 'General',
               rows: [
                 flagRow(
+                  'tick-effect',
+                  LucideIcons.sparkles,
+                  'Tick effect',
+                  'The pop when you finish a habit',
+                  prefs.tickEffect,
+                  (v) => controller.set(prefsTickEffectKey, v),
+                ),
+                flagRow(
                   'haptics',
                   LucideIcons.vibrate,
                   'Haptics',
@@ -73,6 +81,14 @@ class PreferencesScreen extends ConsumerWidget {
             _PrefGroup(
               label: 'Today',
               rows: [
+                flagRow(
+                  'completed-last',
+                  LucideIcons.arrowDownWideNarrow,
+                  'Completed last',
+                  'Finished habits move to the bottom',
+                  prefs.completedLast,
+                  (v) => controller.set(prefsCompletedLastKey, v),
+                ),
                 flagRow(
                   'only-today',
                   LucideIcons.eyeOff,
@@ -231,10 +247,7 @@ class _PrefRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: text.rowTitle.copyWith(color: colors.ink),
-                ),
+                Text(title, style: text.rowTitle.copyWith(color: colors.ink)),
                 SizedBox(height: 2),
                 Text(
                   subtitle,
@@ -321,7 +334,8 @@ class _BoolSegments extends StatelessWidget {
         children: [
           // Painted track, centred in the 48dp hit area.
           Positioned(
-            top: (OrbitSizes.controlHeight - OrbitSizes.segmentHeight) / 2 -
+            top:
+                (OrbitSizes.controlHeight - OrbitSizes.segmentHeight) / 2 -
                 space.space1,
             bottom:
                 (OrbitSizes.controlHeight - OrbitSizes.segmentHeight) / 2 -

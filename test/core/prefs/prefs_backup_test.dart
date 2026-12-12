@@ -58,6 +58,8 @@ void main() {
     await repo.set(prefsShowPausedKey, false);
     await repo.set(prefsOnlyTodayKey, true);
     await repo.set(prefsViewSwitcherKey, false);
+    await repo.set(prefsTickEffectKey, false);
+    await repo.set(prefsCompletedLastKey, true);
     await SettingsRepository(db).set('update.enabled', 'false');
 
     final backup = await makeService().createSnapshotFile(db);
@@ -76,11 +78,36 @@ void main() {
         reason: '$key missing after restore',
       );
     }
-    expect(await PrefsRepository(restored).get(prefsHapticsKey, fallback: true), isFalse);
-    expect(await PrefsRepository(restored).get(prefsShrinkNavKey, fallback: true), isFalse);
-    expect(await PrefsRepository(restored).get(prefsShowPausedKey, fallback: true), isFalse);
-    expect(await PrefsRepository(restored).get(prefsOnlyTodayKey, fallback: false), isTrue);
-    expect(await PrefsRepository(restored).get(prefsViewSwitcherKey, fallback: true), isFalse);
+    expect(
+      await PrefsRepository(restored).get(prefsHapticsKey, fallback: true),
+      isFalse,
+    );
+    expect(
+      await PrefsRepository(restored).get(prefsShrinkNavKey, fallback: true),
+      isFalse,
+    );
+    expect(
+      await PrefsRepository(restored).get(prefsShowPausedKey, fallback: true),
+      isFalse,
+    );
+    expect(
+      await PrefsRepository(restored).get(prefsOnlyTodayKey, fallback: false),
+      isTrue,
+    );
+    expect(
+      await PrefsRepository(restored).get(prefsViewSwitcherKey, fallback: true),
+      isFalse,
+    );
+    expect(
+      await PrefsRepository(restored).get(prefsTickEffectKey, fallback: true),
+      isFalse,
+    );
+    expect(
+      await PrefsRepository(
+        restored,
+      ).get(prefsCompletedLastKey, fallback: false),
+      isTrue,
+    );
     expect(await restored.get('update.enabled'), 'false');
   });
 }

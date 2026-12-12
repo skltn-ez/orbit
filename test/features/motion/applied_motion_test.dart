@@ -81,15 +81,15 @@ void main() {
     await tester.tap(action);
 
     // Advance frame by frame (10 ms) and remember the peak — the pop is
-    // 200 ms long, so this never reaches a full settle mid-animation.
+    // 220 ms long, so this never reaches a full settle mid-animation.
     var peak = 1.0;
     for (var i = 0; i < 24; i++) {
       await tester.pump(const Duration(milliseconds: 10));
       peak = peak > tileScale(tester) ? peak : tileScale(tester);
     }
 
-    expect(peak, greaterThan(1.05));
-    expect(peak, lessThanOrEqualTo(1.125));
+    expect(peak, greaterThan(1.12));
+    expect(peak, lessThan(1.25));
     expect(tileScale(tester), 1);
     final scrollable = find.byType(Scrollable).first;
     for (var i = 0; i < 2; i++) {
