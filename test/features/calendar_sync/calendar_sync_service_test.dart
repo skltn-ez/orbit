@@ -331,6 +331,76 @@ void main() {
     });
   });
 
+  group('sync direction', () {
+    test('send mode pushes and repairs but never imports', () async {
+      await settings.set(calendarSyncDirectionKey, 'send');
+      await settings.remove(calendarSyncRepairKey);
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 2,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await enable();
+      await pumpEventQueue(times: 100);
+
+      // Create plus the one-time repair update; flag gets set.
+      expect(bridge.upserts, hasLength(2));
+      expect(await settings.get(calendarSyncRepairKey), '1');
+
+      // A foreign calendar event is not imported in send mode.
+      final start = kathmanduWallToUtcMs('2026-03-20', 540);
+      bridge.events.add(
+        CalEvent(
+          id: 701,
+          title: 'Dentist',
+          dtstartUtcMs: start,
+          dtendUtcMs: start + 60 * 60000,
+        ),
+      );
+      final summary = await service.syncNow();
+      expect(await plan.getEvents(), isEmpty);
+      expect(summary!.counts.imported, 0);
+    });
+
+    test('fetch mode imports but never pushes or repairs', () async {
+      await settings.set(calendarSyncDirectionKey, 'fetch');
+      await settings.remove(calendarSyncRepairKey);
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 2,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await enable();
+      await pumpEventQueue(times: 100);
+
+      // No pushes at all, and the repair neither runs nor sets its flag.
+      expect(bridge.upserts, isEmpty);
+      expect(bridge.deletes, isEmpty);
+      expect(await settings.get(calendarSyncRepairKey), isNull);
+
+      // The calendar->Orbit direction still works.
+      final start = kathmanduWallToUtcMs('2026-03-20', 540);
+      bridge.events.add(
+        CalEvent(
+          id: 702,
+          title: 'Dentist',
+          dtstartUtcMs: start,
+          dtendUtcMs: start + 60 * 60000,
+        ),
+      );
+      final summary = await service.syncNow();
+      expect((await plan.getEvents()), hasLength(1));
+      expect(summary!.counts.imported, 1);
+      expect(bridge.upserts, isEmpty);
+      expect(bridge.deletes, isEmpty);
+      expect(await settings.get(calendarSyncRepairKey), isNull);
+    });
+  });
+
   test('disable turns the flag off and cancels the job', () async {
     await enable();
     await service.setEnabled(false);

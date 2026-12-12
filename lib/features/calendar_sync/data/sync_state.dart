@@ -10,6 +10,9 @@ const calendarSyncStateKey = 'calendarSync.state';
 const calendarSyncLastResultKey = 'calendarSync.lastResult';
 const calendarSyncLastSyncKey = 'calendarSync.lastSyncMs';
 
+/// Sync direction: 'both' | 'send' | 'fetch'; missing means 'both'.
+const calendarSyncDirectionKey = 'calendarSync.direction';
+
 /// One-time repair flag: '1' once every pre-DURATION-fix pair has been
 /// re-pushed (see CalendarSyncService._repairPairs).
 const calendarSyncRepairKey = 'calendarSync.repairV1';

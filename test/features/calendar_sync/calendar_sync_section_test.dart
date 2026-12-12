@@ -154,6 +154,28 @@ void main() {
 
     await disposeApp(tester);
   });
+
+  testWidgets('direction selector stores the picked mode', (tester) async {
+    await settings.set(calendarSyncEnabledKey, '1');
+    await settings.set(calendarSyncCalendarIdKey, '11');
+    await settings.set(calendarSyncRepairKey, '1');
+
+    await pumpManage(tester);
+
+    expect(find.text('Two-way'), findsOneWidget);
+    expect(find.text('Send only'), findsOneWidget);
+    expect(find.text('Fetch only'), findsOneWidget);
+
+    await tester.tap(find.text('Send only'));
+    await tester.pumpAndSettle();
+    expect(await settings.get(calendarSyncDirectionKey), 'send');
+
+    await tester.tap(find.text('Fetch only'));
+    await tester.pumpAndSettle();
+    expect(await settings.get(calendarSyncDirectionKey), 'fetch');
+
+    await disposeApp(tester);
+  });
 }
 
 class _FakeChecker extends UpdateChecker {

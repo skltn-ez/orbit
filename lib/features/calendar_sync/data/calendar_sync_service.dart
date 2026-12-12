@@ -86,6 +86,21 @@ class CalendarSyncService {
   Future<CalendarSyncState> _loadState() async =>
       CalendarSyncState.decode(await _settings.get(calendarSyncStateKey));
 
+  /// The stored direction; anything but 'send'/'fetch' means two-way.
+  Future<SyncDirection> _direction() async {
+    return switch (await _settings.get(calendarSyncDirectionKey)) {
+      'send' => SyncDirection.send,
+      'fetch' => SyncDirection.fetch,
+      _ => SyncDirection.both,
+    };
+  }
+
+  /// Stores the direction picked in the sync section and re-syncs.
+  Future<void> setDirection(SyncDirection direction) async {
+    await _settings.set(calendarSyncDirectionKey, direction.name);
+    unawaited(syncIfEnabled());
+  }
+
   Future<void> _saveState(CalendarSyncState state) =>
       _settings.set(calendarSyncStateKey, state.encode());
 
@@ -187,6 +202,7 @@ class CalendarSyncService {
       );
     }
 
+    final direction = await _direction();
     final outcome = computeSync(
       SyncInput(
         items: items,
@@ -194,6 +210,7 @@ class CalendarSyncService {
         calendarEvents: calEvents,
         pairs: state.pairs,
         today: today,
+        direction: direction,
       ),
     );
 
@@ -209,8 +226,10 @@ class CalendarSyncService {
     // calendar rows that never expand, and nothing on either side
     // changed so the engine pushes no update. Re-push every pair once;
     // the flag is set only when all of them succeeded so a failure
-    // retries on the next run.
-    if (await _settings.get(calendarSyncRepairKey) != '1' &&
+    // retries on the next run. Fetch mode never pushes, so the repair
+    // does not run there — and must not set its flag either.
+    if (direction != SyncDirection.fetch &&
+        await _settings.get(calendarSyncRepairKey) != '1' &&
         await _repairPairs(pairs, calendarId)) {
       await _settings.set(calendarSyncRepairKey, '1');
     }
