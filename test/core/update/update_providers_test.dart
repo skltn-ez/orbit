@@ -16,9 +16,9 @@ class FakeChecker extends UpdateChecker {
   var calls = 0;
 
   @override
-  Future<UpdateInfo?> check() async {
+  Future<UpdateCheckResult> check() async {
     calls++;
-    return info;
+    return UpdateCheckResult(info: info, failed: false);
   }
 }
 
@@ -158,9 +158,9 @@ void main() {
     expect(fake.calls, 0);
 
     // Manual check ignores the throttle.
-    final info = await container.read(updateProvider.notifier).checkNow();
+    final result = await container.read(updateProvider.notifier).checkNow();
     expect(fake.calls, 1);
-    expect(info?.version, '0.22.0');
+    expect(result?.info?.version, '0.22.0');
 
     // Past 12 hours, the automatic check runs again.
     final later = fixedInstant.add(const Duration(hours: 13));
