@@ -137,6 +137,8 @@ void main() {
     );
     await settings.set(calendarSyncEnabledKey, '1');
     await settings.set(calendarSyncCalendarIdKey, '11');
+    // The one-time DURATION repair has its own service tests.
+    await settings.set(calendarSyncRepairKey, '1');
 
     await pumpManage(tester);
 

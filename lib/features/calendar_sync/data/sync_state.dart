@@ -10,6 +10,10 @@ const calendarSyncStateKey = 'calendarSync.state';
 const calendarSyncLastResultKey = 'calendarSync.lastResult';
 const calendarSyncLastSyncKey = 'calendarSync.lastSyncMs';
 
+/// One-time repair flag: '1' once every pre-DURATION-fix pair has been
+/// re-pushed (see CalendarSyncService._repairPairs).
+const calendarSyncRepairKey = 'calendarSync.repairV1';
+
 /// The persisted sync state: the pair map plus bookkeeping.
 class CalendarSyncState {
   const CalendarSyncState({

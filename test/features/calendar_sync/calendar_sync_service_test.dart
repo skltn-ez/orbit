@@ -23,7 +23,7 @@ void main() {
   late SettingsRepository settings;
   late FakeCalendarBridge bridge;
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase.test(NativeDatabase.memory());
     bridge = FakeCalendarBridge(
       calendars: const [
@@ -46,6 +46,9 @@ void main() {
     service = container.read(calendarSyncServiceProvider);
     plan = container.read(planRepositoryProvider);
     settings = SettingsRepository(db);
+    // The one-time DURATION repair is covered by its own tests; steady
+    // -state tests run with it already done.
+    await settings.set(calendarSyncRepairKey, '1');
   });
 
   tearDown(() async {
@@ -265,6 +268,67 @@ void main() {
     expect(summary, isNull);
     expect(bridge.upserts, isEmpty);
     expect(bridge.readCalls, 0);
+  });
+
+  group('one-time DURATION repair', () {
+    test('re-pushes every pair once, then sets the flag', () async {
+      await settings.remove(calendarSyncRepairKey);
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 2,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await plan.addItem(
+        name: 'Gym',
+        kind: 'other',
+        weekdayMask: 4,
+        startMinute: 1080,
+        endMinute: 1140,
+      );
+      await enable();
+      await pumpEventQueue(times: 100);
+
+      // First sync: two creates, then two repair updates carrying the
+      // paired event ids.
+      expect(bridge.upserts, hasLength(4));
+      final updates = bridge.upserts.sublist(2);
+      expect(updates.every((u) => u.id != null), isTrue);
+      expect(await settings.get(calendarSyncRepairKey), '1');
+
+      // The next run is steady state: no repair, no pushes.
+      await service.syncNow();
+      expect(bridge.upserts, hasLength(4));
+    });
+
+    test('flag stays unset when a repair write fails, retries next run',
+        () async {
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 2,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await enable();
+      await pumpEventQueue(times: 100);
+      expect(await settings.get(calendarSyncRepairKey), '1');
+
+      // Simulate a fleet that still needs the repair (e.g. the flag
+      // was lost) with the calendar write failing.
+      await settings.remove(calendarSyncRepairKey);
+      bridge.failUpserts = true;
+      await service.syncNow();
+      expect(await settings.get(calendarSyncRepairKey), isNull);
+
+      bridge.failUpserts = false;
+      final before = bridge.upserts.length;
+      await service.syncNow();
+      expect(bridge.upserts.length, before + 1);
+      expect(bridge.upserts.last.id, isNotNull);
+      expect(await settings.get(calendarSyncRepairKey), '1');
+    });
   });
 
   test('disable turns the flag off and cancels the job', () async {
