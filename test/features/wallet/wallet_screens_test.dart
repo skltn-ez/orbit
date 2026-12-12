@@ -479,6 +479,58 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('an archived stored category shows as a marked chip', (
+      tester,
+    ) async {
+      // The owner bug: a Fuel transaction whose category was archived
+      // showed NO selected chip, because the strip only lists unarchived
+      // categories.
+      final fuelId = await repo.addCategory(name: 'Fuel', kind: 'expense');
+      await repo.archiveCategory(fuelId);
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 72000,
+        kind: 'expense',
+        categoryId: fuelId,
+        note: 'Fuel fill',
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openEditSheet(tester, 'Fuel fill');
+
+      // The archived category is prepended, selected and marked.
+      final fuelChip = find.widgetWithText(ChoiceChip, 'Fuel');
+      expect(fuelChip, findsOneWidget);
+      expect(tester.widget<ChoiceChip>(fuelChip).selected, isTrue);
+      expect(
+        find.descendant(
+          of: fuelChip,
+          matching: find.byIcon(LucideIcons.archive),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == 'Fuel, archived',
+        ),
+        findsOneWidget,
+      );
+
+      // Saving without picking another chip keeps the archived category.
+      await tapSave(tester);
+      var rows = await db.select(db.transactions).get();
+      expect(rows.single.categoryId, fuelId);
+
+      // Picking another chip drops the archived one; saving stores it.
+      await openEditSheet(tester, 'Fuel fill');
+      await tapCategory(tester, 'Food');
+      expect(fuelChip, findsNothing);
+      await tapSave(tester);
+      rows = await db.select(db.transactions).get();
+      expect(rows.single.categoryId, await categoryId('Food'));
+      await disposeApp(tester);
+    });
+
     testWidgets('fits 320 px at 1.3x text without overflow', (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;

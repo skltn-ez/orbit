@@ -284,7 +284,25 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     final radius = context.orbitRadius;
     final allCategories =
         ref.watch(walletCategoriesProvider).value ?? const <MoneyCategory>[];
-    final categories = _categoriesFor(_kind, allCategories);
+    final allWithArchived =
+        ref.watch(allWalletCategoriesProvider).value ?? const <MoneyCategory>[];
+    var categories = _categoriesFor(_kind, allCategories);
+    // Edit mode: a stored category that is archived (or otherwise missing
+    // from the unarchived strip) still has to show as selected, so it is
+    // prepended as a muted chip. It disappears as soon as another chip is
+    // picked because it only exists while it is the selection.
+    final archivedChipIds = <int>{};
+    if (_isEdit &&
+        _categoryId != null &&
+        !categories.any((c) => c.id == _categoryId)) {
+      for (final c in allWithArchived) {
+        if (c.id == _categoryId) {
+          categories = [c, ...categories];
+          archivedChipIds.add(c.id);
+          break;
+        }
+      }
+    }
 
     // The header never grows under the status bar (the sheet used to run
     // to full height); the middle scrolls and the footer stays pinned.
@@ -412,6 +430,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                       child: _CategoryRows(
                         categories: categories,
                         selectedId: _categoryId,
+                        archivedIds: archivedChipIds,
                         onSelected: (id) => setState(() {
                           _categoryId = id;
                           _error = null;
@@ -693,11 +712,17 @@ class _CategoryRows extends StatefulWidget {
     required this.categories,
     required this.selectedId,
     required this.onSelected,
+    this.archivedIds = const {},
   });
 
   final List<MoneyCategory> categories;
   final int? selectedId;
   final ValueChanged<int> onSelected;
+
+  /// Chips for categories that are not in the active list (e.g. an
+  /// archived category stored on the transaction being edited). They
+  /// render muted and announce ", archived" to semantics.
+  final Set<int> archivedIds;
 
   @override
   State<_CategoryRows> createState() => _CategoryRowsState();
@@ -765,16 +790,38 @@ class _CategoryRowsState extends State<_CategoryRows> {
 
     Widget chip(MoneyCategory c) {
       final selected = widget.selectedId == c.id;
-      return Padding(
+      final archived = widget.archivedIds.contains(c.id);
+      final nameColor = selected
+          ? colors.onAccent
+          : archived
+          ? colors.text3
+          : colors.text2;
+      final name = Text(
+        c.name,
+        style: text.label.copyWith(color: nameColor),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+      final content = Padding(
         key: selected ? _selectedKey : null,
         padding: EdgeInsets.only(right: space.space2),
         child: ChoiceChip(
-          label: Text(
-            c.name,
-            style: text.label.copyWith(
-              color: selected ? colors.onAccent : colors.text2,
-            ),
-          ),
+          // An archived category keeps its selected look but carries an
+          // archive glyph so it reads as "the stored, archived pick".
+          label: archived
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      LucideIcons.archive,
+                      size: OrbitSizes.iconSmall,
+                      color: nameColor,
+                    ),
+                    SizedBox(width: space.space1),
+                    Flexible(child: name),
+                  ],
+                )
+              : name,
           selected: selected,
           showCheckmark: false,
           // 36px chip from the mockup; the strip is 2 x 36 + spacing.
@@ -789,6 +836,15 @@ class _CategoryRowsState extends State<_CategoryRows> {
           ),
           onSelected: (_) => widget.onSelected(c.id),
         ),
+      );
+      if (!archived) return content;
+      // Muted archived chip: its own semantics node announces
+      // "<name>, archived" instead of the plain chip label.
+      return Semantics(
+        button: true,
+        label: '${c.name}, archived',
+        onTap: () => widget.onSelected(c.id),
+        child: ExcludeSemantics(child: content),
       );
     }
 
