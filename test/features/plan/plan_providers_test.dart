@@ -362,6 +362,31 @@ void main() {
     expect(container.read(planEventsProvider).value!.single.name, 'Exam');
   });
 
+    test('nothing in 7 days returns null', () async {
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(container.read(planNextAheadProvider).value, isNull);
+    });
+
+    test('item 7 days ahead is returned', () async {
+      // 7 days ahead is Wednesday 2026-03-18
+      await plan.addEvent(
+        name: 'Next Week Event',
+        kind: 'other',
+        day: '2026-03-18',
+        startMinute: 600,
+        endMinute: 660,
+      );
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      final ahead = container.read(planNextAheadProvider).value!;
+      expect(ahead.occurrence.name, 'Next Week Event');
+      expect(ahead.daysAhead, 7);
+    });
+  });
+
   testWidgets('the day view rolls to the new day at midnight', (tester) async {
     // 23:59 NPT on Wed 2026-03-11.
     var now = DateTime.utc(2026, 3, 11, 18, 14);
