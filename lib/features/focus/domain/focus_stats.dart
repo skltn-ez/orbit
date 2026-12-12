@@ -49,6 +49,17 @@ class FocusStatsSnapshot {
   final Map<int, int> minutesByHabit;
   final List<int> heatmapLevels;
 
+  /// Focused minutes in the 7 days before the current week (Week delta).
+  final int previousWeekMinutes;
+
+  /// Focused minutes in the calendar month before the current one
+  /// (Month delta).
+  final int previousMonthMinutes;
+
+  /// 'YYYY-MM' of the earliest finished session, or null when there is
+  /// none (Year "since you started" line).
+  final String? firstSessionMonth;
+
   const FocusStatsSnapshot({
     required this.totals,
     required this.weekBars,
@@ -56,6 +67,9 @@ class FocusStatsSnapshot {
     required this.yearBars,
     required this.minutesByHabit,
     required this.heatmapLevels,
+    required this.previousWeekMinutes,
+    required this.previousMonthMinutes,
+    required this.firstSessionMonth,
   });
 }
 
@@ -136,6 +150,24 @@ abstract final class FocusStatsEngine {
       total += minutesOnDay(sessions, _addDays(start, i));
     }
     return total;
+  }
+
+  /// Focused minutes on every day in the inclusive 'YYYY-MM-DD' range
+  /// [fromDay]..[toDay]. Only finished sessions count.
+  static int minutesInDayRange(
+    List<FocusSession> sessions,
+    String fromDay,
+    String toDay,
+  ) {
+    var totalMs = 0;
+    for (final s in sessions) {
+      if (s.endedAt == null) continue;
+      final day = _dayKeyOf(s);
+      if (day.compareTo(fromDay) >= 0 && day.compareTo(toDay) <= 0) {
+        totalMs += s.endedAt! - s.startedAt;
+      }
+    }
+    return totalMs ~/ 60000;
   }
 
   /// Focused minutes inside the calendar month containing [todayKey].
@@ -326,6 +358,21 @@ abstract final class FocusStatsEngine {
     required String todayKey,
     required int firstWeekday,
   }) {
+    final weekStart = startOfWeekKey(todayKey, firstWeekday);
+    final (prevMonthFrom, prevMonthTo) = _previousMonthRange(todayKey);
+
+    String? firstMonth;
+    var earliest = 1 << 62;
+    for (final s in sessions) {
+      if (s.endedAt == null) continue;
+      if (s.startedAt < earliest) earliest = s.startedAt;
+    }
+    if (earliest != 1 << 62) {
+      firstMonth = KathmanduDay.monthKey(
+        DateTime.fromMillisecondsSinceEpoch(earliest),
+      );
+    }
+
     return FocusStatsSnapshot(
       totals: totals(sessions, todayKey, firstWeekday),
       weekBars: weekBars(sessions, todayKey, firstWeekday),
@@ -333,6 +380,34 @@ abstract final class FocusStatsEngine {
       yearBars: yearBars(sessions, todayKey),
       minutesByHabit: minutesByHabit(sessions),
       heatmapLevels: heatmapLevels(sessions, todayKey),
+      previousWeekMinutes: minutesInDayRange(
+        sessions,
+        _addDays(weekStart, -7),
+        _addDays(weekStart, -1),
+      ),
+      previousMonthMinutes: minutesInDayRange(
+        sessions,
+        prevMonthFrom,
+        prevMonthTo,
+      ),
+      firstSessionMonth: firstMonth,
+    );
+  }
+
+  /// The first and last 'YYYY-MM-DD' keys of the calendar month before the
+  /// one containing [todayKey].
+  static (String, String) _previousMonthRange(String todayKey) {
+    final month = todayKey.substring(0, 7); // 'YYYY-MM'
+    final year = int.parse(month.substring(0, 4));
+    final monthNum = int.parse(month.substring(5, 7));
+    // DateTime normalises month 0 to December of the previous year.
+    final prev = DateTime(year, monthNum - 1);
+    final lastDay = DateTime(prev.year, prev.month + 1, 0).day;
+    String key(int y, int m, int d) =>
+        '$y-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+    return (
+      key(prev.year, prev.month, 1),
+      key(prev.year, prev.month, lastDay),
     );
   }
 }

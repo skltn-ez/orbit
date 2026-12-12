@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../app/shell.dart';
+import '../features/focus/ui/focus_stats_screen.dart';
 import '../features/fuel/ui/fuel_screen.dart';
 import '../features/fuel/ui/weight_screen.dart';
 import '../features/habits/ui/habit_detail_screen.dart';
@@ -129,6 +130,14 @@ GoRouter buildOrbitRouter() => GoRouter(
         child: HabitDetailScreen(
           habitId: int.parse(state.pathParameters['id']!),
         ),
+      ),
+    ),
+    GoRoute(
+      path: '/focus/stats',
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const FocusStatsScreen(),
       ),
     ),
     GoRoute(

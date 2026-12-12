@@ -230,4 +230,47 @@ void main() {
       expect(levels.every((l) => l == 0), isTrue);
     });
   });
+
+  group('snapshot deltas', () {
+    test('previousWeekMinutes / previousMonthMinutes / firstSessionMonth', () {
+      final sessions = [
+        session(todayKey, minutes: 30), // Wed Jan 14, this week+month
+        session('2026-01-12', minutes: 20), // Mon Jan 12, same week
+        session('2026-01-05', minutes: 45), // previous Mon-start week, same month
+        session('2025-12-20', minutes: 60), // previous month (December)
+      ];
+      final snap = FocusStatsEngine.snapshot(
+        sessions,
+        todayKey: todayKey,
+        firstWeekday: DateTime.monday,
+      );
+      expect(snap.previousWeekMinutes, 45); // Jan 5-11 week
+      expect(snap.previousMonthMinutes, 60); // December
+      expect(snap.firstSessionMonth, '2025-12');
+    });
+
+    test('empty sessions give zero deltas and null first month', () {
+      final snap = FocusStatsEngine.snapshot(
+        const [],
+        todayKey: todayKey,
+        firstWeekday: DateTime.monday,
+      );
+      expect(snap.previousWeekMinutes, 0);
+      expect(snap.previousMonthMinutes, 0);
+      expect(snap.firstSessionMonth, isNull);
+    });
+
+    test('minutesInDayRange is inclusive and skips running rows', () {
+      final sessions = [
+        session('2026-01-10', minutes: 30),
+        session('2026-01-12', minutes: 20),
+        session('2026-01-14', minutes: 10, running: true),
+        session('2026-01-15', minutes: 40), // after the range
+      ];
+      expect(
+        FocusStatsEngine.minutesInDayRange(sessions, '2026-01-10', '2026-01-14'),
+        50,
+      );
+    });
+  });
 }
