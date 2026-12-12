@@ -22,7 +22,6 @@ import '../../../features/shell/empty_tab_scaffold.dart';
 import '../../appearance/providers/appearance_providers.dart';
 import '../../fuel/ui/food_entry_sheet.dart';
 import '../../fuel/ui/weight_sheet.dart';
-import '../../notes/ui/note_sheet.dart';
 import '../../plan/ui/plan_sheet_actions.dart';
 import '../../todos/ui/todo_sheet.dart';
 import '../../todos/ui/todos_section.dart';
@@ -225,7 +224,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
               CreateMenuItem(
                 icon: LucideIcons.stickyNote,
                 label: 'Note',
-                onTap: () => NoteSheet.show(context, today: today),
+                onTap: () => context.push('/notes/new'),
               ),
               CreateMenuItem(
                 icon: LucideIcons.repeat,

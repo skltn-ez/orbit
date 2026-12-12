@@ -69,7 +69,12 @@ final notesForHabitProvider = StreamProvider.family<List<Note>, int>((
   habitId,
 ) => ref.watch(notesRepositoryProvider).watchNotes(habitId: habitId));
 
-/// Non-archived habits offered by the note sheet's Tag → Habit picker.
+/// Non-archived habits offered by the note editor's Tag habit picker.
 final noteHabitChoicesProvider = StreamProvider<List<Habit>>(
   (ref) => ref.watch(habitRepositoryProvider).watchHabits(),
+);
+
+/// One note by id, live — backs the `/notes/:id` editor route.
+final noteByIdProvider = StreamProvider.family<Note?, int>(
+  (ref, id) => ref.watch(notesRepositoryProvider).watchNote(id),
 );

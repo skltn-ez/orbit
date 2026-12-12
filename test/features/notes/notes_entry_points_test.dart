@@ -10,11 +10,13 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/habits/ui/habit_detail_screen.dart';
+import 'package:orbit/features/notes/ui/note_editor_screen.dart';
 import 'package:orbit/features/notes/ui/notes_screen.dart';
 import '../../helpers/orbit_test_harness.dart';
 
-/// Notes entry points: Today header button, speed dial Note item and the
-/// habit detail "Notes on this habit" section.
+/// Notes entry points: Today header button, speed dial Note item, the
+/// habit detail "Notes on this habit" section and the list rows — all
+/// opening the full-screen editor routes.
 void main() {
   setUp(useOrbitReducedMotion);
   final fixedInstant = DateTime.utc(2026, 3, 11, 2, 15);
@@ -84,15 +86,17 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('speed dial Note item opens the new-note sheet', (tester) async {
+  testWidgets('speed dial Note item opens the new-note editor',
+      (tester) async {
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('create-menu-open')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.bySemanticsLabel('Note'));
     await tester.pumpAndSettle();
-    expect(find.text('New note'), findsOneWidget);
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
     expect(find.byKey(const Key('note-title')), findsOneWidget);
+    expect(find.byKey(const Key('note-save')), findsOneWidget);
     await disposeApp(tester);
   });
 
@@ -130,7 +134,7 @@ void main() {
     await disposeApp(tester);
   });
 
-  testWidgets('tapping a habit note opens the note sheet', (tester) async {
+  testWidgets('tapping a habit note opens the note editor', (tester) async {
     final habitId = await addHabit('Morning Run');
     final noteId = await addNote(title: 'Knee note', habitId: habitId);
     final router = await pumpApp(tester);
@@ -151,7 +155,23 @@ void main() {
     await tester.tap(find.byKey(Key('habit-note-$noteId')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Edit note'), findsOneWidget);
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
+    expect(find.byKey(const Key('note-overflow')), findsOneWidget);
+    await disposeApp(tester);
+  });
+
+  testWidgets('tapping a notes row opens the note editor', (tester) async {
+    final noteId = await addNote(title: 'Knee');
+    final router = await pumpApp(tester);
+
+    router.push('/notes');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('note-row-$noteId')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NoteEditorScreen), findsOneWidget);
+    expect(find.byKey(const Key('note-title')), findsOneWidget);
+    expect(find.byKey(const Key('note-overflow')), findsOneWidget);
     await disposeApp(tester);
   });
 }
