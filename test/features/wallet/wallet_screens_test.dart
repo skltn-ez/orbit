@@ -12,12 +12,14 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/theme/orbit_radius.dart';
+import 'package:orbit/core/theme/orbit_sizes.dart';
 import 'package:orbit/core/theme/orbit_text.dart';
 import 'package:orbit/core/widgets/create_menu.dart';
 import 'package:orbit/core/widgets/donut_chart.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/orbit_header_button.dart';
+import 'package:orbit/core/widgets/segmented_selector.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
 import 'package:orbit/features/wallet/ui/transaction_sheet.dart';
 import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
@@ -146,12 +148,7 @@ void main() {
   /// The Save button's InkWell — onTap is null while the amount is
   /// invalid.
   InkWell saveButton(WidgetTester tester) => tester.widget<InkWell>(
-    find
-        .ancestor(
-          of: find.textContaining('Save '),
-          matching: find.byType(InkWell),
-        )
-        .first,
+    find.ancestor(of: find.text('Save'), matching: find.byType(InkWell)).first,
   );
 
   /// The keypad pushes Category/Note/Save below the fold — scroll them
@@ -165,7 +162,7 @@ void main() {
   }
 
   Future<void> tapSave(WidgetTester tester) async {
-    final f = find.textContaining('Save ');
+    final f = find.text('Save');
     await tester.ensureVisible(f);
     await tester.pumpAndSettle();
     await tester.tap(f);
@@ -361,6 +358,148 @@ void main() {
       await tester.pumpAndSettle();
       final rows = await db.select(db.transactions).get();
       expect(rows.single.amountPaisa, 500);
+      await disposeApp(tester);
+    });
+  });
+
+  group('edit sheet', () {
+    Future<void> openEditSheet(WidgetTester tester, String note) async {
+      await tester.scrollUntilVisible(find.text(note), 200);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(note));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit transaction'), findsOneWidget);
+    }
+
+    String amountText(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const Key('txn-amount'))).data!;
+
+    testWidgets('has the icon switch button, no segmented control', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+        note: 'Tea',
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openEditSheet(tester, 'Tea');
+
+      expect(find.byType(SegmentedSelector), findsNothing);
+      expect(
+        tester.getSize(find.byKey(const Key('txn-switch-kind'))),
+        const Size(44, 44),
+      );
+      expect(find.byTooltip('Switch to income'), findsOneWidget);
+      // The type icon tile shows the stored kind (expense arrow).
+      expect(
+        find.descendant(
+          of: find.byType(TransactionSheet),
+          matching: find.byIcon(LucideIcons.arrowUpRight),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Save'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('switching type in edit keeps the amount', (tester) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+        note: 'Tea',
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openEditSheet(tester, 'Tea');
+      expect(amountText(tester), 'Rs 250.50');
+
+      await tester.ensureVisible(find.byTooltip('Switch to income'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Switch to income'));
+      await tester.pumpAndSettle();
+
+      expect(amountText(tester), 'Rs 250.50');
+      expect(
+        find.descendant(
+          of: find.byType(TransactionSheet),
+          matching: find.byIcon(LucideIcons.arrowDownLeft),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Switch to expense'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('shows the stored category selected', (tester) async {
+      // 'Other' is the last expense chip — the strip must scroll it into
+      // view AND mark it selected.
+      final otherId = await categoryId('Other');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 72000,
+        kind: 'expense',
+        categoryId: otherId,
+        note: 'Fuel fill',
+      );
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openEditSheet(tester, 'Fuel fill');
+
+      final chip = tester.widget<ChoiceChip>(
+        find.descendant(
+          of: find.byKey(const Key('txn-cats')),
+          matching: find.widgetWithText(ChoiceChip, 'Other'),
+        ),
+      );
+      expect(chip.selected, isTrue);
+      final selected = tester.getRect(
+        find.descendant(
+          of: find.byKey(const Key('txn-cats')),
+          matching: find.widgetWithText(ChoiceChip, 'Other'),
+        ),
+      );
+      final strip = tester.getRect(find.byKey(const Key('txn-cats')));
+      expect(selected.left, greaterThanOrEqualTo(strip.left - 1));
+      expect(selected.right, lessThanOrEqualTo(strip.right + 1));
+      await disposeApp(tester);
+    });
+
+    testWidgets('fits 320 px at 1.3x text without overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+        note: 'Tea',
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openEditSheet(tester, 'Tea');
+
+      expect(tester.takeException(), null);
       await disposeApp(tester);
     });
   });
@@ -1396,6 +1535,40 @@ void main() {
       expect(tester.takeException(), null);
       await disposeApp(tester);
     });
+
+    testWidgets('date pill is 36 px and the overlay is compact', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      final pill = tester.getRect(find.byKey(const Key('txn-date')));
+      expect(pill.height, OrbitSizes.datePillHeight);
+
+      await tester.tap(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+
+      final picker = tester.getRect(find.byKey(const Key('txn-date-picker')));
+      expect(picker.width, OrbitSizes.dayPickerWidth);
+      // At most five 36 px rows; never taller than the space above the
+      // keypad — the whole card sits above the pill, which is above it.
+      expect(picker.height, lessThanOrEqualTo(OrbitSizes.dayPickerHeight));
+      expect(picker.height, greaterThan(OrbitSizes.dayPickerRow * 3));
+      expect(picker.bottom, lessThanOrEqualTo(pill.top));
+      expect(picker.right, closeTo(pill.right, 1.5));
+      final keypadTop = tester.getRect(find.byKey(const Key('calc-0'))).top;
+      expect(picker.bottom, lessThanOrEqualTo(keypadTop));
+
+      // Rows are 36 px.
+      expect(
+        tester
+            .getSize(find.byKey(const Key('txn-date-item-2026-03-11')))
+            .height,
+        OrbitSizes.dayPickerRow,
+      );
+      await disposeApp(tester);
+    });
   });
 
   group('wallet FAB speed dial', () {
@@ -1624,7 +1797,7 @@ void main() {
         '450 + 120 × 2',
       );
       expect(amountText(tester), 'Rs 690');
-      expect(find.text('Save expense · Rs 690'), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
       expect(saveButton(tester).onTap != null, isTrue);
 
       await tapCategory(tester, 'Food');
@@ -1675,7 +1848,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(amountText(tester), 'Rs 500');
-      expect(find.text('Save income · Rs 500'), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
       await disposeApp(tester);
     });
 
