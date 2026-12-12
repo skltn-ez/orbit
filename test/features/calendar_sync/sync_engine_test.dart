@@ -1,0 +1,656 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/features/calendar_sync/engine/sync_engine.dart';
+
+/// Fixed "today": Wednesday 2026-03-11 (Kathmandu).
+const today = '2026-03-11';
+
+OrbitPlanItem item({
+  int id = 1,
+  String name = 'DBMS',
+  String kind = 'class',
+  int weekdayMask = 2 | 32, // Tue + Sat
+  int startMinute = 600,
+  int endMinute = 690,
+  String? location = 'Room 204',
+  String? note = 'bring book',
+  String? validFrom = '2026-01-05',
+  String? validUntil = '2026-05-29',
+  bool archived = false,
+  String? createdDay = '2026-01-05',
+}) => OrbitPlanItem(
+  id: id,
+  name: name,
+  kind: kind,
+  weekdayMask: weekdayMask,
+  startMinute: startMinute,
+  endMinute: endMinute,
+  location: location,
+  note: note,
+  validFrom: validFrom,
+  validUntil: validUntil,
+  archived: archived,
+  createdDay: createdDay,
+);
+
+OrbitPlanEvent evt({
+  int id = 7,
+  String name = 'Exam',
+  String kind = 'exam',
+  String day = '2026-03-18',
+  int startMinute = 540,
+  int endMinute = 660,
+  String? location = 'Hall A',
+  String? note = 'private note',
+}) => OrbitPlanEvent(
+  id: id,
+  name: name,
+  kind: kind,
+  day: day,
+  startMinute: startMinute,
+  endMinute: endMinute,
+  location: location,
+  note: note,
+);
+
+/// A calendar event as the native side would return it after Orbit
+/// wrote [write] — stamps included.
+CalEvent calFromWrite(CalEventWrite w, {required int id, String? uri}) {
+  return CalEvent(
+    id: id,
+    title: w.title,
+    dtstartUtcMs: w.dtstartUtcMs,
+    dtendUtcMs: w.dtstartUtcMs + w.durationMinutes * 60000,
+    durationMinutes: w.durationMinutes,
+    allDay: w.allDay,
+    location: w.location,
+    timeZone: kOrbitCalendarTimeZone,
+    rrule: w.rrule,
+    customAppPackage: kOrbitCalendarPackage,
+    customAppUri: uri ?? w.customAppUri,
+  );
+}
+
+/// Runs [computeSync] and applies the outcome to a fake calendar +
+/// returns everything a second run would see. Fills create ids.
+class FakeCal {
+  FakeCal([List<CalEvent> seed = const []]) : events = List.of(seed);
+
+  final List<CalEvent> events;
+  int nextId = 5000;
+
+  CalEvent? byId(int id) {
+    for (final e in events) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  void remove(int id) => events.removeWhere((e) => e.id == id);
+}
+
+/// Applies pushes to [cal]; returns the pairs map with real event ids.
+Map<String, SyncPair> applyPushes(
+  SyncOutcome outcome,
+  FakeCal cal,
+  int calendarId,
+) {
+  final pairs = Map<String, SyncPair>.of(outcome.pairs);
+  for (final op in outcome.pushes) {
+    switch (op) {
+      case PushCreate(:final orbitKey, :final write):
+        final id = cal.nextId++;
+        cal.events.add(calFromWrite(write, id: id));
+        pairs[orbitKey] = pairs[orbitKey]!.copyWith(eventId: id);
+      case PushUpdate(:final eventId, :final write):
+        cal.remove(eventId);
+        cal.events.add(calFromWrite(write, id: eventId));
+      case PushDelete(:final eventId):
+        cal.remove(eventId);
+      case PushReplace(:final orbitKey, :final oldEventId, :final write):
+        cal.remove(oldEventId);
+        final id = cal.nextId++;
+        cal.events.add(calFromWrite(write, id: id));
+        pairs[orbitKey] = pairs[orbitKey]!.copyWith(eventId: id);
+    }
+  }
+  return pairs;
+}
+
+SyncOutcome run({
+  List<OrbitPlanItem> items = const [],
+  List<OrbitPlanEvent> events = const [],
+  List<CalEvent> calendar = const [],
+  Map<String, SyncPair> pairs = const {},
+  String day = today,
+}) => computeSync(
+  SyncInput(
+    items: items,
+    events: events,
+    calendarEvents: calendar,
+    pairs: pairs,
+    today: day,
+  ),
+);
+
+void main() {
+  group('push (Orbit -> calendar)', () {
+    test('unpaired weekly item creates a stamped series event', () {
+      final out = run(items: [item()]);
+      expect(out.pushes, hasLength(1));
+      final push = out.pushes.single as PushCreate;
+      expect(push.orbitKey, 'item:1');
+      expect(push.write.title, 'DBMS');
+      expect(push.write.customAppUri, 'orbit://plan/item/1');
+      expect(push.write.rrule, 'FREQ=WEEKLY;BYDAY=TU,SA;UNTIL=20260529');
+      // First matching day on/after validFrom 2026-01-05 (a Monday):
+      // the mask is Tue+Sat, so anchor = Tue 2026-01-06, 10:00 KTM.
+      expect(
+        push.write.dtstartUtcMs,
+        kathmanduWallToUtcMs('2026-01-06', 600),
+      );
+      expect(push.write.durationMinutes, 90);
+      expect(out.pairs['item:1']!.eventId, -1);
+      expect(out.counts.sent, 1);
+    });
+
+    test('unpaired one-off creates a single stamped event', () {
+      final out = run(events: [evt()]);
+      final push = out.pushes.single as PushCreate;
+      expect(push.orbitKey, 'event:7');
+      expect(push.write.rrule, isNull);
+      expect(push.write.customAppUri, 'orbit://plan/event/7');
+      expect(
+        push.write.dtstartUtcMs,
+        kathmanduWallToUtcMs('2026-03-18', 540),
+      );
+      expect(push.write.durationMinutes, 120);
+    });
+
+    test('mask 0 item pushes nothing', () {
+      final out = run(items: [item(weekdayMask: 0)]);
+      expect(out.pushes, isEmpty);
+      expect(out.pairs, isEmpty);
+    });
+
+    test('note never appears in any outgoing write', () {
+      final out = run(
+        items: [item(note: 'SECRET-NOTE-123')],
+        events: [evt(note: 'SECRET-NOTE-456')],
+      );
+      for (final op in out.pushes) {
+        final w = switch (op) {
+          PushCreate(:final write) => write,
+          PushUpdate(:final write) => write,
+          PushReplace(:final write) => write,
+          PushDelete() => null,
+        };
+        if (w == null) continue;
+        // CalEventWrite has no description/note field at all — the only
+        // strings it can carry are title/location/uri/rrule.
+        for (final s in [w.title, w.location ?? '', w.customAppUri ?? '']) {
+          expect(s.contains('SECRET-NOTE'), isFalse);
+        }
+      }
+      expect(out.pushes, hasLength(2));
+    });
+
+    test('name edit pushes an in-place update, not a recreate', () {
+      final it = item();
+      final cal = calFromWrite(
+        writeForItem(it, today)!,
+        id: 42,
+      );
+      final pairs = {
+        'item:1': SyncPair(
+          orbitKey: 'item:1',
+          eventId: 42,
+          os: orbitItemSnapshot(
+            name: it.name,
+            weekdayMask: it.weekdayMask,
+            startMinute: it.startMinute,
+            endMinute: it.endMinute,
+            location: it.location,
+            validFrom: it.validFrom,
+            validUntil: it.validUntil,
+          ),
+          cs: calSnapshot(mappingFromItem(it)),
+        ),
+      };
+      final edited = item(name: 'Database Systems');
+      final out = run(items: [edited], calendar: [cal], pairs: pairs);
+      expect(out.pushes, hasLength(1));
+      final push = out.pushes.single as PushUpdate;
+      expect(push.eventId, 42);
+      expect(push.write.title, 'Database Systems');
+      expect(out.counts.sent, 1);
+    });
+
+    test('note-only change pushes nothing', () {
+      final it = item();
+      final cal = calFromWrite(writeForItem(it, today)!, id: 42);
+      final pairs = {
+        'item:1': SyncPair(
+          orbitKey: 'item:1',
+          eventId: 42,
+          os: orbitItemSnapshot(
+            name: it.name,
+            weekdayMask: it.weekdayMask,
+            startMinute: it.startMinute,
+            endMinute: it.endMinute,
+            location: it.location,
+            validFrom: it.validFrom,
+            validUntil: it.validUntil,
+          ),
+          cs: calSnapshot(mappingFromItem(it)),
+        ),
+      };
+      final out = run(
+        items: [item(note: 'changed note only')],
+        calendar: [cal],
+        pairs: pairs,
+      );
+      expect(out.pushes, isEmpty);
+      expect(out.mutations, isEmpty);
+    });
+
+    test('weekday mask change recreates the series', () {
+      final it = item();
+      final cal = calFromWrite(writeForItem(it, today)!, id: 42);
+      final pairs = {
+        'item:1': SyncPair(
+          orbitKey: 'item:1',
+          eventId: 42,
+          os: orbitItemSnapshot(
+            name: it.name,
+            weekdayMask: it.weekdayMask,
+            startMinute: it.startMinute,
+            endMinute: it.endMinute,
+            location: it.location,
+            validFrom: it.validFrom,
+            validUntil: it.validUntil,
+          ),
+          cs: calSnapshot(mappingFromItem(it)),
+        ),
+      };
+      final out = run(
+        items: [item(weekdayMask: 4 | 16)], // Wed + Fri
+        calendar: [cal],
+        pairs: pairs,
+      );
+      expect(out.pushes, hasLength(1));
+      final push = out.pushes.single as PushReplace;
+      expect(push.oldEventId, 42);
+      expect(push.write.rrule, 'FREQ=WEEKLY;BYDAY=WE,FR;UNTIL=20260529');
+    });
+
+    test('archived item deletes its event', () {
+      final it = item();
+      final cal = calFromWrite(writeForItem(it, today)!, id: 42);
+      final pairs = {
+        'item:1': SyncPair(
+          orbitKey: 'item:1',
+          eventId: 42,
+          os: 'x',
+          cs: 'y',
+        ),
+      };
+      final out = run(items: [item(archived: true)], calendar: [cal], pairs: pairs);
+      expect(out.pushes.single, isA<PushDelete>());
+      expect(out.pairs, isNot(contains('item:1')));
+    });
+  });
+
+  group('pull (calendar -> Orbit)', () {
+    SyncPair syncedPair(OrbitPlanItem it, int eventId) => SyncPair(
+      orbitKey: 'item:1',
+      eventId: eventId,
+      os: orbitItemSnapshot(
+        name: it.name,
+        weekdayMask: it.weekdayMask,
+        startMinute: it.startMinute,
+        endMinute: it.endMinute,
+        location: it.location,
+        validFrom: it.validFrom,
+        validUntil: it.validUntil,
+      ),
+      cs: calSnapshot(mappingFromItem(it)),
+    );
+
+    test('calendar-side title/time edit pulls into Orbit', () {
+      final it = item();
+      final cal = CalEvent(
+        id: 42,
+        title: 'DBMS moved',
+        dtstartUtcMs: kathmanduWallToUtcMs('2026-03-10', 660), // Tue 11:00
+        dtendUtcMs: kathmanduWallToUtcMs('2026-03-10', 750), // 12:30
+        location: 'Room 305',
+        rrule: 'FREQ=WEEKLY;BYDAY=TU,SA;UNTIL=20260529',
+      );
+      final out = run(
+        items: [it],
+        calendar: [cal],
+        pairs: {'item:1': syncedPair(it, 42)},
+      );
+      expect(out.pushes, isEmpty);
+      expect(out.mutations, hasLength(1));
+      final m = out.mutations.single as MutUpdateItem;
+      expect(m.id, 1);
+      expect(m.name, 'DBMS moved');
+      expect(m.startMinute, 660);
+      expect(m.endMinute, 750);
+      expect(m.location, 'Room 305');
+      expect(m.weekdayMask, 2 | 32);
+      expect(m.validUntil, '2026-05-29');
+    });
+
+    test('calendar event deleted -> weekly item archived', () {
+      final it = item();
+      final out = run(
+        items: [it],
+        calendar: const [],
+        pairs: {'item:1': syncedPair(it, 42)},
+      );
+      expect(out.mutations.single, isA<MutArchiveItem>());
+      expect(out.counts.removed, 1);
+      expect(out.pairs, isNot(contains('item:1')));
+    });
+
+    test('calendar event deleted -> one-off row deleted', () {
+      final e = evt();
+      final cal = calFromWrite(writeForEvent(e), id: 42);
+      final out = run(
+        events: [e],
+        calendar: [cal],
+        pairs: {
+          'event:7': SyncPair(
+            orbitKey: 'event:7',
+            eventId: 42,
+            os: orbitEventSnapshot(
+              name: e.name,
+              day: e.day,
+              startMinute: e.startMinute,
+              endMinute: e.endMinute,
+              location: e.location,
+            ),
+            cs: calSnapshot(mappingFromEvent(e)),
+          ),
+        },
+      );
+      expect(out.mutations, isEmpty);
+      expect(out.pushes, isEmpty);
+      // Sanity: paired and unchanged -> nothing.
+      final out2 = run(
+        events: [e],
+        calendar: const [],
+        pairs: {
+          'event:7': SyncPair(
+            orbitKey: 'event:7',
+            eventId: 42,
+            os: 'x',
+            cs: 'y',
+          ),
+        },
+      );
+      expect(out2.mutations.single, isA<MutDeleteEventRow>());
+      expect(out2.counts.removed, 1);
+    });
+
+    test('both sides changed -> conflict, Orbit wins', () {
+      final it = item();
+      // Calendar side moved: renamed + new location, same times/days.
+      final cal = CalEvent(
+        id: 42,
+        title: 'Renamed in calendar',
+        dtstartUtcMs: kathmanduWallToUtcMs('2026-01-06', 600),
+        dtendUtcMs: kathmanduWallToUtcMs('2026-01-06', 690),
+        location: 'Room 999',
+        rrule: 'FREQ=WEEKLY;BYDAY=TU,SA;UNTIL=20260529',
+      );
+      final edited = item(name: 'Renamed in Orbit');
+      final out = run(
+        items: [edited],
+        calendar: [cal],
+        pairs: {'item:1': syncedPair(it, 42)},
+      );
+      expect(out.counts.conflicts, 1);
+      expect(out.mutations, isEmpty);
+      expect(out.pushes.single, isA<PushUpdate>());
+      expect((out.pushes.single as PushUpdate).write.title, 'Renamed in Orbit');
+    });
+  });
+
+  group('import (calendar -> Orbit, unstamped)', () {
+    CalEvent foreign({
+      int id = 100,
+      String title = 'Dentist',
+      String? rrule,
+      bool allDay = false,
+      String? recurrenceId,
+    }) {
+      final start = kathmanduWallToUtcMs('2026-03-20', 540);
+      return CalEvent(
+        id: id,
+        title: title,
+        dtstartUtcMs: start,
+        dtendUtcMs: start + 60 * 60000,
+        allDay: allDay,
+        location: 'Clinic',
+        rrule: rrule,
+        recurrenceId: recurrenceId,
+      );
+    }
+
+    test('single timed event imports as a one-off', () {
+      final out = run(calendar: [foreign()]);
+      expect(out.mutations, hasLength(1));
+      final m = out.mutations.single as MutCreateEventRow;
+      expect(m.name, 'Dentist');
+      expect(m.day, '2026-03-20');
+      expect(m.startMinute, 540);
+      expect(m.endMinute, 600);
+      expect(m.location, 'Clinic');
+      expect(m.calendarEventId, 100);
+      expect(out.counts.imported, 1);
+    });
+
+    test('simple weekly RRULE imports as a weekly item', () {
+      final out = run(
+        calendar: [
+          foreign(
+            id: 101,
+            title: 'Yoga',
+            rrule: 'FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20260630',
+          ),
+        ],
+      );
+      final m = out.mutations.single as MutCreateItem;
+      expect(m.name, 'Yoga');
+      expect(m.weekdayMask, 1 | 4);
+      expect(m.validUntil, '2026-06-30');
+      expect(m.startMinute, 540);
+      expect(m.endMinute, 600);
+      expect(out.counts.imported, 1);
+    });
+
+    test('COUNT rrule resolves validUntil', () {
+      // DTSTART Fri 2026-03-20, BYDAY=FR, COUNT=3 -> 3rd Fri = 2026-04-03.
+      final out = run(
+        calendar: [
+          foreign(
+            id: 102,
+            title: 'Call mom',
+            rrule: 'FREQ=WEEKLY;BYDAY=FR;COUNT=3',
+          ),
+        ],
+      );
+      final m = out.mutations.single as MutCreateItem;
+      expect(m.weekdayMask, 16);
+      expect(m.validUntil, '2026-04-03');
+    });
+
+    test('complex recurrence is skipped', () {
+      final out = run(
+        calendar: [
+          foreign(
+            id: 103,
+            title: 'Complex',
+            rrule: 'FREQ=MONTHLY;BYDAY=1FR',
+          ),
+          foreign(id: 104, title: 'Biweekly', rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO'),
+        ],
+      );
+      expect(out.mutations, isEmpty);
+      expect(out.counts.skipped, 2);
+    });
+
+    test('all-day and exception instances are skipped', () {
+      final out = run(
+        calendar: [
+          foreign(id: 105, title: 'Holiday', allDay: true),
+          foreign(id: 106, title: 'Moved once', recurrenceId: '20260320T054000Z'),
+        ],
+      );
+      expect(out.mutations, isEmpty);
+      expect(out.counts.skipped, 2);
+    });
+
+    test('ended series outside the window is skipped', () {
+      final out = run(
+        calendar: [
+          foreign(
+            id: 107,
+            title: 'Old class',
+            rrule: 'FREQ=WEEKLY;BYDAY=MO;UNTIL=20260101',
+          ),
+        ],
+      );
+      expect(out.mutations, isEmpty);
+      expect(out.counts.skipped, 1);
+    });
+  });
+
+  group('idempotency and re-match', () {
+    test('second run after a full sync emits nothing', () {
+      final cal = FakeCal();
+      final it = item();
+      final e = evt();
+
+      final first = run(items: [it], events: [e]);
+      final pairs = applyPushes(first, cal, 1);
+      expect(first.pushes, hasLength(2));
+
+      // Simulate the stored state a real sync would persist.
+      final second = run(
+        items: [it],
+        events: [e],
+        calendar: cal.events,
+        pairs: pairs,
+      );
+      expect(second.pushes, isEmpty);
+      expect(second.mutations, isEmpty);
+      expect(second.counts.sent, 0);
+      expect(second.counts.imported, 0);
+      expect(second.counts.skipped, 0);
+    });
+
+    test('restore re-matches by CUSTOM_APP_URI without duplicates', () {
+      // State lost (fresh install/restore): no pairs, but the calendar
+      // events still carry Orbit's stamps.
+      final it = item();
+      final calEvent = calFromWrite(writeForItem(it, today)!, id: 42);
+      final out = run(items: [it], calendar: [calEvent], pairs: {});
+      expect(out.pushes, isEmpty);
+      expect(out.mutations, isEmpty);
+      expect(out.pairs['item:1']!.eventId, 42);
+    });
+
+    test('imported pair: untouched import is not re-written', () {
+      // First sync imports a foreign event.
+      final foreign = CalEvent(
+        id: 100,
+        title: 'Dentist',
+        dtstartUtcMs: kathmanduWallToUtcMs('2026-03-20', 540),
+        dtendUtcMs: kathmanduWallToUtcMs('2026-03-20', 600),
+        location: 'Clinic',
+      );
+      final first = run(calendar: [foreign]);
+      final m = first.mutations.single as MutCreateEventRow;
+      // The service registers the pair after insert; emulate it.
+      final pairs = {
+        'event:9': SyncPair(
+          orbitKey: 'event:9',
+          eventId: 100,
+          os: m.importOs,
+          cs: m.importCs,
+          imported: true,
+        ),
+      };
+      final importedEvent = OrbitPlanEvent(
+        id: 9,
+        name: m.name,
+        kind: 'other',
+        day: m.day,
+        startMinute: m.startMinute,
+        endMinute: m.endMinute,
+        location: m.location,
+      );
+      final second = run(
+        events: [importedEvent],
+        calendar: [foreign],
+        pairs: pairs,
+      );
+      expect(second.pushes, isEmpty);
+      expect(second.mutations, isEmpty);
+      expect(second.counts.imported, 0);
+    });
+
+    test('user edit of an imported row pushes and stamps the event', () {
+      final foreign = CalEvent(
+        id: 100,
+        title: 'Dentist',
+        dtstartUtcMs: kathmanduWallToUtcMs('2026-03-20', 540),
+        dtendUtcMs: kathmanduWallToUtcMs('2026-03-20', 600),
+        location: 'Clinic',
+      );
+      final importedEvent = OrbitPlanEvent(
+        id: 9,
+        name: 'Dentist',
+        kind: 'other',
+        day: '2026-03-20',
+        startMinute: 540,
+        endMinute: 600,
+        location: 'Clinic',
+      );
+      final pairs = {
+        'event:9': SyncPair(
+          orbitKey: 'event:9',
+          eventId: 100,
+          os: orbitEventSnapshot(
+            name: 'Dentist',
+            day: '2026-03-20',
+            startMinute: 540,
+            endMinute: 600,
+            location: 'Clinic',
+          ),
+          cs: calSnapshot(mappingFromEvent(importedEvent)),
+          imported: true,
+        ),
+      };
+      final edited = OrbitPlanEvent(
+        id: 9,
+        name: 'Dentist (moved)',
+        kind: 'other',
+        day: '2026-03-20',
+        startMinute: 600,
+        endMinute: 660,
+        location: 'Clinic',
+      );
+      final out = run(events: [edited], calendar: [foreign], pairs: pairs);
+      expect(out.pushes, hasLength(1));
+      final push = out.pushes.single as PushUpdate;
+      expect(push.eventId, 100);
+      expect(push.write.customAppUri, 'orbit://plan/event/9');
+      expect(push.write.title, 'Dentist (moved)');
+    });
+  });
+}

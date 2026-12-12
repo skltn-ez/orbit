@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
+import '../../calendar_sync/ui/calendar_sync_section.dart';
 import '../data/plan_repository.dart';
 import '../providers/plan_providers.dart';
 import 'plan_format.dart';
@@ -77,6 +78,8 @@ class PlanManageScreen extends ConsumerWidget {
               else
                 for (final item in archived)
                   _PlanItemRow(item: item, today: today, archived: true),
+              SizedBox(height: space.space6),
+              const CalendarSyncSection(),
               SizedBox(height: space.space6),
             ],
           );

@@ -66,6 +66,48 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orbit/calendar")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "hasPermissions" -> result.success(CalendarSync.hasPermissions(this))
+                    "requestPermissions" -> requestCalendarPermissions(result)
+                    "listCalendars" -> result.success(CalendarSync.listCalendars(this))
+                    "readEvents" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val calendarId = (args?.get("calendarId") as? Number)?.toLong()
+                        val start = (args?.get("startUtcMs") as? Number)?.toLong()
+                        val end = (args?.get("endUtcMs") as? Number)?.toLong()
+                        if (calendarId == null || start == null || end == null) {
+                            result.success(null)
+                        } else {
+                            result.success(
+                                CalendarSync.readEvents(this, calendarId, start, end)
+                            )
+                        }
+                    }
+                    "upsertEvent" -> {
+                        val args = call.arguments as? Map<*, *>
+                        if (args == null) {
+                            result.success(-1L)
+                        } else {
+                            result.success(CalendarSync.upsertEvent(this, args))
+                        }
+                    }
+                    "deleteEvent" -> {
+                        val id = (call.arguments as? Number)?.toLong()
+                        result.success(
+                            id != null && CalendarSync.deleteEvent(this, id)
+                        )
+                    }
+                    "setSyncJob" -> {
+                        val enabled = call.arguments as? Boolean ?: true
+                        CalendarSyncJob.setEnabled(this, enabled)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        CalendarSyncJob.syncFromPrefs(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orbit/update")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -106,7 +148,45 @@ class MainActivity : FlutterActivity() {
         return true
     }
 
+    /// Runtime grant for READ_CALENDAR + WRITE_CALENDAR, requested only
+    /// when the user turns sync on. The pending result completes from
+    /// [onRequestPermissionsResult]; a second call while one is pending
+    /// just reports current state.
+    private var pendingCalendarPermission: MethodChannel.Result? = null
+
+    private fun requestCalendarPermissions(result: MethodChannel.Result) {
+        if (CalendarSync.hasPermissions(this)) {
+            result.success(true)
+            return
+        }
+        if (pendingCalendarPermission != null) {
+            result.success(false)
+            return
+        }
+        pendingCalendarPermission = result
+        requestPermissions(
+            arrayOf(
+                Manifest.permission.READ_CALENDAR,
+                Manifest.permission.WRITE_CALENDAR
+            ),
+            REQUEST_CALENDAR_PERMISSIONS
+        )
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_CALENDAR_PERMISSIONS) return
+        val pending = pendingCalendarPermission
+        pendingCalendarPermission = null
+        pending?.success(CalendarSync.hasPermissions(this))
+    }
+
     companion object {
         private const val REQUEST_POST_NOTIFICATIONS = 4101
+        private const val REQUEST_CALENDAR_PERMISSIONS = 4102
     }
 }
