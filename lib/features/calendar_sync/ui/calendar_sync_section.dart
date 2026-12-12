@@ -112,7 +112,7 @@ class _SyncSwitchRow extends ConsumerWidget {
                 ),
                 SizedBox(height: space.space1 / 2),
                 Text(
-                  'Two-way sync with a Google calendar',
+                  'Sync your plan with a Google calendar',
                   style: text.caption.copyWith(color: colors.muted),
                 ),
               ],

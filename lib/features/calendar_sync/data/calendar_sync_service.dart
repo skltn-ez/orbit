@@ -235,7 +235,11 @@ class CalendarSyncService {
     }
 
     final nowMs = _clock().millisecondsSinceEpoch;
-    final resultLine = _resultLine(outcome.counts);
+    var resultLine = _resultLine(outcome.counts);
+    // "0 sent" reads as broken when everything is already linked; say
+    // how many plans the calendar holds in sync.
+    final linked = pairs.values.where((p) => p.eventId > 0).length;
+    if (linked > 0) resultLine = '$linked in sync · $resultLine';
     await _saveState(CalendarSyncState(pairs: pairs, lastSyncMs: nowMs));
     await _settings.set(calendarSyncLastResultKey, resultLine);
     await _settings.set(calendarSyncLastSyncKey, '$nowMs');

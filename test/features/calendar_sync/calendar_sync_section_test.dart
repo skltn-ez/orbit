@@ -84,7 +84,7 @@ void main() {
     await pumpManage(tester);
 
     expect(switchFinder(), findsOneWidget);
-    expect(find.text('Two-way sync with a Google calendar'), findsOneWidget);
+    expect(find.text('Sync your plan with a Google calendar'), findsOneWidget);
     expect(find.byKey(const Key('calendar-sync-now')), findsNothing);
 
     await tester.tap(switchFinder());

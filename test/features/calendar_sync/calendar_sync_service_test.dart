@@ -125,7 +125,7 @@ void main() {
     summary = await service.syncNow();
     expect(bridge.upserts.length, before);
     expect(bridge.deletes, isEmpty);
-    expect(summary!.resultLine, '0 sent, 0 imported, 0 skipped');
+    expect(summary!.resultLine, '1 in sync · 0 sent, 0 imported, 0 skipped');
   });
 
   test('calendar-side edit pulls into Orbit', () async {
@@ -162,7 +162,7 @@ void main() {
     final items = await plan.getItems();
     expect(items.single.name, 'DBMS (moved)');
     expect(items.single.location, 'Room 305');
-    expect(summary!.resultLine, '0 sent, 0 imported, 0 skipped');
+    expect(summary!.resultLine, '1 in sync · 0 sent, 0 imported, 0 skipped');
   });
 
   test('foreign calendar event imports as a plan event', () async {
@@ -185,7 +185,7 @@ void main() {
     expect(events.single.name, 'Dentist');
     expect(events.single.kind, 'other');
     expect(events.single.day, '2026-03-20');
-    expect(summary!.resultLine, '0 sent, 1 imported, 0 skipped');
+    expect(summary!.resultLine, '1 in sync · 0 sent, 1 imported, 0 skipped');
 
     // Pair registered as imported; a second run does not re-import.
     final state = CalendarSyncState.decode(
@@ -194,7 +194,7 @@ void main() {
     expect(state.pairs['event:${events.single.id}']!.imported, isTrue);
     final again = await service.syncNow();
     expect((await plan.getEvents()), hasLength(1));
-    expect(again!.resultLine, '0 sent, 0 imported, 0 skipped');
+    expect(again!.resultLine, '1 in sync · 0 sent, 0 imported, 0 skipped');
   });
 
   test('result line names the biggest skip reasons', () async {
