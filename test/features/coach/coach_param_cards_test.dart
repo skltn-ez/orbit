@@ -7,8 +7,12 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/widgets/orbit_card.dart';
+import 'package:orbit/features/coach/ui/cards/budget_projection_card.dart';
+import 'package:orbit/features/coach/ui/cards/coach_weight_trend_card.dart';
 import 'package:orbit/features/coach/ui/cards/habit_whatif_card.dart';
+import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
+import 'package:orbit/features/wallet/data/wallet_repository.dart';
 import '../../helpers/orbit_test_harness.dart';
 
 /// Fixed instant: 2026-03-10 18:16 UTC = 2026-03-11 00:01 NPT (Wednesday).
@@ -183,5 +187,85 @@ void main() {
     // either the note or a card with all-dash stats, never a crash.
     expect(tester.takeException(), isNull);
     await unmount(tester);
+  });
+
+  group('weight_trend days toggle', () {
+    testWidgets('30/90 toggle recomputes the window locally', (tester) async {
+      await tester.runAsync(() async {
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => fixedInstant),
+          ],
+        );
+        final fuel = container.read(fuelRepositoryProvider);
+        // One weigh-in inside 30 days, one ~60 days back (90-day window only).
+        await fuel.upsertWeightEntry(day: '2026-03-08', weightGrams: 70000);
+        await fuel.upsertWeightEntry(day: '2026-01-10', weightGrams: 60000);
+        container.dispose();
+      });
+
+      await pumpCard(tester, const CoachWeightTrendCard(initialDays: 30));
+      expect(find.text('30 days'), findsOneWidget);
+      expect(find.text('Low 70.0 kg'), findsOneWidget);
+      expect(find.text('High 70.0 kg'), findsOneWidget);
+
+      await tester.tap(find.text('90 days'));
+      await tester.pump();
+      expect(find.text('Low 60.0 kg'), findsOneWidget);
+      expect(find.text('High 70.0 kg'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('empty weight history shows the honest note', (tester) async {
+      await pumpCard(tester, const CoachWeightTrendCard());
+      expect(find.text('No weigh-ins in the last 30 days.'), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  group('budget_projection', () {
+    testWidgets('projects the month pace vs budget', (tester) async {
+      await tester.runAsync(() async {
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => fixedInstant),
+          ],
+        );
+        final wallet = container.read(walletRepositoryProvider);
+        final cats = await db.select(db.moneyCategories).get();
+        final foodId = cats
+            .firstWhere((c) => c.kind == 'expense' && c.name == 'Food')
+            .id;
+        await wallet.addTransaction(
+          day: '2026-03-05',
+          amountPaisa: 100000,
+          kind: 'expense',
+          categoryId: foodId,
+        );
+        await wallet.setMonthlyBudget(month: '2026-03', amountPaisa: 200000);
+        container.dispose();
+      });
+
+      await pumpCard(tester, const BudgetProjectionCard());
+      expect(find.text('March 2026 projection'), findsOneWidget);
+      expect(find.text('Spent so far'), findsOneWidget);
+      expect(find.text('Rs 1,000'), findsOneWidget);
+      expect(find.text('Projected at month end'), findsOneWidget);
+      // 100000 * 31 / 11 = 281818 paisa.
+      expect(find.text('Rs 2,818.18'), findsOneWidget);
+      expect(find.text('Over at this pace'), findsOneWidget);
+      expect(find.text('Over pace'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('no spend yet shows the honest note', (tester) async {
+      await pumpCard(tester, const BudgetProjectionCard());
+      expect(find.text('Nothing spent this month yet.'), findsOneWidget);
+      await unmount(tester);
+    });
   });
 }
