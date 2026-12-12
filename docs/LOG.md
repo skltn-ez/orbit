@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator — ship/v0.26.0
+
+- Task: ship v0.26.0 — Today collapse and nav on all tabs, Today quote, Wallet calculator, emoji icons, plan sheet height, habit card spacing
+- Changed: pubspec 0.26.0+35, kAppVersion 0.26.0, update-test fixtures, STATUS, LOG.
+- Commits: this ship commit (ship.sh).
+- Checks: analyze ✅ · tests 1238 passed, 1 skipped · build ✅ (scripts/check.ps1) · installed — (GitHub prerelease only)
+- Notes / assumptions / left undone: none.
+
 ## 2026-12-12 — Orchestrator — ship/v0.25.0
 
 - Task: ship v0.25.0 — Notes editor, Plan day strip and month calendar, Plan manage list, Wallet FAB, update install fix
