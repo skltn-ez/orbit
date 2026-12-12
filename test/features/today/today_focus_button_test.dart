@@ -12,7 +12,8 @@ import 'package:orbit/features/today/ui/today_screen.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
-/// Stand-in for the Focus screen task 33 ships as `/focus`.
+/// Stand-in for the Focus screen so the push can be asserted without
+/// building the real one.
 class _DummyFocusScreen extends StatelessWidget {
   const _DummyFocusScreen();
 
@@ -22,8 +23,8 @@ class _DummyFocusScreen extends StatelessWidget {
   }
 }
 
-/// Today header Focus button (QUESTIONS #1): hidden until the `/focus`
-/// route exists, shown (and pushing `/focus`) once it does.
+/// Today header Focus button: always shown now that `/focus` ships in the
+/// router (QUESTIONS #1, task 36 part A).
 void main() {
   setUp(useOrbitReducedMotion);
 
@@ -54,20 +55,18 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
-  testWidgets('hidden while /focus is not in the router', (tester) async {
+  testWidgets('always shown in the real app router', (tester) async {
     await tester.pumpWidget(scope(buildOrbitRouter()));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('today-focus')), findsNothing);
-    expect(find.byKey(const Key('today-focus-compact')), findsNothing);
-    // Notes and Settings stay.
+    expect(find.byKey(const Key('today-focus')), findsOneWidget);
     expect(find.byKey(const Key('today-notes')), findsOneWidget);
     expect(find.byKey(const Key('today-settings')), findsOneWidget);
 
     await disposeScreen(tester);
   });
 
-  testWidgets('shown and pushes /focus once the route exists', (tester) async {
+  testWidgets('tapping pushes /focus', (tester) async {
     final router = GoRouter(
       initialLocation: '/',
       routes: [

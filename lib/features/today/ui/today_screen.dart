@@ -333,15 +333,13 @@ class _RestHeader extends StatelessWidget {
                 ),
               ),
               SizedBox(width: space.space2),
-              if (_hasRoute(context, '/focus')) ...[
-                OrbitHeaderButton(
-                  key: const Key('today-focus'),
-                  icon: LucideIcons.timer,
-                  label: 'Focus',
-                  onTap: () => context.push('/focus'),
-                ),
-                SizedBox(width: space.space1),
-              ],
+              OrbitHeaderButton(
+                key: const Key('today-focus'),
+                icon: LucideIcons.timer,
+                label: 'Focus',
+                onTap: () => context.push('/focus'),
+              ),
+              SizedBox(width: space.space1),
               OrbitHeaderButton(
                 key: const Key('today-notes'),
                 icon: LucideIcons.stickyNote,
@@ -472,15 +470,13 @@ class _CompactHeader extends StatelessWidget {
             ),
           ),
           SizedBox(width: space.space2),
-          if (_hasRoute(context, '/focus')) ...[
-            OrbitHeaderButton(
-              key: const Key('today-focus-compact'),
-              icon: LucideIcons.timer,
-              label: 'Focus',
-              onTap: () => context.push('/focus'),
-            ),
-            SizedBox(width: space.space1),
-          ],
+          OrbitHeaderButton(
+            key: const Key('today-focus-compact'),
+            icon: LucideIcons.timer,
+            label: 'Focus',
+            onTap: () => context.push('/focus'),
+          ),
+          SizedBox(width: space.space1),
           OrbitHeaderButton(
             key: const Key('today-notes-compact'),
             icon: LucideIcons.stickyNote,
@@ -567,16 +563,3 @@ class _HeaderFade extends StatelessWidget {
   }
 }
 
-/// True when the app router has a route with exactly [path] — used to hide
-/// entry points for screens that have not shipped yet (QUESTIONS #1).
-bool _hasRoute(BuildContext context, String path) {
-  bool walk(List<RouteBase> routes) {
-    for (final route in routes) {
-      if (route is GoRoute && route.path == path) return true;
-      if (walk(route.routes)) return true;
-    }
-    return false;
-  }
-
-  return walk(GoRouter.of(context).configuration.routes);
-}
