@@ -122,18 +122,19 @@ object UpdateJob {
         if (compareVersions(latest.version, installedVersion(context)) <= 0) {
             return
         }
+        val latestText = versionText(latest.version)
         val prefs = prefs(context)
-        if (prefs.getString(PREFS_LAST_NOTIFIED_VERSION, null) == latest.version) {
+        if (prefs.getString(PREFS_LAST_NOTIFIED_VERSION, null) == latestText) {
             return
         }
-        notify(context, latest)
+        notify(context, latest, latestText)
         prefs.edit()
-            .putString(PREFS_LAST_NOTIFIED_VERSION, latest.version)
+            .putString(PREFS_LAST_NOTIFIED_VERSION, latestText)
             .putString(PREFS_LAST_NOTIFIED_TAG, latest.tag)
             .apply()
     }
 
-    private class Release(val tag: String, val version: String)
+    private class Release(val tag: String, val version: IntArray)
 
     private fun fetchLatestRelease(): Release? {
         var connection: HttpURLConnection? = null
@@ -168,7 +169,7 @@ object UpdateJob {
             val current = bestVersion
             if (current == null || compareVersions(version, current) > 0) {
                 bestVersion = version
-                best = Release(tag, versionText(version))
+                best = Release(tag, version)
             }
         }
         return best
@@ -210,7 +211,7 @@ object UpdateJob {
         return parseVersion(info.versionName ?: "") ?: intArrayOf(0, 0, 0)
     }
 
-    private fun notify(context: Context, release: Release) {
+    private fun notify(context: Context, release: Release, versionText: String) {
         ensureChannel(context)
         val manager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -237,7 +238,7 @@ object UpdateJob {
         }
         builder
             .setSmallIcon(icon)
-            .setContentTitle("Orbit v${release.version} is available")
+            .setContentTitle("Orbit v$versionText is available")
             .setContentText("Tap to install")
             .setAutoCancel(true)
             .setPriority(Notification.PRIORITY_DEFAULT)
