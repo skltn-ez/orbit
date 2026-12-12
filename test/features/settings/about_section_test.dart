@@ -119,15 +119,15 @@ void main() {
 
   testWidgets('Check now announces a newer version', (tester) async {
     fake.info = const UpdateInfo(
-      version: '0.22.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.22.0',
+      version: '0.23.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
     );
     await pumpAbout(tester);
 
     await tester.tap(find.text('Check now'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Orbit 0.22.0 is available'), findsOneWidget);
+    expect(find.text('Orbit 0.23.0 is available'), findsOneWidget);
 
     await disposeApp(tester);
   });
@@ -136,12 +136,12 @@ void main() {
     tester,
   ) async {
     fake.info = const UpdateInfo(
-      version: '0.22.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.22.0',
+      version: '0.23.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
     );
     await pumpAbout(tester);
 
-    expect(find.text('v$kAppVersion · v0.22.0 available'), findsOneWidget);
+    expect(find.text('v$kAppVersion · v0.23.0 available'), findsOneWidget);
 
     await disposeApp(tester);
   });
