@@ -136,66 +136,68 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
             ],
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            space.space5,
-            0,
-            space.space5,
-            space.space3,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Calories',
-                style: text.labelS.copyWith(color: colors.text2),
-              ),
-              SizedBox(height: space.space2),
-              SizedBox(
-                height: _fieldHeight,
-                child: TextField(
-                  key: const Key('kcal-target'),
-                  controller: _controller,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  autofocus: true,
-                  textAlignVertical: TextAlignVertical.center,
-                  style: text.blockNumber.copyWith(color: colors.ink),
-                  decoration: InputDecoration(
-                    hintText: '2000',
-                    hintStyle: text.blockNumber.copyWith(color: colors.text2),
-                    suffixText: 'kcal',
-                    suffixStyle: text.label.copyWith(color: colors.text2),
-                    errorText: _error,
-                    isDense: true,
-                    filled: true,
-                    fillColor: colors.surface,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: space.space4,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(radius.card),
-                      borderSide: BorderSide(color: colors.line, width: 1.5),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(radius.card),
-                      borderSide: BorderSide(color: colors.line, width: 1.5),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(radius.card),
-                      borderSide: BorderSide(color: colors.text2, width: 1.5),
-                    ),
-                  ),
-                  onSubmitted: (_) => _save(),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              space.space5,
+              0,
+              space.space5,
+              space.space3,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Calories',
+                  style: text.labelS.copyWith(color: colors.text2),
                 ),
-              ),
-              SizedBox(height: space.space2),
-              Text(
-                'Leave empty for no target.',
-                textAlign: TextAlign.center,
-                style: text.caption.copyWith(color: colors.text3),
-              ),
-            ],
+                SizedBox(height: space.space2),
+                SizedBox(
+                  height: _fieldHeight,
+                  child: TextField(
+                    key: const Key('kcal-target'),
+                    controller: _controller,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    autofocus: true,
+                    textAlignVertical: TextAlignVertical.center,
+                    style: text.blockNumber.copyWith(color: colors.ink),
+                    decoration: InputDecoration(
+                      hintText: '2000',
+                      hintStyle: text.blockNumber.copyWith(color: colors.text2),
+                      suffixText: 'kcal',
+                      suffixStyle: text.label.copyWith(color: colors.text2),
+                      errorText: _error,
+                      isDense: true,
+                      filled: true,
+                      fillColor: colors.surface,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: space.space4,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(radius.card),
+                        borderSide: BorderSide(color: colors.line, width: 1.5),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(radius.card),
+                        borderSide: BorderSide(color: colors.line, width: 1.5),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(radius.card),
+                        borderSide: BorderSide(color: colors.text2, width: 1.5),
+                      ),
+                    ),
+                    onSubmitted: (_) => _save(),
+                  ),
+                ),
+                SizedBox(height: space.space2),
+                Text(
+                  'Leave empty for no target.',
+                  textAlign: TextAlign.center,
+                  style: text.caption.copyWith(color: colors.text3),
+                ),
+              ],
+            ),
           ),
         ),
 
