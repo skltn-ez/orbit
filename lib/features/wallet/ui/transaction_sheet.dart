@@ -23,21 +23,36 @@ import 'wallet_format.dart';
 /// Bottom sheet for adding or editing one transaction.
 ///
 /// [day] is the default 'YYYY-MM-DD' (today when adding). [existing]
-/// non-null switches to edit mode (prefills, shows Delete).
+/// non-null switches to edit mode (prefills, shows Delete). [kind]
+/// presets 'expense' or 'income' when adding (the Wallet speed dial and
+/// Today's Expense both pass it); edit mode always uses the row's kind.
 class TransactionSheet extends ConsumerStatefulWidget {
-  const TransactionSheet({required this.day, this.existing, super.key});
+  const TransactionSheet({
+    required this.day,
+    this.existing,
+    this.kind,
+    super.key,
+  });
 
   final String day;
   final Transaction? existing;
+  final String? kind;
+
+  /// Expense / Income header glyph, also used by the add-sheet header.
+  static IconData kindIcon(String kind) => kind == 'income'
+      ? LucideIcons.arrowDownLeft
+      : LucideIcons.arrowUpRight;
 
   static Future<void> show(
     BuildContext context, {
     required String day,
     Transaction? existing,
+    String? kind,
   }) {
     return showOrbitSheet<void>(
       context,
-      builder: (_) => TransactionSheet(day: day, existing: existing),
+      builder: (_) =>
+          TransactionSheet(day: day, existing: existing, kind: kind),
     );
   }
 
@@ -60,6 +75,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     super.initState();
     final e = widget.existing;
     _day = e?.day ?? widget.day;
+    _kind = e?.kind ?? widget.kind ?? 'expense';
     if (e != null) {
       _kind = e.kind;
       _categoryId = e.categoryId;
@@ -86,6 +102,11 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     for (final c in all)
       if (c.kind == kind) c,
   ];
+
+  /// "Add expense" / "Add income" while adding; edit keeps its title.
+  String get _title => _isEdit
+      ? 'Edit transaction'
+      : 'Add ${_kind == 'income' ? 'income' : 'expense'}';
 
   void _setKind(String kind) {
     setState(() {
@@ -186,9 +207,25 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
             // Header: title + close.
             Row(
               children: [
+                if (!_isEdit) ...[
+                  Container(
+                    width: OrbitSizes.controlCompact,
+                    height: OrbitSizes.controlCompact,
+                    decoration: ShapeDecoration(
+                      color: colors.surface2,
+                      shape: orbitShape(radius.card),
+                    ),
+                    child: Icon(
+                      TransactionSheet.kindIcon(_kind),
+                      size: OrbitSizes.iconLarge,
+                      color: colors.ink,
+                    ),
+                  ),
+                  SizedBox(width: space.space3),
+                ],
                 Expanded(
                   child: Text(
-                    _isEdit ? 'Edit transaction' : 'Add transaction',
+                    _title,
                     style: text.sheetTitle.copyWith(color: colors.ink),
                   ),
                 ),
@@ -206,16 +243,30 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
             ),
             SizedBox(height: space.space3),
 
-            // Expense / Income toggle.
-            SegmentedSelector(
-              segments: const [
-                OrbitSegment(label: 'Expense'),
-                OrbitSegment(label: 'Income'),
-              ],
-              selectedIndex: _kind == 'expense' ? 0 : 1,
-              accentColor: colors.accent,
-              onSelected: (i) => _setKind(i == 0 ? 'expense' : 'income'),
-            ),
+            // Expense / Income switch. Adding shows the small "Switch to
+            // …" button; edit keeps the segmented control.
+            if (_isEdit)
+              SegmentedSelector(
+                segments: const [
+                  OrbitSegment(label: 'Expense'),
+                  OrbitSegment(label: 'Income'),
+                ],
+                selectedIndex: _kind == 'expense' ? 0 : 1,
+                accentColor: colors.accent,
+                onSelected: (i) => _setKind(i == 0 ? 'expense' : 'income'),
+              )
+            else
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _SwitchKindButton(
+                  label: _kind == 'income'
+                      ? 'Switch to expense'
+                      : 'Switch to income',
+                  onPressed: () => _setKind(
+                    _kind == 'income' ? 'expense' : 'income',
+                  ),
+                ),
+              ),
             SizedBox(height: space.space3),
 
             // Big amount, centred: "Amount" label, "Rs" prefix, number.
@@ -508,6 +559,60 @@ class _AmountFormatter extends TextInputFormatter {
     return TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+}
+
+/// Small outlined "Switch to income/expense" button under the header.
+class _SwitchKindButton extends StatelessWidget {
+  const _SwitchKindButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Material(
+      color: colors.surface2,
+      shape: orbitShape(
+        radius.chip,
+        side: BorderSide(color: colors.line, width: OrbitSizes.fieldBorder),
+      ),
+      child: InkWell(
+        key: const Key('txn-switch-kind'),
+        onTap: onPressed,
+        customBorder: orbitShape(radius.chip),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: space.space3,
+            vertical: space.space2,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                LucideIcons.arrowLeftRight,
+                size: OrbitSizes.iconSmall,
+                color: colors.text2,
+              ),
+              SizedBox(width: space.space2),
+              Flexible(
+                child: Text(
+                  label,
+                  style: text.label.copyWith(color: colors.ink),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

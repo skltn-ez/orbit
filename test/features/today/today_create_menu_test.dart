@@ -241,6 +241,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TransactionSheet), findsOneWidget);
+    // Preset to expense (spec 9.4).
+    expect(find.text('Add expense'), findsOneWidget);
+    expect(find.text('Switch to income'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Food'), findsOneWidget);
 
     await disposeApp(tester);
   });

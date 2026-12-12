@@ -9,12 +9,13 @@ import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
+import 'package:orbit/core/theme/orbit_radius.dart';
 import 'package:orbit/core/theme/orbit_text.dart';
+import 'package:orbit/core/widgets/create_menu.dart';
 import 'package:orbit/core/widgets/donut_chart.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/orbit_header_button.dart';
-import 'package:orbit/core/widgets/segmented_selector.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
 import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
 import '../../helpers/orbit_test_harness.dart';
@@ -82,10 +83,29 @@ void main() {
     return rows.single.id;
   }
 
-  Future<void> openAddSheet(WidgetTester tester) async {
-    await tester.tap(find.byIcon(LucideIcons.plus));
+  /// A dial button by its accessibility name, scoped to the CreateMenu
+  /// subtree.
+  Finder dialButton(String label) => find.descendant(
+    of: find.byType(CreateMenu),
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is Semantics &&
+          w.properties.button == true &&
+          w.properties.label == label,
+    ),
+  );
+
+  /// Opens the Wallet speed dial and taps a dial button by its semantic
+  /// label ("Add expense" / "Add income").
+  Future<void> openAddSheet(
+    WidgetTester tester, {
+    String kind = 'Add expense',
+  }) async {
+    await tester.tap(find.byKey(const Key('create-menu-open')));
     await tester.pumpAndSettle();
-    expect(find.text('Add transaction'), findsOneWidget);
+    await tester.tap(dialButton(kind));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Add '), findsWidgets);
   }
 
   Future<void> fillExpense(
@@ -127,15 +147,7 @@ void main() {
     ) async {
       await pumpApp(tester);
       await goToWallet(tester);
-      await openAddSheet(tester);
-      // Switch to Income — chips change to income categories.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(SegmentedSelector),
-          matching: find.text('Income'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openAddSheet(tester, kind: 'Add income');
       await tester.enterText(find.byKey(const Key('txn-amount')), '85000');
       await tester.pump();
       await tester.tap(find.widgetWithText(ChoiceChip, 'Salary/Tuition'));
@@ -272,7 +284,7 @@ void main() {
           findsOneWidget,
           reason: '"$bad" should be rejected',
         );
-        expect(find.text('Add transaction'), findsOneWidget);
+        expect(find.text('Add expense'), findsOneWidget);
       }
       await disposeApp(tester);
     });
@@ -894,12 +906,7 @@ void main() {
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
       await tester.pump();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(SegmentedSelector),
-          matching: find.text('Income'),
-        ),
-      );
+      await tester.tap(find.text('Switch to income'));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
@@ -975,6 +982,220 @@ void main() {
       await openAddSheet(tester);
 
       expect(tester.takeException(), null);
+      await disposeApp(tester);
+    });
+  });
+
+  group('wallet FAB speed dial', () {
+    testWidgets('closed it is the Add transaction FAB, icon only', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
+      expect(find.bySemanticsLabel('Add transaction'), findsOneWidget);
+      // Icon only: no floating labels while closed.
+      expect(find.text('Add expense'), findsNothing);
+      expect(find.text('Add income'), findsNothing);
+      handle.dispose();
+      await disposeApp(tester);
+    });
+
+    testWidgets('opens Expense above and Income left, both 56px', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.tap(find.byKey(const Key('create-menu-open')));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsLabel('Add expense'), findsOneWidget);
+      expect(find.bySemanticsLabel('Add income'), findsOneWidget);
+      // No floating label chips on the compact dial.
+      expect(find.text('Add expense'), findsNothing);
+      expect(find.text('Add income'), findsNothing);
+
+      final fab = tester.getRect(find.byKey(const Key('create-menu-open')));
+      final expense = tester.getRect(dialButton('Add expense'));
+      final income = tester.getRect(dialButton('Add income'));
+      for (final rect in [expense, income]) {
+        expect(rect.width, CreateMenu.compactDialSize);
+        expect(rect.height, CreateMenu.compactDialSize);
+        expect(rect.width, 56);
+      }
+      expect(expense.center.dx, closeTo(fab.center.dx, 1));
+      expect(expense.bottom <= fab.top - CreateMenu.dialGap, isTrue);
+      expect(income.center.dy, closeTo(fab.center.dy, 1));
+      expect(income.right <= fab.left - CreateMenu.dialGap, isTrue);
+      handle.dispose();
+      await disposeApp(tester);
+    });
+
+    testWidgets('layer uses the fab radius (12)', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await tester.tap(find.byKey(const Key('create-menu-open')));
+      await tester.pumpAndSettle();
+
+      final container = tester.widgetList<Container>(
+        find.descendant(
+          of: dialButton('Add expense'),
+          matching: find.byType(Container),
+        ),
+      ).firstWhere(
+        (c) =>
+            c.decoration is ShapeDecoration &&
+            (c.decoration! as ShapeDecoration).color != null,
+      );
+      final decoration = container.decoration! as ShapeDecoration;
+      final shape = decoration.shape as RoundedSuperellipseBorder;
+      expect(
+        shape.borderRadius,
+        BorderRadius.circular(OrbitRadius.tokenValues['fab']!),
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('the scrim closes the dial without opening a sheet', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await tester.tap(find.byKey(const Key('create-menu-open')));
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(const Offset(6, 6));
+      await tester.pumpAndSettle();
+
+      expect(dialButton('Add expense'), findsNothing);
+      expect(find.byKey(const Key('txn-amount')), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('system Back closes the dial first', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await tester.tap(find.byKey(const Key('create-menu-open')));
+      await tester.pumpAndSettle();
+      expect(dialButton('Add expense'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(dialButton('Add expense'), findsNothing);
+      expect(find.byKey(const Key('create-menu-open')), findsOneWidget);
+      expect(tester.takeException(), equals(null));
+      await disposeApp(tester);
+    });
+
+    testWidgets('expense opens the sheet preset to expense', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      expect(find.text('Add expense'), findsOneWidget);
+      expect(find.text('Switch to income'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.arrowUpRight), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Food'), findsOneWidget);
+      expect(
+        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
+        findsNothing,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('income opens the sheet preset to income', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester, kind: 'Add income');
+
+      expect(find.text('Add income'), findsOneWidget);
+      expect(find.text('Switch to expense'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.arrowDownLeft), findsOneWidget);
+      expect(
+        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('switch flips the type, header and chips', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await tester.tap(find.text('Switch to income'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add income'), findsOneWidget);
+      expect(find.text('Switch to expense'), findsOneWidget);
+      expect(
+        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
+
+      await tester.tap(find.text('Switch to expense'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add expense'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Food'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('validation is unchanged on the preset sheet', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester, kind: 'Add income');
+
+      // Amount without a category.
+      await tester.enterText(find.byKey(const Key('txn-amount')), '500');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick a category.'), findsOneWidget);
+      expect(find.text('Add income'), findsOneWidget);
+
+      // Bad amount with a category.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Salary/Tuition'));
+      await tester.enterText(find.byKey(const Key('txn-amount')), '0');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Enter an amount'), findsOneWidget);
+      expect(find.text('Add income'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('preset expense saves the row as an expense', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+      await fillExpense(tester, amount: '120', note: 'Auto');
+
+      final rows = await db.select(db.transactions).get();
+      expect(rows.single.kind, 'expense');
+      await disposeApp(tester);
+    });
+
+    testWidgets('reduced motion opens and closes in a single frame', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.tap(find.byKey(const Key('create-menu-open')));
+      await tester.pump();
+      expect(dialButton('Add income'), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+
+      await tester.tapAt(const Offset(6, 6));
+      await tester.pump();
+      expect(dialButton('Add income'), findsNothing);
+      expect(tester.hasRunningAnimations, isFalse);
       await disposeApp(tester);
     });
   });

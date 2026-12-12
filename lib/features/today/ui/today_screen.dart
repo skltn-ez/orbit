@@ -207,7 +207,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
               CreateMenuItem(
                 icon: LucideIcons.wallet,
                 label: 'Expense',
-                onTap: () => TransactionSheet.show(context, day: today),
+                onTap: () => TransactionSheet.show(
+                  context,
+                  day: today,
+                  kind: 'expense',
+                ),
               ),
             ],
             columnItems: [
