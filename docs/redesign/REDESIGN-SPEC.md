@@ -75,3 +75,63 @@ Timer (15/25/45/60 + custom), Pomodoro (25/5 x4), Flowtime (counts up). Pick a h
 - `focus_sessions`: id, started_at, ended_at NULL, planned_min, mode TEXT, habit_id NULL FK, completed INT.
 - Settings keys in `app_settings`: done_colour, corners, menu_label_opens, and the Preferences flags.
 - Migration test with real v7 data, restore of a v7 backup into v8, on-device data check. Tables can sit unused until their phase.
+
+## 9. V2 changes (owner, 12 Dec; mockups v2)
+
+Changed boards: Main, Plan, PlanCal, Wallet, WalletMenu, NoteEditor, NoteEditorFilled, Prefs, Settings,
+SheetHabit, SheetHabitEdit, SheetFood, Fuel.
+
+### 9.1 Today collapse + nav (fix/today-collapse)
+- Header follows the scroll continuously, never snaps: pinned SliverPersistentHeader, maxExtent =
+  statusBar + 120, minExtent = statusBar + 64, t = shrinkOffset / (max - min) clamped 0..1. Lerp: title
+  34 -> 28, date opacity 1 -> 0 (gone by t = 0.5), header buttons 48 -> 44, top padding 40 -> 16. No
+  floating, no snap, no animateTo/jumpTo on any threshold.
+- Floating blur from y = 0 (behind the status bar) to 36px below the header: ClipRect + BackdropFilter
+  blur 12*t, bg at alpha 0.92*t fading to 0, ShaderMask gradient on the bottom edge. No box, no border.
+  Nothing readable behind the status bar.
+- Nav pill: compact when offset > 56 while scrolling down; expands when scrolling up > 12px or offset < 24.
+  Width 350 -> 236 and height over 280ms easeOutCubic; labels fade first (AnimatedOpacity 120ms +
+  AnimatedSize). Selected indicator slides, never jumps. Compact: height 52, padding 6, item 40x40,
+  radius 20, icons 22; the selected circle fits inside the pill. `prefs.shrinkNav` Off keeps the full pill.
+- Habit card: dash row keeps a 24px tap target, no visible height; 12 above the strip, 14 padding below.
+- disableAnimations: jump to end states.
+
+### 9.2 Today compact top + quote (feat/today-quote)
+- Hero padding 14/16, count 28, ring 58. Glance cards padding 12, icon tile 28, value 17. Next up one
+  line (title · time · place), padding 10/12.
+- Quote under Next up: one line, no author, 2px left rule #3A3A42, text 13/600 #D4D4D8, ellipsis. Tap
+  shows the next quote; min tap height 48dp. Bundled list `lib/core/data/quotes.dart` (short, about 40
+  chars or less), rotated by day. No network, no package. Hidden for new users (empty state).
+- Preferences flag "Quotes", default On.
+
+### 9.3 Plan day strip + month calendar (feat/plan-strip)
+- Horizontally scrolling strip of about 6 weeks around today replaces the 7-day grid and arrows: 46px
+  chips, snap to centre, scrolled to the selected day on open. Tap selects.
+- Tapping the selected chip again, or the month label (with chevron), opens the month calendar sheet:
+  month arrows, dots on days with items, ring on today, "Jump to today".
+- Tapping a calendar date shows a preview card under the grid (day title, item count, each item's time /
+  title / kind / place, or "Nothing planned. A free day."); the tapped date gets a ring; "Open this day"
+  selects it, closes the sheet and scrolls the strip to it. Boards: Plan, PlanCal.
+
+### 9.4 Wallet FAB (feat/wallet-fab)
+- + opens two icon-only 56x56 buttons (radius 12) over a blurred scrim: Expense (arrow-up-right) above
+  the FAB, Income (arrow-down-left) left of it. Semantics "Add expense" / "Add income". + rotates to x;
+  scrim tap closes.
+- Each opens the Add transaction sheet with its type preset: header "Add expense" / "Add income" with
+  the icon, small "Switch to income/expense" button, category chips follow the type, validation unchanged.
+- Today speed dial's Expense opens the same sheet preset to expense. Boards: Wallet, WalletMenu.
+
+### 9.5 Notes editor (fix/notes-editor)
+- Full-screen pushed editor route for new and existing notes (no bottom sheet); list tap opens it.
+- Top bar: Back; pin toggle (44 square, surface, filled when pinned); "Save" pill (accent / on-accent,
+  check icon, h44, r12); existing notes get an overflow with Delete (confirm, alert colour).
+- Body borderless: Title 28/800 placeholder "Title" (text3), autofocus on new; Note 15/500 multiline
+  placeholder "Note". "+ List item" adds "- [ ] text" / "- [x] text" lines rendered as tappable
+  checkboxes; Enter on a list line continues the list, Enter on an empty one ends it.
+- Tag chips under the body only when set. Toolbar above the keyboard (viewInsets; above the safe area
+  when closed): List item, Tag habit, Tag day (default today); 44px icon buttons, surface, r10.
+- Save pill and Back save when title or body is non-empty; empty new note discarded silently; "Note
+  saved" snackbar only from the pill.
+- List cards show a checklist count ("2/4"); the privacy line is fully visible.
+- No schema beyond v8. Notes never enter coachContext, logs or OpenRouter. Backups include them.
+  Boards: NoteEditor, NoteEditorFilled.

@@ -36,38 +36,49 @@ button{font-family:inherit}
 <div style="padding: 4px 20px 140px; display: flex; flex-direction: column; gap: 10px">
 
 <sc-if value="{{heroAllDone}}" hint-placeholder-val="{{ false }}">
-<div style="background: {{done}}; color: #141416; border-radius: 12px; padding: 20px 22px; display: flex; align-items: center; gap: 16px">
-<div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; font-weight: 800; opacity: 0.7">Habits today</span><span style="font-size: 32px; line-height: 38px; font-weight: 800; letter-spacing: -1px">All done</span><span style="font-size: 13px; font-weight: 700">{{total}} of {{total}} · streak now 5 days</span></div>
-<div style="width: 64px; height: 64px; border-radius: 32px; background: #141416; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="{{done}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
+<div style="background: {{done}}; color: #141416; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 16px">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; font-weight: 800; opacity: 0.7">Habits today</span><span style="font-size: 26px; line-height: 30px; font-weight: 800; letter-spacing: -0.8px">All done</span><span style="font-size: 13px; font-weight: 700">{{total}} of {{total}} · streak now 5 days</span></div>
+<div style="width: 52px; height: 52px; border-radius: 26px; background: #141416; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="{{done}}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div>
 </div>
 </sc-if>
 <sc-if value="{{heroEmpty}}" hint-placeholder-val="{{ false }}">
 <div style="background: #1E1E22; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Welcome to Orbit</span><span style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px">Your day starts here</span><span style="font-size: 13px; font-weight: 600; color: #A1A1AA; line-height: 1.45">Add a habit, log a meal or an expense, and Today fills in.</span></div>
 </sc-if>
 <sc-if value="{{heroNormal}}" hint-placeholder-val="{{ true }}">
-<div style="background: #1E1E22; border-radius: 12px; padding: 20px 20px 20px 22px; display: flex; align-items: center; gap: 16px">
-<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
-<span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Habits today</span>
-<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 36px; line-height: 40px; font-weight: 800; letter-spacing: -1px">{{doneCount}} of {{total}}</span><span style="font-size: 14px; font-weight: 600; color: #A1A1AA">{{heroCaption}}</span></div>
+<div style="background: #1E1E22; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 14px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 12px; font-weight: 700; color: #A1A1AA">Habits today</span>
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 28px; line-height: 32px; font-weight: 800; letter-spacing: -0.8px">{{doneCount}} of {{total}}</span><span style="font-size: 14px; font-weight: 600; color: #A1A1AA">{{heroCaption}}</span></div>
 <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="{{done}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>4 day streak</span>
 </div>
-<div style="position: relative; width: 76px; height: 76px; flex-shrink: 0">
-<svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="31" fill="none" stroke="#2A2A30" stroke-width="7"/><circle cx="38" cy="38" r="31" fill="none" stroke="{{done}}" stroke-width="7" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="{{ringOffset}}" transform="rotate(-90 38 38)" style="transition: stroke-dashoffset .4s ease"/></svg>
-<span style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800">{{pct}}%</span>
+<div style="position: relative; width: 58px; height: 58px; flex-shrink: 0">
+<svg width="58" height="58" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="31" fill="none" stroke="#2A2A30" stroke-width="7"/><circle cx="38" cy="38" r="31" fill="none" stroke="{{done}}" stroke-width="7" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="{{ringOffset}}" transform="rotate(-90 38 38)" style="transition: stroke-dashoffset .4s ease"/></svg>
+<span style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800">{{pct}}%</span>
 </div>
 </div>
 
 </sc-if>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
-<div style="background: #1E1E22; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; align-items: center; gap: 10px"><span style="width: 34px; height: 34px; border-radius: 6px; background: #2A2A30; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Fuel</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 20px; font-weight: 800">Log food</span><span style="font-size: 12px; font-weight: 600; color: #A1A1AA">Nothing logged yet</span></div>
+<div style="background: #1E1E22; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; border-radius: 6px; background: #2A2A30; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></span><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Fuel</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 800">Log food</span><span style="font-size: 12px; font-weight: 600; color: #A1A1AA">Nothing logged yet</span></div>
 </div>
-<div style="background: #1E1E22; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; align-items: center; gap: 10px"><span style="width: 34px; height: 34px; border-radius: 6px; background: #2A2A30; display: flex; align-items: center; justify-content: center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Wallet</span></div>
-<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 20px; font-weight: 800">Rs 100</span><span style="font-size: 12px; font-weight: 600; color: #A1A1AA">spent today</span></div>
+<div style="background: #1E1E22; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; border-radius: 6px; background: #2A2A30; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span style="font-size: 13px; font-weight: 700; color: #A1A1AA">Wallet</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 800">Rs 100</span><span style="font-size: 12px; font-weight: 600; color: #A1A1AA">spent today</span></div>
 </div>
 </div>
+
+<sc-if value="{{heroNormal}}" hint-placeholder-val="{{ true }}">
+<button aria-label="Next up: Gym in 2 hours 55 minutes. Open Plan" style="background: #1E1E22; border: 0; border-radius: 10px; padding: 10px 12px; display: flex; align-items: center; gap: 12px; cursor: pointer; text-align: left; color: #F4F4F5">
+<span style="width: 28px; height: 28px; border-radius: 6px; background: #2A2A30; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F4F4F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 700; color: #A1A1AA">Next up · in 2h 55m</span><span style="font-size: 15px; font-weight: 800">Gym <span style="font-size: 12px; font-weight: 600; color: #A1A1AA">· 18:15 – 19:15 · Fitness Zone</span></span></div>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B8B93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+</button>
+</sc-if>
+<sc-if value="{{showQuote}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{nextQuote}}" aria-label="Quote. Tap for another" style="background: transparent; border: 0; border-left: 2px solid #3A3A42; padding: 2px 4px 2px 12px; margin: 2px 0; cursor: pointer; text-align: left; color: #D4D4D8; display: block; width: 100%; min-height: 24px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">“{{quoteText}}”</button>
+</sc-if>
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px">
 <h2 style="margin: 0; font-size: 18px; font-weight: 800">Habits</h2>
@@ -190,7 +201,7 @@ class Component extends DCLogic {
   constructor(p) {
     super(p);
     const ss = p.startState || 'normal';
-    this.state = { menu: !!p.startMenu, compact: false, range: 'week', peek: null, snack: null, fixed: {}, todo: { t1: false, t2: true, t3: false },
+    this.state = { q: 0, menu: !!p.startMenu, compact: false, range: 'week', peek: null, snack: null, fixed: {}, todo: { t1: false, t2: true, t3: false },
       done: ss === 'allDone' ? { a: true, b: true, c: true, d: true } : { a: false, b: true, c: false, d: false }, empty: ss === 'empty' };
   }
   acc() { return this.props.accent ?? '#F4F4F5'; }
@@ -255,6 +266,7 @@ class Component extends DCLogic {
       createItems: [ { label: 'Plan entry', iPlan: true }, { label: 'To-do', iTodo: true }, { label: 'Habit', iHabit: true } ],
       accent: A, accentSoft: this.rgba(A, 0.14), accentLine: this.rgba(A, 0.5),
       ringOffset: (194.8 * (1 - doneCount / total)).toFixed(1),
+      showQuote: !st.empty, quoteText: ['We are what we repeatedly do.', 'Well begun is half done.', 'Small steps, every day.', 'Slow progress is still progress.'][st.q % 4], nextQuote: () => this.setState({ q: st.q + 1 }),
       compact: c, notCompact: !c, doneCount, total, habits: shown, ranges, tabs, done: D,
       heroAllDone: allDone, heroEmpty: st.empty, heroNormal: !allDone && !st.empty, isEmpty: st.empty,
       hasTodos: !st.empty, todos, todoLeft: todos.filter((t) => !t.done).length,

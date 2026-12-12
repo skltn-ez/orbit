@@ -40,7 +40,7 @@ button{font-family:inherit}
 <div style="position: relative"><input aria-label="Fat grams" type="number" placeholder="Fat" style="width: 100%; box-sizing: border-box; height: 48px; border-radius: 10px; border: 1.5px solid #2A2A30; background: #1E1E22; color: #F4F4F5; padding: 0 14px; font-family: inherit; font-size: 15px; font-weight: 600; outline: none; padding-right: 26px; font-size: 14px"><span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; color: #A1A1AA">g</span></div>
 </div></div>
 </div>
-<div style="padding: 12px 20px 28px; border-top: 1px solid #222226"><button style="width: 100%; height: 52px; border-radius: 12px; border: 0; background: #F4F4F5; color: #141416; font-size: 15px; font-weight: 800; cursor: pointer">Add to dinner</button></div>
+<div style="padding: 12px 20px 28px; border-top: 1px solid #222226"><button style="width: 100%; height: 52px; border-radius: 12px; border: 0; background: #F4F4F5; color: #141416; font-size: 15px; font-weight: 800; cursor: pointer">{{cta}}</button></div>
 </div>
 </div>
 </x-dc>
@@ -48,7 +48,7 @@ button{font-family:inherit}
 class Component extends DCLogic {
   opts(key, labels, cur) { return labels.map((l) => ({ label: l, on: l === cur, bg: l === cur ? '#F4F4F5' : 'transparent', fg: l === cur ? '#141416' : '#A1A1AA', border: l === cur ? '#F4F4F5' : '#2A2A30', pick: () => this.setState({ [key]: l }) })); }
   constructor(p) { super(p); this.state = { meal: 'Dinner' }; }
-  renderVals() { return { meals: this.opts('meal', ['Breakfast', 'Lunch', 'Snack', 'Dinner'], this.state.meal),
+  renderVals() { return { cta: 'Add to ' + this.state.meal.toLowerCase(), meals: this.opts('meal', ['Breakfast', 'Lunch', 'Snack', 'Dinner'], this.state.meal),
     recent: [['Poha', 420], ['Milk tea', 90], ['Banana', 80], ['Momo', 450], ['Redbull', 110]].map(([n, k]) => ({ n, k: k + ' kcal' })) }; }
 }
 </script>
