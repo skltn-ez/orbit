@@ -13,6 +13,28 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.20.0
+
+- Task: ship redesign phase 4 as v0.20.0 (0.20.0+28).
+- Merged: #41 Wallet (spent hero, grey donut, budget alert, day-grouped items); #42 Insights
+  (Ask Coach, habit chips, 90-day heatmap, stats; period switch and Plan card removed per
+  owner decision 9); #43 Plan (week strip, countdown ring, NOW line, week cards); #44 Fuel +
+  weight history (7-day average over days with entries, DECISIONS #22); #45 habit sheet
+  (route opens a sheet, lucide icon grid, Weekly N times as an even weekday mask, Focus
+  toggle hidden until v0.24), Pause sheet, habit detail (tiles, month calendar, Mark done /
+  Undo); #46 transaction sheet + DonutChart track and second centre line (decision 10) +
+  Wallet header button; #47 Log food (meal-aware CTA, meal preselect), Log weight (0.1 kg
+  steppers, real tiles), kcal target; #48 add-to-plan sheet + Today Next up Mono card hidden
+  when the day is empty (decision 8).
+- Owner changes: releases go to GitHub only (no phone install). OpenCode is back as a
+  builder via `C:\dev\orbit-tasks\run-opencode.sh` (free OpenCode models first, freellmapi
+  on limits); its first task is the sheet size tokens cleanup.
+- Release fixes: update-check test fixtures bumped (next version 0.21.0).
+- Checks: analyze ✅ · tests 856 passed, 1 skipped · release APK built by check.ps1.
+- Left open: sheets still hold size literals (task 19, OpenCode); QUESTIONS #11-14 defaults
+  in use (validation unchanged, "Edit habit"/"Save", Focus toggle hidden, Mark done/Undo on
+  tapped day).
+
 ## 2026-12-11 — Orchestrator (Claude Code) — ship/v0.19.0
 
 - Task: ship redesign phases 0-3 as v0.19.0 (0.19.0+27).
