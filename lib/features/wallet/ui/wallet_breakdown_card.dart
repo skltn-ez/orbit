@@ -132,17 +132,16 @@ class WalletBreakdownCard extends StatelessWidget {
                     color: breakdownShade(colors, b.rank),
                   ),
               ],
+              centerCaption: 'Total',
               centerLabel: formatPaisaShort(month.totals.expense),
+              trackColor: colors.surface2,
               size: _donutSize,
               strokeWidth: _donutStroke,
               showPercentages: true,
             ),
           ),
           SizedBox(height: space.space3),
-          Text(
-            'Breakdown',
-            style: text.labelS.copyWith(color: colors.text2),
-          ),
+          Text('Breakdown', style: text.labelS.copyWith(color: colors.text2)),
           SizedBox(height: space.space1),
           for (var i = 0; i < buckets.length; i++) ...[
             _BreakdownTile(

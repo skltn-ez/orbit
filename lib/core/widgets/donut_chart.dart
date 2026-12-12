@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/orbit_colors.dart';
+import '../theme/orbit_text.dart';
 import '../theme/orbit_theme.dart';
 
 /// One slice of a [DonutChart].
@@ -33,6 +35,8 @@ class DonutChart extends StatefulWidget {
     this.strokeWidth = 24,
     this.gap = 6,
     this.showPercentages = false,
+    this.trackColor,
+    this.centerCaption,
     super.key,
   });
 
@@ -46,6 +50,14 @@ class DonutChart extends StatefulWidget {
 
   /// When true, draws small surface percentage badges on segments >= 8%.
   final bool showPercentages;
+
+  /// Colour of the full ring drawn behind the segments. Null keeps the
+  /// default `hairline` track.
+  final Color? trackColor;
+
+  /// Optional small line drawn above [centerLabel] in the centre (e.g.
+  /// "Total"). Null draws [centerLabel] alone.
+  final String? centerCaption;
 
   @override
   State<DonutChart> createState() => _DonutChartState();
@@ -143,7 +155,7 @@ class _DonutChartState extends State<DonutChart>
                   strokeWidth: widget.strokeWidth,
                   gap: widget.gap,
                   progress: _progress.value,
-                  trackColor: colors.hairline,
+                  trackColor: widget.trackColor ?? colors.hairline,
                 ),
               ),
               if (widget.showPercentages && total > 0 && _progress.value >= 1.0)
@@ -156,15 +168,33 @@ class _DonutChartState extends State<DonutChart>
           width: innerDiameter,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              widget.centerLabel,
-              style: text.blockNumber.copyWith(color: colors.ink),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-            ),
+            child: _centerText(text, colors),
           ),
         ),
       ),
+    );
+  }
+
+  Widget _centerText(OrbitText text, OrbitColors colors) {
+    final value = Text(
+      widget.centerLabel,
+      style: text.blockNumber.copyWith(color: colors.ink),
+      textAlign: TextAlign.center,
+      maxLines: 1,
+    );
+    final caption = widget.centerCaption;
+    if (caption == null) return value;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          caption,
+          style: text.labelS.copyWith(color: colors.text2),
+          textAlign: TextAlign.center,
+          maxLines: 1,
+        ),
+        value,
+      ],
     );
   }
 
@@ -267,7 +297,10 @@ List<_ArcPlacement> _computeArcs({
   // adjacent caps remain separated by ~gap logical pixels.
   final desiredBoundary = (strokeWidth + gap) / radius;
   final maxTotalBoundary = fullCircle * 0.45;
-  final boundary = math.min(desiredBoundary, maxTotalBoundary / segments.length);
+  final boundary = math.min(
+    desiredBoundary,
+    maxTotalBoundary / segments.length,
+  );
   final drawableCircle = fullCircle - boundary * segments.length;
 
   final placements = <_ArcPlacement>[];
