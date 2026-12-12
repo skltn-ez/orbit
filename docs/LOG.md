@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator — ship/v0.27.1
+
+- Task: ship v0.27.1 — wallet sheet fixes: keypad after note, date overlay, header
+- Changed: pubspec 0.27.1+37, kAppVersion 0.27.1, update-test fixtures, STATUS, LOG.
+- Commits: this ship commit (ship.sh).
+- Checks: analyze ✅ · tests 1309 passed, 1 skipped · build ✅ (scripts/check.ps1) · installed — (GitHub prerelease only)
+- Notes / assumptions / left undone: none.
+
 ## 2026-12-12 — Orchestrator — ship/v0.27.0
 
 - Task: ship v0.27.0 — two-way Google calendar sync, slider logging for count and duration habits, add transaction sheet polish
