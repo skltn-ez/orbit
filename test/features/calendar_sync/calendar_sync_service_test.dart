@@ -194,6 +194,33 @@ void main() {
     expect(again!.resultLine, '0 sent, 0 imported, 0 skipped');
   });
 
+  test('result line names the biggest skip reasons', () async {
+    await enable();
+    await pumpEventQueue();
+    final start = kathmanduWallToUtcMs('2026-03-20', 540);
+    bridge.events.addAll([
+      CalEvent(
+        id: 601,
+        title: 'Holiday',
+        dtstartUtcMs: start,
+        allDay: true,
+      ),
+      CalEvent(
+        id: 602,
+        title: 'Monthly meet',
+        dtstartUtcMs: start,
+        dtendUtcMs: start + 60 * 60000,
+        rrule: 'FREQ=MONTHLY;BYMONTHDAY=1',
+      ),
+    ]);
+
+    final summary = await service.syncNow();
+    expect(
+      summary!.resultLine,
+      '0 sent, 0 imported, 2 skipped (1 all-day, 1 repeat rule)',
+    );
+  });
+
   test('sync aborts when the stored calendar no longer exists', () async {
     await plan.addItem(
       name: 'DBMS',

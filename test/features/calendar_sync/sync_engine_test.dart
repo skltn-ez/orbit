@@ -529,6 +529,80 @@ void main() {
     });
   });
 
+  group('skip reasons', () {
+    CalEvent skipped({
+      required int id,
+      bool allDay = false,
+      String? rrule,
+      bool hasExdate = false,
+      String? recurrenceId,
+      int? dtendOffsetMs = 60 * 60000,
+      bool hasEnd = true,
+      String day = '2026-03-20',
+      int startMinute = 540,
+    }) {
+      final start = kathmanduWallToUtcMs(day, startMinute);
+      return CalEvent(
+        id: id,
+        title: 'Skip me',
+        dtstartUtcMs: start,
+        dtendUtcMs: hasEnd ? start + dtendOffsetMs! : null,
+        allDay: allDay,
+        rrule: rrule,
+        hasExdate: hasExdate,
+        recurrenceId: recurrenceId,
+      );
+    }
+
+    test('each unmappable shape lands in its bucket', () {
+      final out = run(
+        calendar: [
+          skipped(id: 1, allDay: true),
+          skipped(id: 2, recurrenceId: '20260320T054000Z'),
+          skipped(id: 3, rrule: 'FREQ=MONTHLY;BYMONTHDAY=1'),
+          skipped(id: 4, rrule: 'FREQ=WEEKLY;BYDAY=MO', hasExdate: true),
+          // 23:00 -> 01:00 next day crosses midnight.
+          skipped(id: 5, startMinute: 1380, dtendOffsetMs: 2 * 3600 * 1000),
+          // No end at all.
+          skipped(id: 6, hasEnd: false),
+          // Single event far outside the import window.
+          skipped(id: 7, day: '2030-01-01'),
+          // Ended weekly series outside the window.
+          skipped(
+            id: 8,
+            rrule: 'FREQ=WEEKLY;BYDAY=MO;UNTIL=20260101',
+            day: '2025-12-01',
+          ),
+        ],
+      );
+      expect(out.counts.skipped, 8);
+      expect(out.counts.skipReasons, {
+        kSkipAllDay: 1,
+        kSkipOccurrence: 1,
+        kSkipRepeat: 2,
+        kSkipMidnight: 1,
+        kSkipUnmappable: 1,
+        kSkipWindow: 2,
+      });
+      expect(out.mutations, isEmpty);
+    });
+
+    test('a clean import leaves skipReasons empty', () {
+      final out = run(
+        calendar: [
+          CalEvent(
+            id: 9,
+            title: 'Dentist',
+            dtstartUtcMs: kathmanduWallToUtcMs('2026-03-20', 540),
+            dtendUtcMs: kathmanduWallToUtcMs('2026-03-20', 600),
+          ),
+        ],
+      );
+      expect(out.counts.skipped, 0);
+      expect(out.counts.skipReasons, isEmpty);
+    });
+  });
+
   group('idempotency and re-match', () {
     test('second run after a full sync emits nothing', () {
       final cal = FakeCal();

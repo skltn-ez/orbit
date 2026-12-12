@@ -213,11 +213,28 @@ class CalendarSyncService {
     return SyncSummary(counts: outcome.counts, resultLine: resultLine);
   }
 
-  /// "12 sent, 3 imported, 1 skipped" + optional conflict/removed tails.
+  /// "12 sent, 3 imported, 1 skipped (4 all-day, 2 repeat rules)" +
+  /// optional conflict/removed tails. At most two skip reasons are
+  /// named, biggest first, then "+N other" for the rest.
   static String _resultLine(SyncCounts c) {
-    final base =
+    var base =
         '${c.sent} sent, ${c.imported} imported, '
         '${c.skipped} skipped';
+    if (c.skipped > 0 && c.skipReasons.isNotEmpty) {
+      final reasons =
+          c.skipReasons.entries.toList()
+            ..sort(
+              (a, b) =>
+                  b.value != a.value ? b.value - a.value : a.key.compareTo(b.key),
+            );
+      final shown = reasons.take(2).toList();
+      final rest = c.skipped - shown.fold<int>(0, (s, e) => s + e.value);
+      final parts = [
+        for (final e in shown) _skipLabel(e.key, e.value),
+        if (rest > 0) '+$rest other',
+      ];
+      base += ' (${parts.join(', ')})';
+    }
     final parts = [base];
     if (c.conflicts > 0) {
       parts.add(
@@ -228,6 +245,20 @@ class CalendarSyncService {
       parts.add('${c.removed} removed');
     }
     return parts.join(', ');
+  }
+
+  /// "12 all-day" / "1 repeat rule" for one skip bucket.
+  static String _skipLabel(String key, int n) {
+    final label = switch (key) {
+      kSkipAllDay => 'all-day',
+      kSkipRepeat => n == 1 ? 'repeat rule' : 'repeat rules',
+      kSkipOccurrence =>
+        n == 1 ? 'changed occurrence' : 'changed occurrences',
+      kSkipMidnight => n == 1 ? 'crosses midnight' : 'cross midnight',
+      kSkipWindow => 'outside window',
+      _ => 'unmappable',
+    };
+    return '$n $label';
   }
 
   Future<List<OrbitPlanItem>> _orbitItems() async {
