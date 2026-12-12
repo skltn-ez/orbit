@@ -149,7 +149,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.27.5` (calendar sync reads Google event durations, in-sync count).
+- Last tag `v0.27.6` (calendar imports all-day events and non-weekly repeats, full-day strip).
 
 ## Done
 
