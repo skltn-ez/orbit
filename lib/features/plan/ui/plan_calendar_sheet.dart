@@ -10,8 +10,8 @@ import '../providers/plan_providers.dart';
 import 'plan_format.dart';
 
 /// Month calendar sheet for the Plan tab: month arrows, a dot on days that
-/// have items, an ink ring on today, and "Jump to today". Tapping a date
-/// shows a preview card with "Open this day" (PART 3 of task 41).
+/// have items, an ink ring on today, a preview card for the tapped date
+/// with "Open this day", and "Jump to today".
 ///
 /// Pops with the day key to open ('YYYY-MM-DD'), or null when dismissed.
 class PlanCalendarSheet extends ConsumerStatefulWidget {
@@ -46,6 +46,9 @@ class PlanCalendarSheet extends ConsumerStatefulWidget {
 
 class _PlanCalendarSheetState extends ConsumerState<PlanCalendarSheet> {
   late String _month = planMonthKeyOfDay(widget.selectedDay);
+
+  /// The date whose preview card is showing; null until a cell is tapped.
+  String? _picked;
 
   void _shiftMonth(int delta) {
     setState(() => _month = planShiftMonthKey(_month, delta));
@@ -139,15 +142,26 @@ class _PlanCalendarSheetState extends ConsumerState<PlanCalendarSheet> {
                     child: _CalCell(
                       day: cells[row * 7 + col],
                       selected: cells[row * 7 + col] == widget.selectedDay,
+                      picked: cells[row * 7 + col] == _picked,
                       isToday: cells[row * 7 + col] == widget.today,
+                      today: widget.today,
                       hasItems:
                           (byDay?[cells[row * 7 + col]] ?? const [])
                               .isNotEmpty,
+                      onTap: cells[row * 7 + col] == null
+                          ? null
+                          : () => setState(
+                              () => _picked = cells[row * 7 + col],
+                            ),
                     ),
                   ),
               ],
             ),
             SizedBox(height: space.space1),
+          ],
+          if (_picked != null) ...[
+            SizedBox(height: space.space2),
+            _DayPreview(day: _picked!, today: widget.today),
           ],
           SizedBox(height: space.space2),
           Material(
@@ -211,19 +225,26 @@ class _MonthArrow extends StatelessWidget {
 }
 
 /// One calendar cell: day number plus a busy dot. Selected = accent fill,
-/// today = ink ring. Null [day] is out-of-month padding.
+/// the tapped date = muted ring, today = ink ring. Null [day] is
+/// out-of-month padding.
 class _CalCell extends StatelessWidget {
   const _CalCell({
     required this.day,
     required this.selected,
+    required this.picked,
     required this.isToday,
+    required this.today,
     required this.hasItems,
+    required this.onTap,
   });
 
   final String? day;
   final bool selected;
+  final bool picked;
   final bool isToday;
+  final String today;
   final bool hasItems;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -241,45 +262,56 @@ class _CalCell extends StatelessWidget {
     }
 
     final foreground = selected ? colors.onAccent : colors.ink;
-    final shape = orbitShape(
-      radius.card,
-      side: isToday && !selected
-          ? BorderSide(color: colors.ink, width: _todayBorder)
-          : null,
-    );
+    final BorderSide? ring = selected
+        ? null
+        : picked
+        ? BorderSide(color: colors.muted, width: _pickedBorder)
+        : isToday
+        ? BorderSide(color: colors.ink, width: _todayBorder)
+        : null;
+    final shape = orbitShape(radius.card, side: ring);
 
     return Padding(
       padding: padding,
-      child: Container(
-        height: OrbitSizes.planCalendarCellHeight,
-        decoration: ShapeDecoration(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: planLongDate(day!, today),
+        child: Material(
           color: selected ? colors.accent : Colors.transparent,
           shape: shape,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              planDayNumber(day!),
-              style: text.bodyStrong.copyWith(
-                fontWeight: FontWeight.w700,
-                color: foreground,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: OrbitSizes.planCalendarCellHeight,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    planDayNumber(day!),
+                    style: text.bodyStrong.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: foreground,
+                    ),
+                  ),
+                  SizedBox(height: space.space1 / 2),
+                  Container(
+                    width: OrbitSizes.planDotSize,
+                    height: OrbitSizes.planDotSize,
+                    decoration: BoxDecoration(
+                      color: hasItems
+                          ? (selected ? colors.onAccent : colors.text3)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(
+                        OrbitSizes.planDotSize / 2,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            SizedBox(height: space.space1 / 2),
-            Container(
-              width: OrbitSizes.planDotSize,
-              height: OrbitSizes.planDotSize,
-              decoration: BoxDecoration(
-                color: hasItems
-                    ? (selected ? colors.onAccent : colors.text3)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(
-                  OrbitSizes.planDotSize / 2,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -287,3 +319,187 @@ class _CalCell extends StatelessWidget {
 }
 
 const double _todayBorder = 1.5;
+const double _pickedBorder = 2;
+
+/// The preview card under the grid for the tapped date: day title, item
+/// count, each item's time / title / kind / place — or the free-day line.
+/// "Open this day" pops with the day key so the screen can select it.
+class _DayPreview extends ConsumerWidget {
+  const _DayPreview({required this.day, required this.today});
+
+  final String day;
+  final String today;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final dayAsync = ref.watch(dayPlanProvider(day));
+
+    return Container(
+      key: const Key('plan-cal-preview'),
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space4 - space.space1 / 2,
+        vertical: space.space3 + space.space1 / 2,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surface,
+        shape: orbitShape(radius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  planLongDate(day, today),
+                  style: text.rowTitle.copyWith(
+                    color: colors.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              dayAsync.maybeWhen(
+                data: (plan) => Text(
+                  planItemCount(plan.occurrences.length),
+                  style: text.labelS.copyWith(color: colors.muted),
+                ),
+                orElse: () => const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          SizedBox(height: space.space2),
+          dayAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.all(OrbitSizes.loadingInset / 2),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (e, _) => Text(
+              '$e',
+              style: text.caption.copyWith(color: colors.muted),
+            ),
+            data: (plan) {
+              final occurrences = plan.occurrences;
+              if (occurrences.isEmpty) {
+                return Text(
+                  'Nothing planned. A free day.',
+                  key: const Key('plan-cal-free'),
+                  style: text.label.copyWith(
+                    color: colors.text3,
+                    fontWeight: FontWeight.w600,
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (final occurrence in occurrences) ...[
+                    _PreviewItem(occurrence: occurrence),
+                    SizedBox(height: space.space2),
+                  ],
+                ],
+              );
+            },
+          ),
+          SizedBox(height: space.space2),
+          Material(
+            color: colors.accent,
+            shape: orbitShape(radius.segTrack),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const Key('plan-cal-open'),
+              onTap: () => Navigator.of(context).pop(day),
+              child: SizedBox(
+                height: OrbitSizes.controlSmall,
+                child: Center(
+                  child: Text(
+                    'Open this day',
+                    style: text.label.copyWith(
+                      color: colors.onAccent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One occurrence inside the preview: start time, a divider bar, then the
+/// name over "Kind · place".
+class _PreviewItem extends StatelessWidget {
+  const _PreviewItem({required this.occurrence});
+
+  final PlanOccurrence occurrence;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final place = occurrence.location;
+    final sub = place == null || place.isEmpty
+        ? planKindLabel(occurrence.kind)
+        : '${planKindLabel(occurrence.kind)} · $place';
+
+    return Row(
+      children: [
+        SizedBox(
+          width: OrbitSizes.planPreviewTimeWidth,
+          child: Text(
+            formatMinutes(occurrence.startMinute),
+            style: text.labelS.copyWith(
+              color: colors.muted,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        SizedBox(width: space.space2 + space.space1 / 2),
+        Container(
+          width: OrbitSizes.planPreviewDividerWidth,
+          height: OrbitSizes.planPreviewDividerHeight,
+          decoration: BoxDecoration(
+            color: colors.line,
+            borderRadius: BorderRadius.circular(
+              OrbitSizes.planPreviewDividerWidth,
+            ),
+          ),
+        ),
+        SizedBox(width: space.space2 + space.space1 / 2),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                occurrence.name,
+                style: text.bodyStrong.copyWith(
+                  color: colors.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                sub,
+                style: text.small.copyWith(
+                  color: colors.text3,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
