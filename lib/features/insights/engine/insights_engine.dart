@@ -10,6 +10,11 @@ library;
 import '../../../core/money/paisa.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/time/week_start.dart' show startOfWeekKey;
+import '../../focus/domain/focus_info.dart'
+    show
+        FocusSessionInfo,
+        focusMinutesByHabitInRange,
+        focusMinutesInRange;
 import '../../fuel/engine/fuel_engine.dart'
     show
         FoodEntryInfo,
@@ -125,6 +130,7 @@ class InsightsInput {
     this.monthBudgetPaisa,
     this.planItems = const [],
     this.planEvents = const [],
+    this.focusSessions = const [],
   });
 
   /// 'YYYY-MM-DD' Kathmandu day key.
@@ -157,6 +163,10 @@ class InsightsInput {
 
   final List<PlanItemInfo> planItems;
   final List<PlanEventInfo> planEvents;
+
+  /// Focus sessions of any age — the engine filters by the period range.
+  /// Carries no titles or notes, so nothing private can leak through it.
+  final List<FocusSessionInfo> focusSessions;
 }
 
 /// Habit numbers for the period. Aggregates cover active habits only.
@@ -277,7 +287,26 @@ class PlanInsight {
   final int? nextExamDaysAhead;
 }
 
-/// One period summary: the range plus the four areas.
+/// Focus minutes for the period, split per habit (names resolved).
+class FocusHabitMinutes {
+  const FocusHabitMinutes({required this.name, required this.minutes});
+
+  final String name;
+  final int minutes;
+}
+
+class FocusInsight {
+  const FocusInsight({required this.totalMinutes, required this.byHabit});
+
+  /// All focused minutes in the period, free sessions included.
+  final int totalMinutes;
+
+  /// Minutes per habit, sorted by minutes desc then name; only habits with
+  /// focus time in the period appear.
+  final List<FocusHabitMinutes> byHabit;
+}
+
+/// One period summary: the range plus the five areas.
 class InsightsSnapshot {
   const InsightsSnapshot({
     required this.range,
@@ -285,6 +314,7 @@ class InsightsSnapshot {
     required this.fuel,
     required this.wallet,
     required this.plan,
+    required this.focus,
   });
 
   final InsightsRange range;
@@ -292,6 +322,7 @@ class InsightsSnapshot {
   final FuelInsight fuel;
   final WalletInsight wallet;
   final PlanInsight plan;
+  final FocusInsight focus;
 
   /// True when no area has anything to show yet (a brand-new app).
   bool get isEmpty =>
@@ -303,7 +334,8 @@ class InsightsSnapshot {
       plan.classCount == 0 &&
       plan.trainingCount == 0 &&
       plan.examCount == 0 &&
-      plan.nextExamName == null;
+      plan.nextExamName == null &&
+      focus.totalMinutes == 0;
 }
 
 /// How far ahead [computeInsights] looks for the next exam.
@@ -327,6 +359,34 @@ InsightsSnapshot computeInsights(
     fuel: _fuel(input, range),
     wallet: _wallet(input, range),
     plan: _plan(input, range),
+    focus: _focus(input, range),
+  );
+}
+
+FocusInsight _focus(InsightsInput input, InsightsRange range) {
+  final byHabitId = focusMinutesByHabitInRange(
+    input.focusSessions,
+    range.fromDay,
+    range.toDay,
+  );
+  final byHabit = [
+    for (final entry in byHabitId.entries)
+      if (entry.value > 0 && input.habitNames[entry.key] != null)
+        FocusHabitMinutes(
+          name: input.habitNames[entry.key]!,
+          minutes: entry.value,
+        ),
+  ]..sort((a, b) {
+      final byMinutes = b.minutes.compareTo(a.minutes);
+      return byMinutes != 0 ? byMinutes : a.name.compareTo(b.name);
+    });
+  return FocusInsight(
+    totalMinutes: focusMinutesInRange(
+      input.focusSessions,
+      range.fromDay,
+      range.toDay,
+    ),
+    byHabit: byHabit,
   );
 }
 
@@ -573,10 +633,11 @@ const int coachContextMaxChars = 1500;
 
 /// The compact plain-text block a future Coach would receive.
 ///
-/// Five fixed lines, deterministic for a given snapshot, always under
+/// Six fixed lines, deterministic for a given snapshot, always under
 /// [coachContextMaxChars]. It contains **only** numbers, day keys, habit
-/// names, money category names, plan item names and plan kinds — never a
-/// transaction note, food name, plan location/note or habit log note
+/// names, money category names, plan item names, plan kinds and focus
+/// minutes — never a transaction note, food name, plan location/note,
+/// habit log note or focus session detail
 /// (docs/phase6/INSIGHTS_SPEC.md).
 String coachContext(InsightsSnapshot snapshot) {
   final range = snapshot.range;
@@ -587,6 +648,7 @@ String coachContext(InsightsSnapshot snapshot) {
     _fuelLine(snapshot.fuel),
     _moneyLine(snapshot.wallet),
     _planLine(snapshot.plan),
+    _focusLine(snapshot.focus),
   ];
   return lines.join('\n');
 }
@@ -682,6 +744,21 @@ String _planLine(PlanInsight p) {
         : 'next exam "${p.nextExamName}" ${_dayWord(p.nextExamDaysAhead)}',
   );
   return 'Plan: ${parts.join(', ')}';
+}
+
+/// Focus minutes for the period plus the top habits by minutes. At most
+/// five habits are named so the line stays short; the rest collapse into
+/// a count.
+String _focusLine(FocusInsight f) {
+  if (f.totalMinutes == 0) return 'Focus: no focus sessions';
+  final parts = <String>['${f.totalMinutes} min'];
+  for (final habit in f.byHabit.take(5)) {
+    parts.add('"${habit.name}" ${habit.minutes} min');
+  }
+  if (f.byHabit.length > 5) {
+    parts.add('and ${f.byHabit.length - 5} more');
+  }
+  return 'Focus: ${parts.join(', ')}';
 }
 
 /// `1 class` / `3 classes` — never "1 classes" or "0 class".

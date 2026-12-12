@@ -44,6 +44,7 @@ class HabitRepository {
     String? unit,
     int scheduleMask = 127,
     int? sortOrder,
+    int? focusMinutes,
   }) async {
     // New habits go to the end of the list unless an explicit order is given.
     var order = sortOrder;
@@ -66,6 +67,7 @@ class HabitRepository {
             unit: Value(unit),
             scheduleMask: Value(scheduleMask),
             sortOrder: Value(order),
+            focusMinutes: Value(focusMinutes),
             createdAt: _nowMs,
           ),
         );
@@ -80,8 +82,10 @@ class HabitRepository {
     String? unit,
     int? scheduleMask,
     int? sortOrder,
+    int? focusMinutes,
     bool clearTarget = false,
     bool clearUnit = false,
+    bool clearFocusMinutes = false,
   }) {
     return (_db.update(_db.habits)..where((t) => t.id.equals(id))).write(
       HabitsCompanion(
@@ -102,6 +106,11 @@ class HabitRepository {
             ? const Value.absent()
             : Value(scheduleMask),
         sortOrder: sortOrder == null ? const Value.absent() : Value(sortOrder),
+        focusMinutes: clearFocusMinutes
+            ? const Value<int?>(null)
+            : focusMinutes == null
+            ? const Value.absent()
+            : Value(focusMinutes),
       ),
     );
   }

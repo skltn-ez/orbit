@@ -20,6 +20,7 @@ import '../domain/coach_card_tags.dart';
 import '../providers/coach_providers.dart';
 import 'cards/budget_projection_card.dart';
 import 'cards/coach_weight_trend_card.dart';
+import 'cards/focus_vs_goal_card.dart';
 import 'cards/habit_whatif_card.dart';
 
 /// One card a Coach reply asked for, drawn from the phone's own data.
@@ -43,6 +44,7 @@ class CoachCardTile extends ConsumerWidget {
     CoachCardId.nextExam => '/plan',
     CoachCardId.habitWhatif => '/today',
     CoachCardId.budgetProjection => '/wallet',
+    CoachCardId.focusVsGoal => '/focus/stats',
   };
 
   /// Tab routes switch branches with `go`; '/fuel/weight' is a pushed
@@ -50,7 +52,7 @@ class CoachCardTile extends ConsumerWidget {
   /// instead of exiting the app.
   void _open(BuildContext context) {
     final route = routeOf(card);
-    if (route == '/fuel/weight') {
+    if (route == '/fuel/weight' || route == '/focus/stats') {
       context.push(route);
     } else {
       context.go(route);
@@ -119,6 +121,14 @@ class CoachCardTile extends ConsumerWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () => _open(context),
         child: BudgetProjectionCard(
+          cardKey: Key('coach-card-${card.id.tag}'),
+        ),
+      ),
+      CoachCardId.focusVsGoal => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _open(context),
+        child: FocusVsGoalCard(
+          days: card.params['days'] as int? ?? 30,
           cardKey: Key('coach-card-${card.id.tag}'),
         ),
       ),
@@ -215,6 +225,7 @@ class CoachCardTile extends ConsumerWidget {
     CoachCardId.nextExam => 'Exam',
     CoachCardId.habitWhatif => 'What if',
     CoachCardId.budgetProjection => 'Budget projection',
+    CoachCardId.focusVsGoal => 'Focus',
   };
 }
 

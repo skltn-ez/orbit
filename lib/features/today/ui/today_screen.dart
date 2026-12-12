@@ -334,6 +334,13 @@ class _RestHeader extends StatelessWidget {
               ),
               SizedBox(width: space.space2),
               OrbitHeaderButton(
+                key: const Key('today-focus'),
+                icon: LucideIcons.timer,
+                label: 'Focus',
+                onTap: () => context.push('/focus'),
+              ),
+              SizedBox(width: space.space1),
+              OrbitHeaderButton(
                 key: const Key('today-notes'),
                 icon: LucideIcons.stickyNote,
                 label: 'Notes',
@@ -464,6 +471,13 @@ class _CompactHeader extends StatelessWidget {
           ),
           SizedBox(width: space.space2),
           OrbitHeaderButton(
+            key: const Key('today-focus-compact'),
+            icon: LucideIcons.timer,
+            label: 'Focus',
+            onTap: () => context.push('/focus'),
+          ),
+          SizedBox(width: space.space1),
+          OrbitHeaderButton(
             key: const Key('today-notes-compact'),
             icon: LucideIcons.stickyNote,
             label: 'Notes',
@@ -548,3 +562,4 @@ class _HeaderFade extends StatelessWidget {
     );
   }
 }
+

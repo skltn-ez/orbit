@@ -212,10 +212,86 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('the Done by Focus toggle stays hidden', (tester) async {
+    testWidgets('Done by Focus card defaults to Off and stores null', (
+      tester,
+    ) async {
       await pumpApp(tester);
       await openAddForm(tester);
-      expect(find.text('Done by Focus'), findsNothing);
+      expect(find.text('Done by Focus'), findsOneWidget);
+      expect(find.text('Ticks itself after 25 min of Focus on it'),
+          findsOneWidget);
+      // The minutes stepper only appears while the toggle is On.
+      expect(find.byKey(const Key('focus-minutes-plus')), findsNothing);
+
+      await scrollTo(tester, nameField());
+      await tester.enterText(nameField(), 'Read');
+      await tester.pump();
+      await tapSave(tester, 'Create habit');
+
+      final habit = (await repo.getHabits()).single;
+      expect(habit.focusMinutes, isNull);
+      await disposeApp(tester);
+    });
+
+    testWidgets('Done by Focus On + stepper writes focus_minutes', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openAddForm(tester);
+
+      await scrollTo(tester, find.byKey(const Key('habit-focus-on')));
+      await tester.tap(find.byKey(const Key('habit-focus-on')));
+      await tester.pump();
+      expect(find.text('Focus minutes'), findsOneWidget);
+      expect(find.text('25 min'), findsOneWidget);
+
+      // Step 5 up to 30, then save.
+      await scrollTo(tester, find.byKey(const Key('focus-minutes-plus')));
+      await tester.tap(find.byKey(const Key('focus-minutes-plus')));
+      await tester.pump();
+      expect(find.text('30 min'), findsOneWidget);
+
+      await scrollTo(tester, nameField());
+      await tester.enterText(nameField(), 'Deep work');
+      await tester.pump();
+      await tapSave(tester, 'Create habit');
+
+      final habit = (await repo.getHabits()).single;
+      expect(habit.focusMinutes, 30);
+      await disposeApp(tester);
+    });
+
+    testWidgets('stepper clamps at 5 and 180 minutes', (tester) async {
+      await pumpApp(tester);
+      await openAddForm(tester);
+
+      await scrollTo(tester, find.byKey(const Key('habit-focus-on')));
+      await tester.tap(find.byKey(const Key('habit-focus-on')));
+      await tester.pump();
+
+      // Down to the floor.
+      for (var i = 0; i < 4; i++) {
+        await scrollTo(tester, find.byKey(const Key('focus-minutes-minus')));
+        await tester.tap(find.byKey(const Key('focus-minutes-minus')));
+        await tester.pump();
+      }
+      expect(find.text('5 min'), findsOneWidget);
+      // At the floor the minus button is disabled.
+      final minus = tester.widget<InkWell>(
+        find.descendant(
+          of: find.byKey(const Key('focus-minutes-minus')),
+          matching: find.byType(InkWell),
+        ),
+      );
+      expect(minus.onTap, isNull);
+
+      // Up to the ceiling.
+      for (var i = 0; i < 35; i++) {
+        await scrollTo(tester, find.byKey(const Key('focus-minutes-plus')));
+        await tester.tap(find.byKey(const Key('focus-minutes-plus')));
+        await tester.pump();
+      }
+      expect(find.text('180 min'), findsOneWidget);
       await disposeApp(tester);
     });
 
@@ -335,7 +411,7 @@ void main() {
       expect(find.text('Save'), findsOneWidget);
       expect(find.text('Pause habit…'), findsOneWidget);
       expect(find.text('Archive'), findsWidgets);
-      expect(find.text('Done by Focus'), findsNothing);
+      expect(find.text('Done by Focus'), findsOneWidget);
       expect(saveEnabled(tester), isTrue);
 
       // The schedule-change helper still appears.
@@ -346,6 +422,36 @@ void main() {
         find.text('Past streaks are recalculated with the new schedule.'),
         findsOneWidget,
       );
+      await disposeApp(tester);
+    });
+
+    testWidgets('edit sheet: Done by Focus Off clears focus_minutes', (
+      tester,
+    ) async {
+      final id = await seedHabit(name: 'Temp');
+      await repo.updateHabit(id, focusMinutes: 20);
+      await pumpApp(tester);
+
+      await scrollClearOfChrome(tester);
+      await tester.tap(find.text('Manage'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(LucideIcons.pencil).first);
+      await tester.pumpAndSettle();
+
+      // The stored 20 min shows in the helper and the stepper is visible.
+      expect(find.text('Ticks itself after 20 min of Focus on it'),
+          findsOneWidget);
+      expect(find.text('20 min'), findsOneWidget);
+
+      await scrollTo(tester, find.byKey(const Key('habit-focus-off')));
+      await tester.tap(find.byKey(const Key('habit-focus-off')));
+      await tester.pump();
+      expect(find.byKey(const Key('focus-minutes-plus')), findsNothing);
+
+      await scrollTo(tester, find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect((await repo.getHabits()).single.focusMinutes, isNull);
       await disposeApp(tester);
     });
 
@@ -575,6 +681,26 @@ void main() {
       // Today is 2026-03-11 -> March 2026.
       expect(find.text('March'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await disposeApp(tester);
+    });
+
+    testWidgets('meta line shows Done by Focus state', (tester) async {
+      await seedHabit(name: 'Walk');
+      await repo.createHabit(
+        name: 'Deep work',
+        kind: 'check',
+        scheduleMask: 127,
+        focusMinutes: 45,
+      );
+      await pumpApp(tester);
+
+      await openDetail(tester, 'Walk');
+      expect(find.text('Done by Focus: off'), findsOneWidget);
+
+      await tester.tap(find.byIcon(LucideIcons.chevronLeft).first);
+      await tester.pumpAndSettle();
+      await openDetail(tester, 'Deep work');
+      expect(find.text('Done by Focus after 45 min'), findsOneWidget);
       await disposeApp(tester);
     });
 

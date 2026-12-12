@@ -362,7 +362,9 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
               ),
               SizedBox(height: space.space1),
               Text(
-                'Done by Focus: ${habit.focusMinutes == null ? 'off' : 'on'}',
+                habit.focusMinutes == null
+                    ? 'Done by Focus: off'
+                    : 'Done by Focus after ${habit.focusMinutes} min',
                 style: text.label.copyWith(color: colors.ink),
               ),
             ],

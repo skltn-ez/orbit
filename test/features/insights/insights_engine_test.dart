@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/time/kathmandu_day.dart';
+import 'package:orbit/features/focus/domain/focus_info.dart'
+    show FocusSessionInfo;
 import 'package:orbit/features/fuel/engine/fuel_engine.dart'
     show FoodEntryInfo, WeightEntryInfo;
 import 'package:orbit/features/habits/engine/habit_engine.dart' show HabitInfo;
@@ -299,9 +301,9 @@ void main() {
       expect(snapshot.plan.nextExamName, isNull);
     });
 
-    test('coach context stays five honest lines', () {
+    test('coach context stays six honest lines', () {
       final lines = coachContext(snapshot).split('\n');
-      expect(lines, hasLength(5));
+      expect(lines, hasLength(6));
       expect(
         lines.first,
         'Orbit Insights - week 2026-03-09..2026-03-11 (today 2026-03-11)',
@@ -313,6 +315,7 @@ void main() {
       );
       expect(lines[3], contains('nothing spent'));
       expect(lines[4], contains('no upcoming exam'));
+      expect(lines[5], 'Focus: no focus sessions');
     });
   });
 
@@ -436,6 +439,52 @@ void main() {
       expect(snapshot.plan.nextExamDaysAhead, 9);
       expect(coachContext(snapshot), contains('next exam "Viva" in 9 days'));
     });
+
+    test('focus only -> minutes per habit in the coach line', () {
+      final snapshot = computeInsights(
+        InsightsInput(
+          today: today,
+          habits: [
+            habit(id: 2, mask: 127, createdMs: nptMidnightMs(2026, 3, 2)),
+          ],
+          habitNames: const {2: 'Gym'},
+          focusSessions: [
+            // 25 min on Monday linked to Gym.
+            FocusSessionInfo(
+              startedAtMs: nptMidnightMs(2026, 3, 9),
+              endedAtMs: nptMidnightMs(2026, 3, 9) + 25 * 60000,
+              habitId: 2,
+            ),
+            // 10 min free session today — counts in the total only.
+            FocusSessionInfo(
+              startedAtMs: nptMidnightMs(2026, 3, 11),
+              endedAtMs: nptMidnightMs(2026, 3, 11) + 10 * 60000,
+            ),
+            // Outside the week: ignored.
+            FocusSessionInfo(
+              startedAtMs: nptMidnightMs(2026, 2, 20),
+              endedAtMs: nptMidnightMs(2026, 2, 20) + 60 * 60000,
+              habitId: 2,
+            ),
+            // Still running: ignored.
+            FocusSessionInfo(
+              startedAtMs: nptMidnightMs(2026, 3, 11),
+              habitId: 2,
+            ),
+          ],
+        ),
+        InsightsPeriod.week,
+      );
+      expect(snapshot.focus.totalMinutes, 35);
+      expect(snapshot.focus.byHabit, hasLength(1));
+      expect(snapshot.focus.byHabit.single.name, 'Gym');
+      expect(snapshot.focus.byHabit.single.minutes, 25);
+      expect(snapshot.isEmpty, isFalse);
+      expect(
+        coachContext(snapshot),
+        contains('Focus: 35 min, "Gym" 25 min'),
+      );
+    });
   });
 
   group('worked example (docs/phase6/INSIGHTS_SPEC.md)', () {
@@ -484,7 +533,8 @@ Orbit Insights - week 2026-03-09..2026-03-11 (today 2026-03-11)
 Habits: 2 active, completion 67% (2/3 scheduled), avg strength 42, best "Sleep 7h" 52, weakest "Gym" 31
 Fuel: avg 2150 kcal on 2 logged days, on target 1 of 2, weight -0.3 kg
 Money: spent Rs 2,190 vs Rs 2,050 previous (up Rs 140), top category "Food" Rs 1,890, March 2026 budget 106% (over)
-Plan: 1 class, 2 trainings, 1 exam, next exam "Database exam" today''');
+Plan: 1 class, 2 trainings, 1 exam, next exam "Database exam" today
+Focus: no focus sessions''');
     });
 
     test('30 days widens the wallet window and keeps the same totals', () {

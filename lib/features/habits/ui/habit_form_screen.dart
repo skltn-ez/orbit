@@ -16,6 +16,7 @@ import '../../../core/time/kathmandu_day.dart';
 import '../../../core/time/week_start.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../../core/widgets/segmented_selector.dart';
+import '../../focus/providers/focus_providers.dart';
 import '../data/habit_repository.dart';
 import '../data/steps_repository.dart';
 import '../providers/habit_providers.dart';
@@ -98,8 +99,8 @@ class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
 
 /// New/Edit habit bottom sheet (redesign spec section 3). Create mode shows
 /// "New habit" / "Create habit"; edit mode "Edit habit" / "Save" plus
-/// Pause and Archive (QUESTIONS #12). The "Done by Focus" toggle stays
-/// hidden until Focus ships (QUESTIONS #13).
+/// Pause and Archive (QUESTIONS #12). The "Done by Focus" card writes
+/// `habits.focus_minutes` (QUESTIONS #13).
 class HabitFormSheet extends ConsumerWidget {
   const HabitFormSheet({this.habit, this.habitId, super.key});
 
@@ -198,6 +199,10 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
   final List<_StepField> _steps = [];
   bool _stepsLoaded = false;
 
+  /// "Done by Focus" card: off stores NULL in habits.focus_minutes.
+  bool _focusOn = false;
+  int _focusMinutes = FocusController.defaultFocusMinutes;
+
   Habit? get _habit => widget.habit;
   bool get _isEdit => _habit != null || widget.habitId != null;
 
@@ -216,6 +221,9 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
         _targetController.text = habit.target.toString();
       }
       _unitController.text = habit.unit ?? '';
+      _focusOn = habit.focusMinutes != null;
+      _focusMinutes =
+          habit.focusMinutes ?? FocusController.defaultFocusMinutes;
       // A steps habit looks like a count habit in the DB; read its rows to
       // show the checklist editor.
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadSteps());
@@ -443,6 +451,8 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
           scheduleMask: _effectiveMask,
           clearTarget: !isSteps && !_isNumericKind,
           clearUnit: isSteps || !_isNumericKind || unit.isEmpty,
+          focusMinutes: _focusOn ? _focusMinutes : null,
+          clearFocusMinutes: !_focusOn,
         );
       } else {
         habitId = await repo.createHabit(
@@ -452,6 +462,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
           target: target,
           unit: unit.isEmpty ? null : unit,
           scheduleMask: _effectiveMask,
+          focusMinutes: _focusOn ? _focusMinutes : null,
         );
         // createHabit appends to the end automatically.
       }
@@ -780,6 +791,16 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                           style: text.caption.copyWith(color: colors.text2),
                         ),
                       ],
+                      SizedBox(height: space.space4),
+
+                      // Done by Focus
+                      _FocusCard(
+                        on: _focusOn,
+                        minutes: _focusMinutes,
+                        onChanged: (on) => setState(() => _focusOn = on),
+                        onMinutes: (minutes) =>
+                            setState(() => _focusMinutes = minutes),
+                      ),
                       SizedBox(height: space.space4),
 
                       // Edit-only actions.
@@ -1356,4 +1377,212 @@ class _StepField {
 
   final int? id;
   final TextEditingController controller;
+}
+
+/// "Done by Focus" card (values/sheet-habit.md): title + helper on the
+/// left, an Off/On toggle on the right. When on, a minutes stepper
+/// (5-180, step 5 — the Focus session bounds) appears below.
+class _FocusCard extends StatelessWidget {
+  const _FocusCard({
+    required this.on,
+    required this.minutes,
+    required this.onChanged,
+    required this.onMinutes,
+  });
+
+  final bool on;
+  final int minutes;
+  final ValueChanged<bool> onChanged;
+  final ValueChanged<int> onMinutes;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      key: const Key('habit-focus-card'),
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space3,
+        vertical: space.space3,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surface,
+        shape: orbitShape(radius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Done by Focus',
+                      style: text.bodyStrong.copyWith(color: colors.ink),
+                    ),
+                    SizedBox(height: space.space1),
+                    Text(
+                      'Ticks itself after $minutes min of Focus on it',
+                      style: text.caption.copyWith(color: colors.text2),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: space.space2),
+              _FocusToggle(on: on, onChanged: onChanged),
+            ],
+          ),
+          if (on) ...[
+            SizedBox(height: space.space3),
+            _FocusMinutesStepper(minutes: minutes, onChanged: onMinutes),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Off/On segmented toggle inside the Focus card: surface2 track,
+/// accent segment when selected (values/sheet-habit.md).
+class _FocusToggle extends StatelessWidget {
+  const _FocusToggle({required this.on, required this.onChanged});
+
+  final bool on;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      padding: EdgeInsets.all(space.space1),
+      decoration: ShapeDecoration(
+        color: colors.surface2,
+        shape: orbitShape(radius.chip),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _FocusToggleButton(
+            key: const Key('habit-focus-off'),
+            label: 'Off',
+            selected: !on,
+            onTap: () => onChanged(false),
+          ),
+          _FocusToggleButton(
+            key: const Key('habit-focus-on'),
+            label: 'On',
+            selected: on,
+            onTap: () => onChanged(true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FocusToggleButton extends StatelessWidget {
+  const _FocusToggleButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected ? colors.accent : Colors.transparent,
+        shape: orbitShape(radius.segment),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: OrbitSizes.controlCompact,
+            height: OrbitSizes.segmentHeight,
+            child: Center(
+              child: Text(
+                label,
+                style: text.labelS.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: selected ? colors.onAccent : colors.text3,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Focus minutes" row with − / + steppers, 5-180 in steps of 5.
+class _FocusMinutesStepper extends StatelessWidget {
+  const _FocusMinutesStepper({required this.minutes, required this.onChanged});
+
+  final int minutes;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Focus minutes',
+            style: text.bodyStrong.copyWith(color: colors.ink),
+          ),
+        ),
+        _StepperButton(
+          key: const Key('focus-minutes-minus'),
+          icon: LucideIcons.minus,
+          tooltip: 'Fewer',
+          onTap: minutes <= FocusController.minPlannedMinutes
+              ? null
+              : () => onChanged(minutes - 5),
+        ),
+        SizedBox(
+          width: OrbitSizes.stepperValueWidth * 2,
+          child: Center(
+            child: Text(
+              '$minutes min',
+              style: text.bodyStrong.copyWith(color: colors.ink),
+            ),
+          ),
+        ),
+        _StepperButton(
+          key: const Key('focus-minutes-plus'),
+          icon: LucideIcons.plus,
+          tooltip: 'More',
+          onTap: minutes >= FocusController.maxPlannedMinutes
+              ? null
+              : () => onChanged(minutes + 5),
+        ),
+        SizedBox(width: space.space1),
+      ],
+    );
+  }
 }

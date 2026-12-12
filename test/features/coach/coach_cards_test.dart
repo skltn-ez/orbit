@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,6 +99,9 @@ void main() {
       await pumpCard(tester, CoachCardId.nextExam);
       expect(find.text('No exam in the next 30 days.'), findsOneWidget);
 
+      await pumpCard(tester, CoachCardId.focusVsGoal);
+      expect(find.text('No focus sessions yet.'), findsOneWidget);
+
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
       // prefsProvider's settings stream needs one more frame to detach
@@ -164,6 +168,110 @@ void main() {
     });
   });
 
+  group('focus_vs_goal with data', () {
+    testWidgets('renders current vs previous period and top habit', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final habitId = await db.into(db.habits).insert(
+          HabitsCompanion.insert(
+            name: 'Study',
+            kind: 'check',
+            createdAt: fixedInstant.millisecondsSinceEpoch,
+          ),
+        );
+        // 30 min on the habit inside the last 7 days (NPT 2026-03-09).
+        await db.into(db.focusSessions).insert(
+          FocusSessionsCompanion.insert(
+            startedAt: DateTime.utc(2026, 3, 9, 4).millisecondsSinceEpoch,
+            endedAt: Value(
+              DateTime.utc(2026, 3, 9, 4, 30).millisecondsSinceEpoch,
+            ),
+            plannedMin: const Value(30),
+            mode: 'timer',
+            habitId: Value(habitId),
+            completed: const Value(1),
+          ),
+        );
+        // 15 min free session inside the window — total only.
+        await db.into(db.focusSessions).insert(
+          FocusSessionsCompanion.insert(
+            startedAt: DateTime.utc(2026, 3, 10, 4).millisecondsSinceEpoch,
+            endedAt: Value(
+              DateTime.utc(2026, 3, 10, 4, 15).millisecondsSinceEpoch,
+            ),
+            plannedMin: const Value(15),
+            mode: 'timer',
+            completed: const Value(1),
+          ),
+        );
+        // 10 min inside the previous 7 days (NPT 2026-02-27).
+        await db.into(db.focusSessions).insert(
+          FocusSessionsCompanion.insert(
+            startedAt: DateTime.utc(2026, 2, 27, 4).millisecondsSinceEpoch,
+            endedAt: Value(
+              DateTime.utc(2026, 2, 27, 4, 10).millisecondsSinceEpoch,
+            ),
+            plannedMin: const Value(10),
+            mode: 'timer',
+            habitId: Value(habitId),
+            completed: const Value(1),
+          ),
+        );
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            clockProvider.overrideWithValue(() => fixedInstant),
+            nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+          ],
+          child: MaterialApp(
+            theme: buildOrbitTheme(),
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 280,
+                  child: SingleChildScrollView(
+                    child: CoachCardTile(
+                      card: const CoachCardRequest(
+                        CoachCardId.focusVsGoal,
+                        {'days': 7},
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+
+      expect(find.text('Focus · last 7 days'), findsOneWidget);
+      expect(find.text('This period'), findsOneWidget);
+      expect(find.text('45m'), findsWidgets); // 30 + 15
+      expect(find.text('Previous 7 days'), findsOneWidget);
+      expect(find.text('10m'), findsWidgets);
+      expect(find.text('Per day'), findsOneWidget);
+      expect(find.text('6m'), findsWidgets); // 45 / 7 rounded
+      expect(find.text('Change'), findsOneWidget);
+      expect(find.text('+350%'), findsOneWidget);
+      expect(find.text('"Study"'), findsOneWidget);
+      expect(find.text('30m'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      await tester.pump(Duration.zero);
+      await tester.runAsync(() => db.close());
+      db = AppDatabase.test(NativeDatabase.memory());
+    });
+  });
+
   group('routes', () {
     test('each card opens the tab that owns its data', () {
       expect(
@@ -201,6 +309,10 @@ void main() {
       expect(
         CoachCardTile.routeOf(CoachCardRequest(CoachCardId.budgetProjection)),
         '/wallet',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.focusVsGoal)),
+        '/focus/stats',
       );
     });
   });
