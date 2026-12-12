@@ -24,12 +24,12 @@ class CoachScreen extends ConsumerStatefulWidget {
   ConsumerState<CoachScreen> createState() => _CoachScreenState();
 }
 
-/// Quick-prompt chips shown above the composer while the chat is empty.
-const coachQuickPrompts = [
+/// The four starter questions offered on a fresh chat (values: CoachNew).
+const coachStarters = [
   'How was my week?',
-  'Which habit needs attention?',
+  'Why do I keep missing Reading?',
+  'Am I eating enough protein?',
   'Where is my money going?',
-  'Am I eating on target?',
 ];
 
 class _CoachScreenState extends ConsumerState<CoachScreen> {
@@ -275,11 +275,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
         if (chat.noticePending) _PrivacyNotice(space: space),
         Expanded(
           child: messages.isEmpty
-              ? _EmptyHints(
-                  space: space,
-                  sending: sending,
-                  onSend: widget.onSend,
-                )
+              ? _NewChatState(onSend: widget.onSend)
               : ListView.builder(
                   key: const Key('coach-messages'),
                   controller: _scroll,
@@ -347,57 +343,128 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
 
 /// The empty chat: the hint and the quick-prompt chips sit at the top of
 /// the message pane, not centred in a big empty gap.
-class _EmptyHints extends StatelessWidget {
-  const _EmptyHints({
-    required this.space,
-    required this.sending,
-    required this.onSend,
-  });
+/// The fresh-chat state: a short intro plus the four starter questions.
+/// Tapping a starter sends it as a real question.
+class _NewChatState extends StatelessWidget {
+  const _NewChatState({required this.onSend});
 
-  final OrbitSpace space;
-  final bool sending;
   final void Function(String text) onSend;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         space.space4,
-        space.space3,
+        space.space6,
         space.space4,
-        space.space3,
+        space.space4,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Ask about your habits, food, money or plan. The coach only '
-            'sees the numbers on the Insights cards — tap a quick prompt '
-            'to start.',
-            key: const Key('coach-empty-hint'),
-            style: text.body.copyWith(color: colors.muted),
-          ),
-          SizedBox(height: space.space4),
-          Wrap(
-            spacing: space.space2,
-            runSpacing: space.space2,
-            children: [
-              for (final prompt in coachQuickPrompts)
-                ActionChip(
-                  key: Key('coach-quick-$prompt'),
-                  label: Text(
-                    prompt,
-                    style: text.caption.copyWith(color: colors.ink),
+          Center(
+            child: Column(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: ShapeDecoration(
+                    color: colors.surface,
+                    shape: orbitShape(radius.hero),
                   ),
-                  backgroundColor: colors.surface,
-                  side: BorderSide(color: colors.hairline),
-                  onPressed: sending ? null : () => onSend(prompt),
+                  child: Icon(
+                    LucideIcons.sparkles,
+                    size: 26,
+                    color: colors.ink,
+                  ),
                 ),
-            ],
+                SizedBox(height: space.space3),
+                Text(
+                  'Ask about your numbers',
+                  textAlign: TextAlign.center,
+                  style: text.sheetTitle.copyWith(color: colors.ink),
+                ),
+                SizedBox(height: space.space1),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 290),
+                  child: Text(
+                    'Coach reads counts, streaks and totals. Notes, food '
+                    'names and to-dos stay on this phone.',
+                    key: const Key('coach-empty-hint'),
+                    textAlign: TextAlign.center,
+                    style: text.body.copyWith(color: colors.text2),
+                  ),
+                ),
+              ],
+            ),
           ),
+          SizedBox(height: space.space5),
+          for (final starter in coachStarters)
+            Padding(
+              padding: EdgeInsets.only(bottom: space.space2),
+              child: _StarterRow(
+                label: starter,
+                onTap: () => onSend(starter),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// One starter question row: full-width `surface` row with a chevron.
+class _StarterRow extends StatelessWidget {
+  const _StarterRow({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Material(
+      color: colors.surface,
+      shape: orbitShape(radius.card),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: Key('coach-starter-$label'),
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: space.space3 + 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyStrong.copyWith(
+                      color: colors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: OrbitSizes.iconSmall,
+                  color: colors.text3,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
