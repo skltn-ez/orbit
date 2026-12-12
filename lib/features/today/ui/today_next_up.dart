@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../plan/providers/plan_providers.dart';
 import '../../plan/ui/plan_format.dart' show planWeekdayName;
 
@@ -32,6 +34,9 @@ class TodayNextUpCard extends ConsumerWidget {
 
     final nowMinute = ref.watch(planNowMinuteProvider);
     final daysAhead = lookahead.daysAhead;
+    final kindEmoji = ref.watch(
+      planKindEmojiForProvider(planKindKeyOf(next.kind)),
+    );
 
     final String label;
     final String right;
@@ -90,11 +95,25 @@ class TodayNextUpCard extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       SizedBox(height: space.space1),
-                      Text(
-                        next.name,
-                        style: text.rowTitle.copyWith(color: colors.ink),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          if (kindEmoji != null) ...[
+                            OrbitGlyph(
+                              icon: kindEmoji,
+                              fallback: LucideIcons.square,
+                              size: 14,
+                            ),
+                            SizedBox(width: space.space1),
+                          ],
+                          Expanded(
+                            child: Text(
+                              next.name,
+                              style: text.rowTitle.copyWith(color: colors.ink),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

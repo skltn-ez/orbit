@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../providers/plan_providers.dart';
 import 'plan_format.dart';
 
@@ -205,7 +207,7 @@ class _TodayPill extends StatelessWidget {
 
 /// One block inside a week card: start time, then the name. Ended blocks
 /// (and every block on an earlier day) are faded.
-class _WeekItemLine extends StatelessWidget {
+class _WeekItemLine extends ConsumerWidget {
   const _WeekItemLine({
     required this.occurrence,
     required this.state,
@@ -217,10 +219,13 @@ class _WeekItemLine extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final emoji = ref.watch(
+      planKindEmojiForProvider(planKindKeyOf(occurrence.kind)),
+    );
 
     final line = InkWell(
       onTap: onTap,
@@ -236,6 +241,14 @@ class _WeekItemLine extends StatelessWidget {
               ),
             ),
             SizedBox(width: space.space2),
+            if (emoji != null) ...[
+              OrbitGlyph(
+                icon: emoji,
+                fallback: LucideIcons.square,
+                size: 12,
+              ),
+              SizedBox(width: space.space1),
+            ],
             Expanded(
               child: Text(
                 occurrence.name,

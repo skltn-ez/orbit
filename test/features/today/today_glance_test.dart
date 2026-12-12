@@ -29,6 +29,11 @@ void main() {
         overrides: [
           clockProvider.overrideWithValue(() => fixedInstant),
           nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+          // The Next up card reads the plan kind emoji from `app_settings`;
+          // this harness has no database, so pin it (callers may override).
+          planKindEmojiProvider.overrideWith(
+            (ref) => Stream.value(const <String, String>{}),
+          ),
           ...overrides,
         ],
         child: orbitTestFrame(child: Scaffold(body: child)),
@@ -179,6 +184,31 @@ void main() {
       expect(find.text('Math class'), findsOneWidget);
       expect(find.text('60 min left'), findsOneWidget);
       expect(find.textContaining('Next up'), findsNothing);
+    });
+
+    testWidgets('shows the kind emoji before the block name', (tester) async {
+      await pump(
+        tester,
+        const TodayNextUpCard(),
+        overrides: [
+          planNextAheadProvider.overrideWith(
+            (ref) => Stream.value(
+              PlanLookahead(
+                occurrence: occurrence(10 * 60),
+                isRunning: false,
+                daysAhead: 0,
+              ),
+            ),
+          ),
+          planKindEmojiProvider.overrideWith(
+            (ref) => Stream.value(const {'class': '🎓'}),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('🎓'), findsOneWidget);
+      expect(find.text('Math class'), findsOneWidget);
     });
 
     testWidgets('is hidden when nothing else is planned', (tester) async {

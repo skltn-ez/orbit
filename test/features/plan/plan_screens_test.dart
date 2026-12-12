@@ -131,6 +131,38 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('kind emoji', () {
+    testWidgets('a kind emoji renders in the Day view before the kind', (
+      tester,
+    ) async {
+      await db
+          .into(db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(
+              key: 'plan.kindEmoji.class',
+              value: '🎓',
+            ),
+          );
+      await plan.addItem(
+        name: 'DBMS',
+        kind: 'class',
+        weekdayMask: 4,
+        startMinute: 600,
+        endMinute: 690,
+      );
+      await pumpPlan(tester);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('plan-day-list')),
+          matching: find.text('🎓'),
+        ),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+  });
+
   group('empty state', () {
     testWidgets('friendly empty text, add button and nothing-left card', (
       tester,
