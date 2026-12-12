@@ -10,6 +10,7 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/dash_strip.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
 import '../../../core/widgets/pop_on_change.dart';
 import '../../habits/data/habit_repository.dart';
@@ -172,8 +173,9 @@ class TodayHabitCard extends ConsumerWidget {
                   color: colors.surface2,
                   shape: orbitShape(radius.iconTile),
                 ),
-                child: Icon(
-                  habitCardIcon(habit.icon),
+                child: OrbitGlyph(
+                  icon: habit.icon,
+                  fallback: LucideIcons.repeat,
                   size: iconSize,
                   color: paused ? colors.muted : colors.ink,
                 ),

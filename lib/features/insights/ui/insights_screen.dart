@@ -8,9 +8,11 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_colors.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/week_start.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/insights_providers.dart';
 import 'insight_cards.dart';
@@ -650,6 +652,7 @@ class _HabitFilterChips extends ConsumerWidget {
           return _FilterChip(
             chipKey: Key('insights-chip-${habit.id}'),
             label: habit.name,
+            icon: habit.icon,
             selected: active == habit.id,
             onTap: () => select(habit.id),
           );
@@ -665,10 +668,14 @@ class _FilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.icon,
   });
 
   final Key chipKey;
   final String label;
+
+  /// Stored habit icon (Lucide name or emoji) shown before the label.
+  final String? icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -697,11 +704,25 @@ class _FilterChip extends StatelessWidget {
                 horizontal: space.space4,
                 vertical: space.space2,
               ),
-              child: Text(
-                label,
-                style: text.label.copyWith(
-                  color: selected ? colors.onAccent : colors.muted,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null && icon!.isNotEmpty) ...[
+                    OrbitGlyph(
+                      icon: icon,
+                      fallback: LucideIcons.repeat,
+                      size: OrbitSizes.iconSmall,
+                      color: selected ? colors.onAccent : colors.muted,
+                    ),
+                    SizedBox(width: space.space1),
+                  ],
+                  Text(
+                    label,
+                    style: text.label.copyWith(
+                      color: selected ? colors.onAccent : colors.muted,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

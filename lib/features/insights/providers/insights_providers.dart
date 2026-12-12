@@ -54,8 +54,9 @@ final insightsPeriodProvider = StateProvider<InsightsPeriod>(
   (ref) => InsightsPeriod.week,
 );
 
-/// The habit the Insights filter chips show: an active habit's id and name.
-typedef InsightsHabitChoice = ({int id, String name});
+/// The habit the Insights filter chips show: an active habit's id, name and
+/// stored icon (Lucide name or emoji; null when unset).
+typedef InsightsHabitChoice = ({int id, String name, String? icon});
 
 /// The active habits behind the filter chips, in the habit list's order.
 final insightsHabitChoicesProvider = StreamProvider<List<InsightsHabitChoice>>(
@@ -63,7 +64,10 @@ final insightsHabitChoicesProvider = StreamProvider<List<InsightsHabitChoice>>(
       .watch(habitRepositoryProvider)
       .watchHabits()
       .map(
-        (rows) => [for (final habit in rows) (id: habit.id, name: habit.name)],
+        (rows) => [
+          for (final habit in rows)
+            (id: habit.id, name: habit.name, icon: habit.icon),
+        ],
       ),
 );
 

@@ -212,6 +212,53 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('emoji grid saves the emoji and Today renders it', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openAddForm(tester);
+
+      await tester.tap(find.byKey(const Key('glyph-tab-emoji')));
+      await tester.pump();
+      final tile = find.byKey(const Key('glyph-emoji-🏃'));
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pump();
+
+      await scrollTo(tester, nameField());
+      await tester.enterText(nameField(), 'Morning run');
+      await tester.pump();
+      await tapSave(tester, 'Create habit');
+
+      final habit = (await repo.getHabits()).single;
+      expect(habit.icon, '🏃');
+      expect(find.text('🏃'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('typed emoji in the picker is stored', (tester) async {
+      await pumpApp(tester);
+      await openAddForm(tester);
+
+      await tester.tap(find.byKey(const Key('glyph-tab-emoji')));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('glyph-type-emoji')),
+        '🍎',
+      );
+      await tester.pump();
+
+      await scrollTo(tester, nameField());
+      await tester.enterText(nameField(), 'Eat fruit');
+      await tester.pump();
+      await tapSave(tester, 'Create habit');
+
+      final habit = (await repo.getHabits()).single;
+      expect(habit.icon, '🍎');
+      await disposeApp(tester);
+    });
+
     testWidgets('Done by Focus card defaults to Off and stores null', (
       tester,
     ) async {

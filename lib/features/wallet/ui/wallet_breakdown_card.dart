@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
@@ -6,6 +7,7 @@ import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/donut_chart.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../providers/wallet_providers.dart';
 import 'wallet_format.dart';
 
@@ -18,9 +20,13 @@ class BreakdownBucket {
     required this.amountPaisa,
     required this.percent,
     required this.rank,
+    this.icon,
   });
 
   final String label;
+
+  /// Stored category icon (Lucide name or emoji); null for "Other".
+  final String? icon;
   final int amountPaisa;
 
   /// Share of the month's total expense, rounded to a whole percent.
@@ -48,6 +54,7 @@ List<BreakdownBucket> buildBreakdownBuckets(
         amountPaisa: top[i].amountPaisa,
         percent: percentOf(top[i].amountPaisa),
         rank: i,
+        icon: catById[top[i].categoryId]?.icon,
       ),
   ];
 
@@ -191,6 +198,15 @@ class _BreakdownTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(_swatchRadius),
             ),
           ),
+          if (bucket.icon != null && bucket.icon!.isNotEmpty) ...[
+            SizedBox(width: space.space2),
+            OrbitGlyph(
+              icon: bucket.icon,
+              fallback: LucideIcons.tag,
+              size: 15,
+              color: colors.ink,
+            ),
+          ],
           SizedBox(width: space.space3),
           Expanded(
             child: Text(
