@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/motion/orbit_motion.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/day_key.dart';
@@ -106,6 +107,7 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
     final viewSwitcherOn = prefs?.viewSwitcher ?? true;
     final showPaused = prefs?.showPaused ?? true;
     final onlyToday = prefs?.onlyToday ?? false;
+    final completedLast = prefs?.completedLast ?? false;
     final view = ref.watch(habitStripViewProvider);
     // With the switcher hidden the strip stays on Week: a stored Month/Year
     // choice is reset the moment the flag goes off.
@@ -114,8 +116,7 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
       if (p != null &&
           !p.viewSwitcher &&
           ref.read(habitStripViewProvider) != HabitStripView.week) {
-        ref.read(habitStripViewProvider.notifier).state =
-            HabitStripView.week;
+        ref.read(habitStripViewProvider.notifier).state = HabitStripView.week;
       }
     });
     final rows = ref.watch(habitStripDataProvider).value?.rows ?? const {};
@@ -130,9 +131,7 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
       loading: () => const SizedBox.shrink(),
       error: (e, _) => Text('$e'),
       data: (board) {
-        final unscheduled = onlyToday
-            ? const <Habit>[]
-            : board.unscheduled;
+        final unscheduled = onlyToday ? const <Habit>[] : board.unscheduled;
         final paused = showPaused ? board.paused : const <Habit>[];
         final hasCards =
             board.scheduled.isNotEmpty ||
@@ -141,6 +140,22 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
         if (!hasCards && !hasArchived) {
           return const SizedBox.shrink();
         }
+
+        // Done habits sink to the bottom of their group when the pref is on.
+        // Paused habits never show as done (DECISIONS #36), so that group
+        // keeps its order.
+        final doneIds = {
+          for (final habit in [...board.scheduled, ...unscheduled])
+            if (ref.watch(habitStatsProvider(habit.id)).value?.todayDone ??
+                false)
+              habit.id,
+        };
+        final scheduled = completedLast
+            ? _doneLast(board.scheduled, doneIds)
+            : board.scheduled;
+        final unscheduledOrdered = completedLast
+            ? _doneLast(unscheduled, doneIds)
+            : unscheduled;
 
         Widget card(Habit habit, {bool paused = false}) => _card(
           habit: habit,
@@ -193,7 +208,10 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
             ],
 
             // ---- cards ----
-            for (final habit in board.scheduled) card(habit),
+            _SlideOnReorder(
+              ids: [for (final habit in scheduled) habit.id],
+              children: [for (final habit in scheduled) card(habit)],
+            ),
 
             if (unscheduled.isNotEmpty) ...[
               _GroupToggle(
@@ -203,7 +221,12 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
                     setState(() => _showUnscheduled = !_showUnscheduled),
               ),
               if (_showUnscheduled)
-                for (final habit in unscheduled) card(habit),
+                _SlideOnReorder(
+                  ids: [for (final habit in unscheduledOrdered) habit.id],
+                  children: [
+                    for (final habit in unscheduledOrdered) card(habit),
+                  ],
+                ),
             ],
 
             if (paused.isNotEmpty) ...[
@@ -213,7 +236,12 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
                 onTap: () => setState(() => _showPaused = !_showPaused),
               ),
               if (_showPaused)
-                for (final habit in paused) card(habit, paused: true),
+                _SlideOnReorder(
+                  ids: [for (final habit in paused) habit.id],
+                  children: [
+                    for (final habit in paused) card(habit, paused: true),
+                  ],
+                ),
             ],
           ],
         );
@@ -258,6 +286,114 @@ class _GroupToggle extends StatelessWidget {
             Text(label, style: text.caption.copyWith(color: colors.muted)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// [habits] with the done ones moved to the end; the order inside each part
+/// is kept, so the sort is stable.
+List<Habit> _doneLast(List<Habit> habits, Set<int> doneIds) => [
+  for (final habit in habits)
+    if (!doneIds.contains(habit.id)) habit,
+  for (final habit in habits)
+    if (doneIds.contains(habit.id)) habit,
+];
+
+/// Lays out one group of cards and slides a card to its new slot when the
+/// order changes (a FLIP move: measure the old top, then animate the offset
+/// to zero over [OrbitMotion.normal]). The slide never runs under reduce
+/// motion, and the card snaps to its slot instead.
+class _SlideOnReorder extends StatefulWidget {
+  const _SlideOnReorder({required this.ids, required this.children});
+
+  /// Habit id of each child, in the order they are laid out.
+  final List<int> ids;
+
+  final List<Widget> children;
+
+  @override
+  State<_SlideOnReorder> createState() => _SlideOnReorderState();
+}
+
+class _SlideOnReorderState extends State<_SlideOnReorder>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(vsync: this);
+  final GlobalKey _columnKey = GlobalKey();
+  final Map<int, GlobalKey> _itemKeys = {};
+
+  /// Layout top of each card at the last measure, without any slide.
+  final Map<int, double> _slotTops = {};
+
+  /// Distance each card still has to travel at the start of its move.
+  final Map<int, double> _travel = {};
+
+  /// The current visual offset of a card, as a fraction of its travel.
+  double _offsetFor(int id) =>
+      (_travel[id] ?? 0) * (1 - OrbitMotion.curve.transform(_controller.value));
+
+  void _measure() {
+    if (!mounted) return;
+    final columnBox = _columnKey.currentContext?.findRenderObject();
+    if (columnBox is! RenderBox || !columnBox.hasSize) return;
+
+    final tops = <int, double>{};
+    for (final id in widget.ids) {
+      final box = _itemKeys[id]?.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) continue;
+      // Take away the slide this frame adds, so the slot is measured.
+      tops[id] =
+          box.localToGlobal(Offset.zero, ancestor: columnBox).dy -
+          _offsetFor(id);
+    }
+
+    final animate = OrbitMotion.enabled(context);
+    final travel = <int, double>{};
+    for (final entry in tops.entries) {
+      final before = _slotTops[entry.key];
+      if (animate && before != null && (before - entry.value).abs() > 0.5) {
+        travel[entry.key] = before - entry.value;
+      }
+    }
+    _slotTops
+      ..clear()
+      ..addAll(tops);
+    // A measure with no move keeps any slide already running.
+    if (travel.isNotEmpty) {
+      _travel
+        ..clear()
+        ..addAll(travel);
+      _controller
+        ..duration = OrbitMotion.normal
+        ..forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    return AnimatedBuilder(
+      key: _columnKey,
+      animation: _controller,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < widget.ids.length; i++)
+            Transform.translate(
+              key: ValueKey(widget.ids[i]),
+              offset: Offset(0, _offsetFor(widget.ids[i])),
+              child: KeyedSubtree(
+                key: _itemKeys.putIfAbsent(widget.ids[i], GlobalKey.new),
+                child: widget.children[i],
+              ),
+            ),
+        ],
       ),
     );
   }
