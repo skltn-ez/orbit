@@ -5,10 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/app_version.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/update/update_checker.dart';
 import 'package:orbit/core/update/update_providers.dart';
-import 'package:orbit/features/settings/ui/settings_screen.dart';
+import 'package:orbit/features/settings/ui/about_section.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
@@ -45,8 +46,8 @@ void main() {
     );
   });
 
-  Future<void> pumpSettings(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(400, 1600);
+  Future<void> pumpAbout(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -57,7 +58,12 @@ void main() {
           nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
           updateCheckerProvider.overrideWithValue(fake),
         ],
-        child: const MaterialApp(home: SettingsScreen()),
+        child: MaterialApp(
+          theme: buildOrbitTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AboutSection()),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -70,40 +76,15 @@ void main() {
     await tester.runAsync(() => db.close());
   }
 
-  testWidgets('About shows version, toggle and Check now', (tester) async {
-    await pumpSettings(tester);
+  testWidgets('Orbit card shows the version line and Check now', (
+    tester,
+  ) async {
+    await pumpAbout(tester);
 
-    expect(find.text('ABOUT'), findsOneWidget);
-    expect(find.text('Version'), findsOneWidget);
-    expect(find.byKey(const Key('about-version')), findsOneWidget);
-    expect(find.text(kAppVersion), findsWidgets);
-    expect(find.text('Check for updates'), findsOneWidget);
-    final toggle = tester.widget<Switch>(
-      find.byKey(const Key('about-update-toggle')),
-    );
-    expect(toggle.value, isTrue);
+    expect(find.text('Orbit'), findsOneWidget);
+    expect(find.byKey(const Key('orbit-version')), findsOneWidget);
+    expect(find.text('v$kAppVersion · up to date'), findsOneWidget);
     expect(find.text('Check now'), findsOneWidget);
-
-    await disposeApp(tester);
-  });
-
-  testWidgets('the toggle writes update.enabled', (tester) async {
-    await pumpSettings(tester);
-
-    await tester.tap(find.byKey(const Key('about-update-toggle')));
-    await tester.pumpAndSettle();
-
-    final rows = await db.select(db.appSettings).get();
-    expect(
-      rows.where((r) => r.key == updateEnabledKey).single.value,
-      'false',
-    );
-    expect(
-      tester
-          .widget<Switch>(find.byKey(const Key('about-update-toggle')))
-          .value,
-      isFalse,
-    );
 
     await disposeApp(tester);
   });
@@ -111,7 +92,7 @@ void main() {
   testWidgets('Check now says "You\'re up to date" when nothing is newer', (
     tester,
   ) async {
-    await pumpSettings(tester);
+    await pumpAbout(tester);
     final callsBefore = fake.calls;
 
     await tester.tap(find.text('Check now'));
@@ -128,7 +109,7 @@ void main() {
       version: '0.21.0',
       releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.21.0',
     );
-    await pumpSettings(tester);
+    await pumpAbout(tester);
 
     await tester.tap(find.text('Check now'));
     await tester.pumpAndSettle();
@@ -138,8 +119,22 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('a known newer version shows in the version line', (
+    tester,
+  ) async {
+    fake.info = const UpdateInfo(
+      version: '0.21.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.21.0',
+    );
+    await pumpAbout(tester);
+
+    expect(find.text('v$kAppVersion · v0.21.0 available'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
   testWidgets('fits 320dp at 1.3x text', (tester) async {
-    tester.view.physicalSize = const Size(320, 1600);
+    tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1.0;
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.view.reset);
@@ -152,13 +147,17 @@ void main() {
           nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
           updateCheckerProvider.overrideWithValue(fake),
         ],
-        child: const MaterialApp(home: SettingsScreen()),
+        child: MaterialApp(
+          theme: buildOrbitTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AboutSection()),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Version'), findsOneWidget);
     expect(find.text('Check now'), findsOneWidget);
 
     await disposeApp(tester);

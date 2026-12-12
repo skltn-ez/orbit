@@ -3,13 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/app_version.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/update/update_checker.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/widgets/orbit_card.dart';
 
-/// Settings → About: the running version, the update-check toggle and a
-/// manual "Check now".
+const double _logoSize = 52;
+const double _logoIconSize = 28;
+const double _checkNowHeight = 34;
+const double _checkNowPadding = 12;
+const double _checkNowSpinner = OrbitSizes.iconSmall;
+
+/// The Orbit identity card at the top of Settings: logo tile, app name,
+/// the running version with its update state, and a manual "Check now".
 class AboutSection extends ConsumerStatefulWidget {
   const AboutSection({super.key});
 
@@ -47,85 +54,107 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
+    final radius = context.orbitRadius;
     final state = ref.watch(updateProvider);
+    final info = state.info;
+    final newer = info != null && isNewerVersion(info.version, kAppVersion);
+    final versionLine = newer
+        ? 'v$kAppVersion · v${info.version} available'
+        : 'v$kAppVersion · up to date';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('ABOUT', style: text.label.copyWith(color: colors.muted)),
-        SizedBox(height: space.space2),
-        OrbitCard(
-          child: Row(
-            children: [
-              Icon(LucideIcons.info, color: colors.muted, size: 22),
-              SizedBox(width: space.space3),
-              Expanded(
-                child: Text(
-                  'Version',
-                  style: text.rowTitle.copyWith(color: colors.ink),
+    return OrbitCard(
+      borderRadius: radius.hero,
+      padding: EdgeInsets.all(space.space4),
+      child: Row(
+        children: [
+          Container(
+            width: _logoSize,
+            height: _logoSize,
+            decoration: ShapeDecoration(
+              color: colors.ink,
+              shape: orbitShape(radius.hero),
+            ),
+            child: Icon(
+              LucideIcons.orbit,
+              size: _logoIconSize,
+              color: colors.onAccent,
+            ),
+          ),
+          SizedBox(width: space.space3 + space.space1),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Orbit',
+                  style: text.section.copyWith(color: colors.ink),
                 ),
+                SizedBox(height: space.space1 * 0.5),
+                Text(
+                  versionLine,
+                  key: const Key('orbit-version'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.caption.copyWith(color: colors.text2),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: space.space2),
+          _CheckNowButton(checking: _checking, onTap: _checkNow),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckNowButton extends StatelessWidget {
+  const _CheckNowButton({required this.checking, required this.onTap});
+
+  final bool checking;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    final shape = orbitShape(radius.chip);
+
+    return SizedBox(
+      height: OrbitSizes.controlHeight,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: checking ? null : onTap,
+          customBorder: shape,
+          child: Center(
+            child: Container(
+              height: _checkNowHeight,
+              padding: const EdgeInsets.symmetric(horizontal: _checkNowPadding),
+              decoration: ShapeDecoration(
+                color: colors.surface2,
+                shape: shape,
               ),
-              Text(
-                kAppVersion,
-                key: const Key('about-version'),
-                style: text.caption.copyWith(color: colors.muted),
-              ),
-            ],
+              alignment: Alignment.center,
+              child: checking
+                  ? SizedBox(
+                      width: _checkNowSpinner,
+                      height: _checkNowSpinner,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.ink,
+                      ),
+                    )
+                  : Text(
+                      'Check now',
+                      style: text.labelS.copyWith(color: colors.ink),
+                    ),
+            ),
           ),
         ),
-        SizedBox(height: space.space3),
-        OrbitCard(
-          child: Row(
-            children: [
-              Icon(LucideIcons.refreshCw, color: colors.habit, size: 22),
-              SizedBox(width: space.space3),
-              Expanded(
-                child: Text(
-                  'Check for updates',
-                  style: text.rowTitle.copyWith(color: colors.ink),
-                ),
-              ),
-              Switch(
-                key: const Key('about-update-toggle'),
-                value: state.enabled,
-                activeThumbColor: colors.onBlock,
-                activeTrackColor: colors.habit,
-                inactiveThumbColor: colors.muted,
-                inactiveTrackColor: colors.surface,
-                onChanged: (value) =>
-                    ref.read(updateProvider.notifier).setEnabled(value),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: space.space3),
-        OrbitCard(
-          onTap: _checking ? null : _checkNow,
-          child: Row(
-            children: [
-              Icon(LucideIcons.download, color: colors.habit, size: 22),
-              SizedBox(width: space.space3),
-              Expanded(
-                child: Text(
-                  'Check now',
-                  style: text.rowTitle.copyWith(color: colors.ink),
-                ),
-              ),
-              if (_checking)
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colors.habit,
-                  ),
-                )
-              else
-                Icon(LucideIcons.chevronRight, color: colors.muted, size: 18),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
