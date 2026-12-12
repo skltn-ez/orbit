@@ -47,10 +47,7 @@ class AppearanceScreen extends ConsumerWidget {
     final space = context.orbitSpace;
     final state =
         ref.watch(appearanceProvider).value ??
-        AppearanceState(
-          presetId: 'mono',
-          custom: OrbitPalette.mono,
-        );
+        AppearanceState(presetId: 'mono', custom: OrbitPalette.mono);
     final controller = ref.read(appearanceControllerProvider);
     // The done colour actually in effect: the setting, or the theme's own
     // default when the key is absent.
@@ -124,8 +121,7 @@ class AppearanceScreen extends ConsumerWidget {
                                 ? colors.ink
                                 : entry.value,
                             selected: entry.value == doneColor,
-                            onTap: () =>
-                                controller.selectDoneColour(entry.key),
+                            onTap: () => controller.selectDoneColour(entry.key),
                           ),
                         ),
                       ],
@@ -145,9 +141,8 @@ class AppearanceScreen extends ConsumerWidget {
               ],
               selectedIndex: state.corners == 'soft' ? 1 : 0,
               accentColor: colors.accent,
-              onSelected: (i) => controller.selectCorners(
-                orbitCornersOptions[i],
-              ),
+              onSelected: (i) =>
+                  controller.selectCorners(orbitCornersOptions[i]),
             ),
           ],
         ),
@@ -184,12 +179,10 @@ class _LivePreview extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Preview',
-            style: text.labelS.copyWith(color: colors.text2),
-          ),
+          Text('Preview', style: text.labelS.copyWith(color: colors.text2)),
           SizedBox(height: space.space3),
           Container(
+            key: const Key('preview-block'),
             padding: EdgeInsets.all(space.space3),
             decoration: ShapeDecoration(
               color: colors.surface2,
@@ -227,6 +220,7 @@ class _LivePreview extends StatelessWidget {
                 ),
                 SizedBox(width: space.space3),
                 Container(
+                  key: const Key('preview-tick'),
                   width: OrbitSizes.controlCompact,
                   height: OrbitSizes.controlCompact,
                   alignment: Alignment.center,
@@ -300,16 +294,10 @@ class _DoneSwatch extends StatelessWidget {
               Container(
                 width: OrbitSizes.iconMedium,
                 height: OrbitSizes.iconMedium,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
               SizedBox(height: space.space1),
-              Text(
-                label,
-                style: text.small.copyWith(color: colors.ink),
-              ),
+              Text(label, style: text.small.copyWith(color: colors.ink)),
             ],
           ),
         ),
