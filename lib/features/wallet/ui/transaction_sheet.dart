@@ -9,6 +9,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/haptics.dart';
 import '../../../core/money/paisa.dart';
+import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_sizes.dart';
@@ -365,43 +366,19 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                   ),
                   SizedBox(height: space.space3),
 
-                  // Category chips; the chips say "Category" already, so
-                  // the label is semantics only.
+                  // Category chips, two rows scrolling horizontally
+                  // together; the chips say "Category" already, so the
+                  // label is semantics only.
                   Semantics(
                     label: 'Category',
                     container: true,
-                    child: Wrap(
-                      spacing: space.space2,
-                      runSpacing: space.space2,
-                      children: [
-                        for (final c in categories)
-                          ChoiceChip(
-                            label: Text(
-                              c.name,
-                              style: text.label.copyWith(
-                                color: _categoryId == c.id
-                                    ? colors.onAccent
-                                    : colors.text2,
-                              ),
-                            ),
-                            selected: _categoryId == c.id,
-                            showCheckmark: false,
-                            selectedColor: colors.accent,
-                            backgroundColor: Colors.transparent,
-                            shape: orbitShape(
-                              radius.chip,
-                              side: BorderSide(
-                                color: _categoryId == c.id
-                                    ? colors.accent
-                                    : colors.line,
-                              ),
-                            ),
-                            onSelected: (_) => setState(() {
-                              _categoryId = c.id;
-                              _error = null;
-                            }),
-                          ),
-                      ],
+                    child: _CategoryRows(
+                      categories: categories,
+                      selectedId: _categoryId,
+                      onSelected: (id) => setState(() {
+                        _categoryId = id;
+                        _error = null;
+                      }),
                     ),
                   ),
                   SizedBox(height: space.space3),
@@ -630,6 +607,166 @@ class _CalcKey extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Category chips in exactly two rows that scroll horizontally together.
+///
+/// The chips fill column by column (top, then bottom) so reading order is
+/// preserved left to right, and the strip fades its right edge while more
+/// chips remain off-screen. The selected chip (edit mode) is scrolled into
+/// view once the sheet opens.
+class _CategoryRows extends StatefulWidget {
+  const _CategoryRows({
+    required this.categories,
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final List<MoneyCategory> categories;
+  final int? selectedId;
+  final ValueChanged<int> onSelected;
+
+  @override
+  State<_CategoryRows> createState() => _CategoryRowsState();
+}
+
+class _CategoryRowsState extends State<_CategoryRows> {
+  final _scroll = ScrollController();
+  final _selectedKey = GlobalKey();
+  bool _canScrollRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+    // Edit mode: bring the stored category into view on the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+  }
+
+  @override
+  void didUpdateWidget(_CategoryRows old) {
+    super.didUpdateWidget(old);
+    if (old.selectedId != widget.selectedId ||
+        old.categories.length != widget.categories.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final can = _scroll.hasClients &&
+        _scroll.position.extentAfter > 1;
+    if (can != _canScrollRight) setState(() => _canScrollRight = can);
+  }
+
+  void _revealSelected() {
+    if (!mounted || !_scroll.hasClients) return;
+    final ctx = _selectedKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.5,
+        duration: OrbitMotion.of(context),
+        curve: OrbitMotion.curve,
+      );
+    }
+    _onScroll();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+    final space = context.orbitSpace;
+    final text = context.orbitText;
+
+    // Column-major fill: top row takes even indices, bottom row odd ones.
+    final rows = [<MoneyCategory>[], <MoneyCategory>[]];
+    for (var i = 0; i < widget.categories.length; i++) {
+      rows[i % 2].add(widget.categories[i]);
+    }
+
+    Widget chip(MoneyCategory c) {
+      final selected = widget.selectedId == c.id;
+      return Padding(
+        key: selected ? _selectedKey : null,
+        padding: EdgeInsets.only(right: space.space2),
+        child: ChoiceChip(
+          label: Text(
+            c.name,
+            style: text.label.copyWith(
+              color: selected ? colors.onAccent : colors.text2,
+            ),
+          ),
+          selected: selected,
+          showCheckmark: false,
+          // 36px chip from the mockup; the strip is 2 x 36 + spacing.
+          labelPadding: EdgeInsets.symmetric(horizontal: space.space2),
+          selectedColor: colors.accent,
+          backgroundColor: Colors.transparent,
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: orbitShape(
+            radius.chip,
+            side: BorderSide(color: selected ? colors.accent : colors.line),
+          ),
+          onSelected: (_) => widget.onSelected(c.id),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: OrbitSizes.categoryStripHeight,
+      child: Stack(
+        children: [
+          ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              scrollbars: false,
+            ),
+            child: SingleChildScrollView(
+              key: const Key('txn-cats'),
+              controller: _scroll,
+              scrollDirection: Axis.horizontal,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final row in rows)
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [for (final c in row) chip(c)],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          // Fade hint: more chips sit off the right edge.
+          if (_canScrollRight)
+            Positioned(
+              top: 0,
+              bottom: 0,
+              right: 0,
+              width: space.space5,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [colors.sheet.withValues(alpha: 0), colors.sheet],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
