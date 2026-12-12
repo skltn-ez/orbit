@@ -75,7 +75,7 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// The check currently in flight, so a manual "Check now" tapped during
   /// an automatic check waits for its real answer instead of reporting the
   /// stale state.
-  Future<UpdateInfo?>? _inFlight;
+  Future<UpdateCheckResult?>? _inFlight;
 
   Future<void> _load() async {
     try {
@@ -113,8 +113,8 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// Manual check from Settings: ignores the 12 h throttle. Returns the
   /// newest release info (possibly null) so the caller can say what the
   /// user already has or what is available.
-  Future<UpdateInfo?> checkNow() async {
-    if (!mounted) return state.info;
+  Future<UpdateCheckResult?> checkNow() async {
+    if (!mounted) return null;
     final running = _inFlight;
     if (running != null) return running;
     return _runCheck();
@@ -127,7 +127,7 @@ class UpdateController extends StateNotifier<UpdateState> {
     return nowUtc.difference(last) >= updateCheckInterval;
   }
 
-  Future<UpdateInfo?> _runCheck() {
+  Future<UpdateCheckResult?> _runCheck() {
     final run = _performCheck();
     _inFlight = run;
     return run.whenComplete(() {
@@ -135,12 +135,12 @@ class UpdateController extends StateNotifier<UpdateState> {
     });
   }
 
-  Future<UpdateInfo?> _performCheck() async {
+  Future<UpdateCheckResult?> _performCheck() async {
     try {
-      final info = await _checker.check();
-      if (!mounted) return info;
-      if (info != null) {
-        state = state.copyWith(info: info);
+      final result = await _checker.check();
+      if (!mounted) return result;
+      if (result.info != null) {
+        state = state.copyWith(info: result.info);
       }
       // Record the attempt even on failure, so offline does not hammer
       // GitHub on every resume.
@@ -148,7 +148,7 @@ class UpdateController extends StateNotifier<UpdateState> {
         updateLastCheckKey,
         _clock().toUtc().millisecondsSinceEpoch.toString(),
       );
-      return info;
+      return result;
     } catch (_) {
       return null;
     }

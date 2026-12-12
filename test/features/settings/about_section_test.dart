@@ -21,9 +21,22 @@ class FakeChecker extends UpdateChecker {
   var calls = 0;
 
   @override
-  Future<UpdateInfo?> check() async {
+  Future<UpdateCheckResult> check() async {
     calls++;
-    return info;
+    return UpdateCheckResult(info: info, failed: false);
+  }
+}
+
+class FailingChecker extends UpdateChecker {
+  FailingChecker()
+    : super(fetch: (_, _) async => (statusCode: 404, body: 'not found'));
+
+  var calls = 0;
+
+  @override
+  Future<UpdateCheckResult> check() async {
+    calls++;
+    return const UpdateCheckResult(info: null, failed: true);
   }
 }
 
@@ -159,6 +172,37 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Check now'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('Check now shows error snackbar when check fails', (tester) async {
+    final failing = FailingChecker();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          clockProvider.overrideWithValue(() => fixedInstant),
+          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+          updateCheckerProvider.overrideWithValue(failing),
+        ],
+        child: MaterialApp(
+          theme: buildOrbitTheme(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AboutSection()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Check now'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text("Couldn't reach GitHub. Try again later."),
+      findsOneWidget,
+    );
 
     await disposeApp(tester);
   });
