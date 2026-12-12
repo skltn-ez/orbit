@@ -33,6 +33,12 @@ abstract final class OrbitSizes {
   /// Today habit card: bottom padding under the dash strip (14, mockup v2).
   static const double habitCardBottomPadding = 14;
 
+  /// Plan add/edit sheet: gap kept above the sheet, below the status bar,
+  /// so the Plan header and day strip stay visible behind it (176). The
+  /// sheet has this fixed height in both Weekly and One-off modes and its
+  /// content scrolls.
+  static const double planSheetTopGap = 176;
+
   /// Height of the recent-food chip strip (52).
   static const double chipHeight = 52;
 
