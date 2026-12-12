@@ -31,6 +31,7 @@ import 'today_glance.dart';
 import 'today_habits_section.dart';
 import 'today_hero.dart';
 import 'today_next_up.dart';
+import 'today_quote.dart';
 import 'update_banner.dart';
 
 /// `app_settings` key counting speed-dial opens; the floating labels show
@@ -158,6 +159,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
 
                   // ---- next up (hidden when the day is clear) ----
                   const TodayNextUpCard(),
+
+                  // ---- quote (hidden for a new user / Quotes off) ----
+                  const TodayQuote(),
                   SizedBox(height: space.space3),
 
                   // ---- habits ----

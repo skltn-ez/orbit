@@ -136,4 +136,9 @@ abstract final class OrbitSizes {
 
   /// Today quote text size (13).
   static const double quoteTextSize = 13;
+
+  /// Height of the quote's left rule (18) and the card's vertical padding
+  /// (15) — together with the 18px line they make the 48dp tap target.
+  static const double quoteRuleHeight = 18;
+  static const double quotePadV = 15;
 }

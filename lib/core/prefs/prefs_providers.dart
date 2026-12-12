@@ -22,6 +22,7 @@ class PrefsState {
     this.viewSwitcher = true,
     this.tickEffect = true,
     this.completedLast = false,
+    this.quotes = true,
   });
 
   /// `prefs.haptics` — a light buzz on tick and log.
@@ -46,6 +47,9 @@ class PrefsState {
   /// Off by default so existing users keep today's order.
   final bool completedLast;
 
+  /// `prefs.quotes` — the short quote under Next up on Today.
+  final bool quotes;
+
   static bool _flag(Map<String, String> values, String key, bool fallback) =>
       switch (values[key]) {
         '1' => true,
@@ -61,6 +65,7 @@ class PrefsState {
     viewSwitcher: _flag(values, prefsViewSwitcherKey, true),
     tickEffect: _flag(values, prefsTickEffectKey, true),
     completedLast: _flag(values, prefsCompletedLastKey, false),
+    quotes: _flag(values, prefsQuotesKey, true),
   );
 }
 
