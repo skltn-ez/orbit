@@ -22,6 +22,7 @@ import '../../../features/shell/empty_tab_scaffold.dart';
 import '../../appearance/providers/appearance_providers.dart';
 import '../../fuel/ui/food_entry_sheet.dart';
 import '../../fuel/ui/weight_sheet.dart';
+import '../../notes/ui/note_sheet.dart';
 import '../../plan/ui/plan_sheet_actions.dart';
 import '../../todos/ui/todo_sheet.dart';
 import '../../todos/ui/todos_section.dart';
@@ -222,6 +223,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 onTap: () => TodoSheet.show(context, today: today),
               ),
               CreateMenuItem(
+                icon: LucideIcons.stickyNote,
+                label: 'Note',
+                onTap: () => NoteSheet.show(context, today: today),
+              ),
+              CreateMenuItem(
                 icon: LucideIcons.repeat,
                 label: 'Habit',
                 onTap: () => context.push('/habit/new'),
@@ -327,6 +333,13 @@ class _RestHeader extends StatelessWidget {
                 ),
               ),
               SizedBox(width: space.space2),
+              OrbitHeaderButton(
+                key: const Key('today-notes'),
+                icon: LucideIcons.stickyNote,
+                label: 'Notes',
+                onTap: () => context.push('/notes'),
+              ),
+              SizedBox(width: space.space1),
               OrbitHeaderButton(
                 key: const Key('today-settings'),
                 icon: LucideIcons.settings,
@@ -450,6 +463,13 @@ class _CompactHeader extends StatelessWidget {
             ),
           ),
           SizedBox(width: space.space2),
+          OrbitHeaderButton(
+            key: const Key('today-notes-compact'),
+            icon: LucideIcons.stickyNote,
+            label: 'Notes',
+            onTap: () => context.push('/notes'),
+          ),
+          SizedBox(width: space.space1),
           OrbitHeaderButton(
             key: const Key('today-settings-compact'),
             icon: LucideIcons.settings,
