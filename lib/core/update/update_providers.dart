@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/appearance/providers/appearance_providers.dart';
@@ -94,8 +96,9 @@ class UpdateController extends StateNotifier<UpdateState> {
         dismissedVersion: dismissed,
       );
       // Mirror the flag so the native background job matches even when
-      // the setting changed outside setEnabled (e.g. a restore).
-      await _mirrorBackgroundChecks(state.enabled);
+      // the setting changed outside setEnabled (e.g. a restore). Not
+      // awaited: the first automatic check must not wait on the channel.
+      unawaited(_mirrorBackgroundChecks(state.enabled));
       await checkIfDue();
     } catch (_) {
       // No settings yet (or a closed database): stay silent, no banner.
