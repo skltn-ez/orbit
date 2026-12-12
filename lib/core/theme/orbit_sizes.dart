@@ -45,6 +45,10 @@ abstract final class OrbitSizes {
   /// Width of the transaction amount field (180).
   static const double amountFieldWidth = 180;
 
+  /// Height of a wallet keypad key; keys stretch to fill their grid cell
+  /// (46, WalletCalc mockup).
+  static const double keypadKey = 46;
+
   /// Width of the weekly-count number between its steppers (28).
   static const double stepperValueWidth = 28;
 

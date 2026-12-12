@@ -18,6 +18,7 @@ void main() {
     expect(OrbitSizes.segmentHeight, 36);
     expect(OrbitSizes.bigFieldHeight, 64);
     expect(OrbitSizes.amountFieldWidth, 180);
+    expect(OrbitSizes.keypadKey, 46);
     expect(OrbitSizes.stepperValueWidth, 28);
     expect(OrbitSizes.rowLabelWidth, 56);
     expect(OrbitSizes.loadingInset, 32);

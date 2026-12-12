@@ -26,6 +26,7 @@ import 'package:flutter/painting.dart';
 /// - `sheetEdge` = `navEdge` = surface2
 /// - `text2` = `text3` = muted
 /// - `disabled` = muted blended 50% toward ground
+/// - `keypad` = surface blended 10% toward ink
 /// - `accent` = ink, `onAccent` = ground, `done` = habit
 @immutable
 class OrbitPalette {
@@ -55,6 +56,7 @@ class OrbitPalette {
     required this.text2,
     required this.text3,
     required this.disabled,
+    required this.keypad,
     required this.accent,
     required this.onAccent,
     required this.done,
@@ -88,6 +90,7 @@ class OrbitPalette {
     Color? text2,
     Color? text3,
     Color? disabled,
+    Color? keypad,
     Color? accent,
     Color? onAccent,
     Color? done,
@@ -124,6 +127,7 @@ class OrbitPalette {
       text2: text2 ?? muted,
       text3: text3 ?? muted,
       disabled: disabled ?? blend(muted, ground, 0.5),
+      keypad: keypad ?? blend(surface, ink, 0.10),
       accent: accent ?? ink,
       onAccent: onAccent ?? ground,
       done: resolvedDone,
@@ -178,6 +182,9 @@ class OrbitPalette {
   /// Disabled controls and placeholder text.
   final Color disabled;
 
+  /// Calculator keypad operator keys (Wallet add-transaction sheet).
+  final Color keypad;
+
   /// Accent fill (FAB, selected segments, primary buttons).
   final Color accent;
 
@@ -221,6 +228,7 @@ class OrbitPalette {
     sheet: const Color(0xFF17171A),
     text3: const Color(0xFF8B8B93),
     disabled: const Color(0xFF52525B),
+    keypad: const Color(0xFF2E2E34),
     onAccent: const Color(0xFF141416),
     flatBlocks: true,
   );
@@ -526,6 +534,7 @@ class OrbitPalette {
           other.text2 == text2 &&
           other.text3 == text3 &&
           other.disabled == disabled &&
+          other.keypad == keypad &&
           other.accent == accent &&
           other.onAccent == onAccent &&
           other.done == done &&
@@ -559,6 +568,7 @@ class OrbitPalette {
     text2,
     text3,
     disabled,
+    keypad,
     accent,
     onAccent,
     done,
