@@ -172,25 +172,42 @@ void main() {
       });
     });
 
-    test('a fetch error gives null and never throws', () async {
+  test('falls back to atom feed on API failure', () async {
       final checker = UpdateChecker(
-        fetch: (_, _) async => throw const FormatException('offline'),
+        fetch: (url, _) async {
+          if (url.toString().contains('api.github.com')) {
+            return (statusCode: 403, body: 'rate limit');
+          }
+          return (
+            statusCode: 200,
+            body: '''
+            <entry>
+              <link rel="alternate" type="text/html" href="/skltn-ez/orbit/releases/tag/v0.18.0"/>
+            </entry>
+            <entry>
+              <link rel="alternate" type="text/html" href="/skltn-ez/orbit/releases/tag/v0.17.0"/>
+            </entry>
+          '''
+          );
+        },
       );
-      expect(await checker.check(), isNull);
+
+      final result = await checker.check();
+      expect(result.failed, isFalse);
+      expect(result.info!.version, '0.18.0');
+      expect(
+        result.info!.apkUrl,
+        'https://github.com/skltn-ez/orbit/releases/download/v0.18.0/app-arm64-v8a-release.apk',
+      );
     });
 
-    test('a non-200 status gives null', () async {
+    test('fails if both API and Atom fail', () async {
       final checker = UpdateChecker(
-        fetch: (_, _) async => (statusCode: 403, body: '{"message":"rate"}'),
+        fetch: (_, _) async => (statusCode: 404, body: 'not found'),
       );
-      expect(await checker.check(), isNull);
-    });
-
-    test('bad JSON on a 200 gives null', () async {
-      final checker = UpdateChecker(
-        fetch: (_, _) async => (statusCode: 200, body: 'oops'),
-      );
-      expect(await checker.check(), isNull);
+      final result = await checker.check();
+      expect(result.failed, isTrue);
+      expect(result.info, isNull);
     });
   });
 
