@@ -20,8 +20,6 @@ import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/orbit_header_button.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
 import 'package:orbit/features/wallet/ui/transaction_sheet.dart';
-import 'package:orbit/features/wallet/ui/wallet_format.dart'
-    show walletDateWheelDays;
 import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
 import '../../helpers/orbit_test_harness.dart';
 
@@ -1221,7 +1219,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('date button shows Today and opens a wheel with no future', (
+    testWidgets('date pill opens an overlay of days with no future', (
       tester,
     ) async {
       await pumpApp(tester);
@@ -1235,52 +1233,39 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('txn-date-wheel')), findsNothing);
+      expect(find.byKey(const Key('txn-date-picker')), findsNothing);
 
       await tester.tap(find.byKey(const Key('txn-date')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('txn-date-wheel')), findsOneWidget);
-      expect(find.byKey(const Key('txn-date-list')), findsOneWidget);
-      // Newest at the bottom: the last row is today, nothing after it.
-      var last = tester.widget<ListWheelScrollView>(
-        find.byKey(const Key('txn-date-list')),
+      expect(find.byKey(const Key('txn-date-picker')), findsOneWidget);
+      // Dates only, newest first: today is the top row, nothing after it.
+      expect(find.byKey(const Key('txn-date-item-2026-03-11')), findsOneWidget);
+      expect(find.byKey(const Key('txn-date-item-2026-03-12')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('txn-date-picker')),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
       );
-      expect(last.controller, isA<FixedExtentScrollController>());
-      // Scrolling up (older) and down (newer) cannot pass today.
-      final list = find.byKey(const Key('txn-date-list'));
-      await tester.drag(list, const Offset(0, 120));
-      await tester.pumpAndSettle();
-      await tester.drag(list, const Offset(0, -400));
-      await tester.pumpAndSettle();
       expect(tester.takeException(), null);
       await disposeApp(tester);
     });
 
-    testWidgets('date wheel picks Yesterday and Save stores that day', (
+    testWidgets('date overlay picks Yesterday and Save stores that day', (
       tester,
     ) async {
       await pumpApp(tester);
       await goToWallet(tester);
       await openAddSheet(tester);
 
-      await tester.ensureVisible(find.byKey(const Key('txn-date')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('txn-date')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('txn-date-item-2026-03-10')));
+      await tester.pumpAndSettle();
 
-      // Today is the last row; one step up is Yesterday.
-      final list = find.byKey(const Key('txn-date-list'));
-      await tester.ensureVisible(list);
-      await tester.pumpAndSettle();
-      final wheel = tester.widget<ListWheelScrollView>(list);
-      final wheelController = wheel.controller! as FixedExtentScrollController;
-      await tester.dragFrom(tester.getCenter(list), const Offset(0, 50));
-      await tester.pumpAndSettle();
-      expect(wheelController.selectedItem, walletDateWheelDays - 2);
-      await tester.tap(find.byKey(const Key('txn-date-done')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('txn-date-wheel')), findsNothing);
+      expect(find.byKey(const Key('txn-date-picker')), findsNothing);
       expect(find.text('Yesterday'), findsOneWidget);
 
       await typeAmount(tester, '120');
@@ -1294,11 +1279,36 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('editing an entry older than the wheel keeps its own day', (
+    testWidgets('tapping outside the date overlay closes it without picking', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await tester.tap(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('txn-date-picker')), findsOneWidget);
+
+      await tester.tapAt(const Offset(6, 6));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('txn-date-picker')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('txn-date')),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('editing an entry older than the window keeps its own day', (
       tester,
     ) async {
       final foodId = await categoryId('Food');
-      // Older than the 366-day wheel window ending on 2026-03-11.
+      // Older than the 366-day window ending on 2026-03-11.
       await repo.addTransaction(
         day: '2025-01-05',
         amountPaisa: 5000,
@@ -1317,7 +1327,18 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('txn-date')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('txn-date-done')));
+
+      // The entry's own day is appended after the window, at the bottom.
+      final item = find.byKey(const Key('txn-date-item-2025-01-05'));
+      await tester.scrollUntilVisible(
+        item,
+        500,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('txn-date-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(item);
       await tester.pumpAndSettle();
       await tapSave(tester);
       await tester.pumpAndSettle();
@@ -1327,7 +1348,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('date wheel at 1.3x text does not overflow', (tester) async {
+    testWidgets('date overlay at 1.3x text does not overflow', (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

@@ -62,11 +62,17 @@ abstract final class OrbitSizes {
   /// mockup).
   static const double categoryChipHeight = 36;
 
-  /// Row height in the transaction sheet's vertical date wheel (36).
-  static const double dayWheelRow = 36;
+  /// Row height in the transaction sheet's date overlay (40).
+  static const double dayPickerRow = 40;
 
-  /// Visible rows in the date wheel (5 + the selected band).
-  static const int dayWheelRows = 5;
+  /// Width of the date overlay card, right-aligned under the date pill (160).
+  static const double dayPickerWidth = 160;
+
+  /// Height of the date overlay card: about five rows (200).
+  static const double dayPickerHeight = 200;
+
+  /// Elevation of the date overlay card above the sheet (8).
+  static const double dayPickerElevation = 8;
 
   /// Width of the weekly-count number between its steppers (28).
   static const double stepperValueWidth = 28;
