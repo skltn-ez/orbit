@@ -2,16 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/time/clock.dart';
+import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../data/fuel_repository.dart';
+import '../engine/fuel_engine.dart';
 import '../providers/fuel_providers.dart';
+import 'fuel_format.dart';
+
+/// One stepper tap moves the value by 0.1 kg.
+const int _stepGrams = 100;
+
+/// Fallback starting value when there is no earlier weigh-in to seed from.
+const int _fallbackGrams = 70000;
+
+/// Stepper buttons are 52 square (48 dp minimum touch target).
+const double _stepSize = 52;
+
+/// Handle bar: 40x4, centred under the sheet edge (no token exists).
+const double _handleWidth = 40;
+const double _handleHeight = 4;
+
+/// Close button size from the Log weight values file.
+const double _closeSize = 44;
 
 /// Bottom sheet for logging or editing one day's weigh-in.
 ///
 /// Input is kg with one decimal ("72.4" -> 72400 g). Valid range
 /// 20.0–300.0 kg. Saving again for the same day replaces the row
 /// (UNIQUE(day) + insertOrReplace in the repository).
+///
+/// The value moves with the -/+ steppers (0.1 kg) or can be typed. The
+/// yesterday and 7-day average tiles come from the saved weigh-ins.
 class WeightSheet extends ConsumerStatefulWidget {
   const WeightSheet({required this.day, this.existingGrams, super.key});
 
@@ -39,12 +63,19 @@ class WeightSheet extends ConsumerStatefulWidget {
 class _WeightSheetState extends ConsumerState<WeightSheet> {
   final _controller = TextEditingController();
   String? _error;
+  bool _seeded = false;
 
   @override
   void initState() {
     super.initState();
     final g = widget.existingGrams;
-    if (g != null) _controller.text = formatWeightKg(g);
+    if (g != null) {
+      _controller.text = formatWeightKg(g);
+      _seeded = true;
+    } else {
+      final loaded = ref.read(allWeightEntriesProvider).valueOrNull;
+      if (loaded != null) _seedFrom(loaded);
+    }
   }
 
   @override
@@ -53,8 +84,23 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
     super.dispose();
   }
 
+  /// Current value in grams, or null when the field does not parse.
+  int? get _grams => parseWeightKg(_controller.text);
+
+  void _step(int delta) {
+    final base = _grams ?? _fallbackGrams;
+    final next = (base + delta).clamp(
+      (minWeightKg * 1000).round(),
+      (maxWeightKg * 1000).round(),
+    );
+    setState(() {
+      _error = null;
+      _controller.text = formatWeightKg(next);
+    });
+  }
+
   Future<void> _save() async {
-    final grams = parseWeightKg(_controller.text);
+    final grams = _grams;
     if (grams == null) {
       setState(
         () => _error =
@@ -69,6 +115,22 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// Seeds a new entry once the saved weigh-ins have loaded: the value
+  /// from the day before, else the latest weigh-in before this day.
+  /// Waits for a non-empty list, so a later load can still seed it.
+  void _seedFrom(List<WeightEntry> entries) {
+    if (_seeded || entries.isEmpty) return;
+    _seeded = true;
+    final byDay = {for (final e in entries) e.day: e.weightGrams};
+    final seed =
+        byDay[addDays(widget.day, -1)] ??
+        weightOnOrBefore([
+          for (final e in entries)
+            WeightEntryInfo(day: e.day, weightGrams: e.weightGrams),
+        ], widget.day)?.weightGrams;
+    if (seed != null) _controller.text = formatWeightKg(seed);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
@@ -76,78 +138,351 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: space.space5,
-        right: space.space5,
-        top: space.space4,
-        bottom: MediaQuery.of(context).viewInsets.bottom + space.space5,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Log weight', style: text.rowTitle.copyWith(color: colors.ink)),
-          SizedBox(height: space.space1),
-          Text(
-            'Weigh in the morning, before eating — same scale, same spot.',
-            style: text.caption.copyWith(color: colors.muted),
-          ),
-          SizedBox(height: space.space1),
-          Text(widget.day, style: text.caption.copyWith(color: colors.muted)),
-          SizedBox(height: space.space4),
-          TextField(
-            key: const Key('weight-kg'),
-            controller: _controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-            ],
-            autofocus: true,
-            style: text.heroNumber.copyWith(color: colors.ink),
-            decoration: InputDecoration(
-              hintText: '72.4',
-              hintStyle: text.heroNumber.copyWith(color: colors.muted),
-              suffixText: 'kg',
-              suffixStyle: text.body.copyWith(color: colors.muted),
-              errorText: _error,
-              filled: true,
-              fillColor: colors.ground,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(radius.radiusMd),
-                borderSide: BorderSide.none,
+    ref.listen<AsyncValue<List<WeightEntry>>>(allWeightEntriesProvider, (
+      _,
+      next,
+    ) {
+      final list = next.valueOrNull;
+      if (list != null && !_seeded) setState(() => _seedFrom(list));
+    });
+
+    final entries =
+        ref.watch(allWeightEntriesProvider).valueOrNull ??
+        const <WeightEntry>[];
+    final byDay = {for (final e in entries) e.day: e.weightGrams};
+
+    final today = KathmanduDay.dayKey(ref.watch(clockProvider)());
+    final yesterdayGrams = byDay[addDays(widget.day, -1)];
+    final avgGrams = _sevenDayAverage(byDay, widget.day);
+
+    final current = _grams;
+    final deltaLine = (current == null || yesterdayGrams == null)
+        ? 'No weigh-in yesterday.'
+        : _deltaLabel(current - yesterdayGrams);
+
+    final dateValue = widget.day == today
+        ? 'Today, ${fuelDateLabel(widget.day).split(', ').last}'
+        : fuelDateLabel(widget.day);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(
+          child: Padding(
+            padding: EdgeInsets.only(top: space.space3, bottom: space.space2),
+            child: Container(
+              width: _handleWidth,
+              height: _handleHeight,
+              decoration: BoxDecoration(
+                color: colors.line,
+                borderRadius: BorderRadius.circular(_handleHeight / 2),
               ),
             ),
-            onSubmitted: (_) => _save(),
           ),
-          SizedBox(height: space.space4),
-          Material(
-            color: colors.food,
-            borderRadius: BorderRadius.circular(radius.radiusMd),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            space.space5,
+            space.space2,
+            space.space3,
+            space.space3,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Log weight',
+                  style: text.sheetTitle.copyWith(color: colors.ink),
+                ),
+              ),
+              Material(
+                color: colors.surface2,
+                shape: orbitShape(radius.segTrack),
+                child: SizedBox(
+                  width: _closeSize,
+                  height: _closeSize,
+                  child: IconButton(
+                    tooltip: 'Close',
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.close, size: 18, color: colors.ink),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              space.space5,
+              space.space2,
+              space.space5,
+              space.space3,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Stepper: -0.1 / value / +0.1.
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _StepButton(
+                      label: '−',
+                      semanticsLabel: 'Minus 0.1 kg',
+                      onTap: () => _step(-_stepGrams),
+                    ),
+                    SizedBox(width: space.space4),
+                    Flexible(
+                      child: IntrinsicWidth(
+                        child: TextField(
+                          key: const Key('weight-kg'),
+                          controller: _controller,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9.,]'),
+                            ),
+                          ],
+                          autofocus: true,
+                          textAlign: TextAlign.center,
+                          style: text.heroNumber.copyWith(
+                            color: colors.ink,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                          decoration: InputDecoration(
+                            hintText: '72.4',
+                            hintStyle: text.heroNumber.copyWith(
+                              color: colors.text2,
+                            ),
+                            isDense: true,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                          ),
+                          onChanged: (_) => setState(() => _error = null),
+                          onSubmitted: (_) => _save(),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: space.space2),
+                    Text(
+                      'kg',
+                      style: text.rowTitle.copyWith(color: colors.text2),
+                    ),
+                    SizedBox(width: space.space4),
+                    _StepButton(
+                      label: '+',
+                      semanticsLabel: 'Plus 0.1 kg',
+                      onTap: () => _step(_stepGrams),
+                    ),
+                  ],
+                ),
+                if (_error != null) ...[
+                  SizedBox(height: space.space2),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: text.caption.copyWith(color: colors.alert),
+                  ),
+                ],
+                SizedBox(height: space.space2),
+                Text(
+                  deltaLine,
+                  textAlign: TextAlign.center,
+                  style: text.label.copyWith(color: colors.text2),
+                ),
+                SizedBox(height: space.space4),
+
+                // Yesterday and 7-day average tiles.
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatTile(
+                        value: _kgLabel(yesterdayGrams),
+                        label: 'Yesterday',
+                      ),
+                    ),
+                    SizedBox(width: space.space2),
+                    Expanded(
+                      child: _StatTile(
+                        value: _kgLabel(avgGrams),
+                        label: '7-day average',
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: space.space3),
+
+                // Date: the day this sheet was opened for.
+                Container(
+                  height: 48,
+                  padding: EdgeInsets.symmetric(horizontal: space.space4),
+                  decoration: ShapeDecoration(
+                    color: colors.surface2,
+                    shape: orbitShape(radius.card),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Date',
+                          style: text.bodyStrong.copyWith(color: colors.text2),
+                        ),
+                      ),
+                      Text(
+                        dateValue,
+                        style: text.bodyStrong.copyWith(color: colors.ink),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: space.space3),
+                Text(
+                  "One entry per day. Saving again replaces today's.",
+                  textAlign: TextAlign.center,
+                  style: text.caption.copyWith(color: colors.text3),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Footer: divider and the white Save weight CTA.
+        Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.surface2)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            space.space5,
+            space.space3,
+            space.space5,
+            space.space5 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Material(
+            color: colors.accent,
+            shape: orbitShape(radius.hero),
             child: InkWell(
+              customBorder: orbitShape(radius.hero),
               onTap: _save,
-              borderRadius: BorderRadius.circular(radius.radiusMd),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: space.space3),
+              child: SizedBox(
+                width: double.infinity,
+                height: 52,
                 child: Center(
                   child: Text(
-                    'Save',
-                    style: text.label.copyWith(color: colors.onBlock),
+                    'Save weight',
+                    style: text.cardTitle.copyWith(
+                      color: colors.onAccent,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          SizedBox(height: space.space2),
-          Center(
-            child: TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+
+  /// Mean of the weigh-ins in the 7 days before [day] that have an entry.
+  /// Days without an entry are skipped, not counted as zero.
+  static int? _sevenDayAverage(Map<String, int> byDay, String day) {
+    final values = <int>[];
+    for (var i = 1; i <= 7; i++) {
+      final g = byDay[addDays(day, -i)];
+      if (g != null) values.add(g);
+    }
+    if (values.isEmpty) return null;
+    final sum = values.fold<int>(0, (a, b) => a + b);
+    return (sum / values.length).round();
+  }
+
+  static String _kgLabel(int? grams) =>
+      grams == null ? '—' : '${formatWeightKg(grams)} kg';
+
+  /// "−0.4 kg since yesterday"; "±0.0" when the change rounds to zero.
+  static String _deltaLabel(int deltaGrams) {
+    if (deltaGrams.abs() < 50) return '±0.0 kg since yesterday';
+    return '${fuelSignedKgLabel(deltaGrams)} since yesterday';
+  }
+}
+
+/// -/+ stepper button: 52 square, surface2 fill.
+class _StepButton extends StatelessWidget {
+  const _StepButton({
+    required this.label,
+    required this.semanticsLabel,
+    required this.onTap,
+  });
+
+  final String label;
+  final String semanticsLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      child: Material(
+        color: colors.surface2,
+        shape: orbitShape(radius.hero),
+        child: InkWell(
+          customBorder: orbitShape(radius.hero),
+          onTap: onTap,
+          child: SizedBox(
+            width: _stepSize,
+            height: _stepSize,
+            child: Center(
               child: Text(
-                'Cancel',
-                style: text.body.copyWith(color: colors.muted),
+                label,
+                style: text.section.copyWith(color: colors.ink),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stat tile: value over a muted label, surface2 fill.
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space4,
+        vertical: space.space3,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surface2,
+        shape: orbitShape(radius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: text.section.copyWith(color: colors.ink)),
+          SizedBox(height: space.space1 / 2),
+          Text(label, style: text.caption.copyWith(color: colors.text2)),
         ],
       ),
     );

@@ -348,7 +348,7 @@ void main() {
       await tester.tap(find.text('Log weight'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('weight-kg')), '72.4');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save weight'));
       await tester.pumpAndSettle();
       expect(find.text('72.4 kg'), findsOneWidget);
 
@@ -360,7 +360,7 @@ void main() {
       await tester.tap(find.text('72.4 kg').last);
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('weight-kg')), '72.1');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save weight'));
       await tester.pumpAndSettle();
 
       final rows = await db.select(db.weightEntries).get();
@@ -374,7 +374,7 @@ void main() {
       await tester.tap(find.text('Log weight'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('weight-kg')), '15');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save weight'));
       await tester.pumpAndSettle();
       expect(find.textContaining('between 20 and 300'), findsOneWidget);
       await disposeApp(tester);
