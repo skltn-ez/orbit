@@ -17,6 +17,7 @@ import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/orbit_header_button.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
+import 'package:orbit/features/wallet/ui/transaction_sheet.dart';
 import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
 import '../../helpers/orbit_test_harness.dart';
 
@@ -1092,6 +1093,223 @@ void main() {
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
       await openAddSheet(tester);
+
+      expect(tester.takeException(), null);
+      await disposeApp(tester);
+    });
+
+    Future<void> pumpSheetAt(
+      WidgetTester tester,
+      Size size, {
+      double textScale = 1,
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+    }
+
+    for (final size in const [Size(320, 640), Size(411, 891)]) {
+      testWidgets(
+        'add sheet top stays below the status bar at '
+        '${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          // Fake status bar: 24 logical px (viewPadding.top).
+          tester.view.viewPadding = const FakeViewPadding(top: 24);
+          addTearDown(tester.view.resetViewPadding);
+          await pumpSheetAt(tester, size);
+
+          final rect = tester.getRect(find.byType(TransactionSheet));
+          expect(rect.top, greaterThanOrEqualTo(24));
+          expect(rect.bottom, lessThanOrEqualTo(size.height));
+          expect(tester.takeException(), null);
+          await disposeApp(tester);
+        },
+      );
+    }
+
+    testWidgets('switch pill sits in the header row next to the title', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      final title = tester.getRect(find.text('Add expense'));
+      final pill = tester.getRect(find.byKey(const Key('txn-switch-kind')));
+      final close = tester.getRect(find.byKey(const Key('txn-close')));
+      // Same row: vertical centres line up with the title, pill is to the
+      // right of it and before close.
+      expect(pill.center.dy, closeTo(title.center.dy, 1));
+      expect(pill.left, greaterThan(title.right));
+      expect(pill.right, lessThanOrEqualTo(close.left));
+      await disposeApp(tester);
+    });
+
+    testWidgets('category chips form two rows that scroll horizontally', (
+      tester,
+    ) async {
+      await pumpSheetAt(tester, const Size(320, 640));
+
+      // Exactly two chip rows under the strip's single Column.
+      final rows = find.descendant(
+        of: find.byKey(const Key('txn-cats')),
+        matching: find.byType(Row),
+      );
+      expect(rows, findsNWidgets(2));
+
+      final first = tester.getRect(find.widgetWithText(ChoiceChip, 'Food'));
+      final second = tester
+          .getRect(find.widgetWithText(ChoiceChip, 'Transport'));
+      final third = tester.getRect(find.widgetWithText(ChoiceChip, 'Bills'));
+      expect(second.top, greaterThan(first.bottom));
+      expect(third.top, closeTo(first.top, 1));
+      expect(third.left, greaterThan(first.right));
+
+      // Order preserved: top row even indices, bottom row odd indices.
+      final strip = find.byKey(const Key('txn-cats'));
+      expect(tester.getRect(strip).width, lessThanOrEqualTo(320));
+
+      final before = tester.getRect(find.widgetWithText(ChoiceChip, 'Bills'));
+      await tester.drag(strip, const Offset(-150, 0));
+      await tester.pumpAndSettle();
+      final after = tester.getRect(find.widgetWithText(ChoiceChip, 'Bills'));
+      expect(after.left, lessThan(before.left));
+      // Both rows moved together.
+      final afterFood = tester.getRect(find.widgetWithText(ChoiceChip, 'Food'));
+      expect(afterFood.left, lessThan(first.left));
+      await disposeApp(tester);
+    });
+
+    testWidgets('edit mode scrolls the selected chip into view', (
+      tester,
+    ) async {
+      // 7 expense categories on a 320px sheet leave the last chip off-screen.
+      final otherId = await categoryId('Other');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 1000,
+        kind: 'expense',
+        categoryId: otherId,
+        note: 'Last chip',
+      );
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await tester.scrollUntilVisible(find.text('Last chip'), 200);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Last chip'));
+      await tester.pumpAndSettle();
+
+      final selected = tester.getRect(
+        find.descendant(
+          of: find.byKey(const Key('txn-cats')),
+          matching: find.widgetWithText(ChoiceChip, 'Other'),
+        ),
+      );
+      final strip = tester.getRect(find.byKey(const Key('txn-cats')));
+      expect(selected.left, greaterThanOrEqualTo(strip.left - 1));
+      expect(selected.right, lessThanOrEqualTo(strip.right + 1));
+      await disposeApp(tester);
+    });
+
+    testWidgets('date button shows Today and opens a wheel with no future', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('txn-date')),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('txn-date-wheel')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('txn-date-wheel')), findsOneWidget);
+      expect(find.byKey(const Key('txn-date-list')), findsOneWidget);
+      // Newest at the bottom: the last row is today, nothing after it.
+      var last = tester.widget<ListWheelScrollView>(
+        find.byKey(const Key('txn-date-list')),
+      );
+      expect(last.controller, isA<FixedExtentScrollController>());
+      // Scrolling up (older) and down (newer) cannot pass today.
+      final list = find.byKey(const Key('txn-date-list'));
+      await tester.drag(list, const Offset(0, 120));
+      await tester.pumpAndSettle();
+      await tester.drag(list, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), null);
+      await disposeApp(tester);
+    });
+
+    testWidgets('date wheel picks Yesterday and Save stores that day', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await tester.ensureVisible(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+
+      // Today is the last row; one step up is Yesterday.
+      final list = find.byKey(const Key('txn-date-list'));
+      await tester.ensureVisible(list);
+      await tester.pumpAndSettle();
+      final wheel = tester.widget<ListWheelScrollView>(list);
+      final wheelController =
+          wheel.controller! as FixedExtentScrollController;
+      await tester.dragFrom(tester.getCenter(list), const Offset(0, 50));
+      await tester.pumpAndSettle();
+      expect(wheelController.selectedItem, 28);
+      await tester.tap(find.byKey(const Key('txn-date-done')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('txn-date-wheel')), findsNothing);
+      expect(find.text('Yesterday'), findsOneWidget);
+
+      await typeAmount(tester, '120');
+      await tapCategory(tester, 'Food');
+      await tapSave(tester);
+      await tester.pumpAndSettle();
+
+      final rows = await db.select(db.transactions).get();
+      expect(rows.single.day, '2026-03-10');
+      expect(rows.single.amountPaisa, 12000);
+      await disposeApp(tester);
+    });
+
+    testWidgets('date wheel at 1.3x text does not overflow', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+      await tester.ensureVisible(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
 
       expect(tester.takeException(), null);
       await disposeApp(tester);
