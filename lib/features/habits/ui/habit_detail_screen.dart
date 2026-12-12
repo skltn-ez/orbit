@@ -13,6 +13,8 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/time/week_start.dart';
+import '../../notes/providers/notes_providers.dart';
+import '../../notes/ui/note_sheet.dart';
 import '../data/habit_repository.dart';
 import '../engine/habit_engine.dart';
 import '../providers/habit_providers.dart';
@@ -23,8 +25,8 @@ import 'habit_pause_sheet.dart';
 import 'steps_sheet.dart';
 
 /// Habit detail: streak/strength tiles, a month calendar with tap-to-mark
-/// days, and Pause/Archive actions (redesign spec section 3). Notes on this
-/// habit arrive with Notes in v0.23 — not shown yet.
+/// days, Pause/Archive actions and the latest notes on this habit (redesign
+/// spec section 3, section 6).
 class HabitDetailScreen extends ConsumerStatefulWidget {
   const HabitDetailScreen({required this.habitId, super.key});
 
@@ -268,6 +270,8 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                 ),
                 SizedBox(height: space.space4),
                 _buildActions(context, habit, colors, text, space),
+                SizedBox(height: space.space4),
+                _buildNotes(context, today, colors, text, space),
               ],
             );
           },
@@ -571,6 +575,89 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     if (from != null && until != null) return 'Paused $from – $until';
     if (from != null) return 'Paused from $from';
     return until == null ? 'Paused' : 'Paused until $until';
+  }
+
+  /// The latest three notes tagged to this habit, plus "See all" into the
+  /// Notes screen scoped to it. Latest 3 only — the list lives in Notes.
+  Widget _buildNotes(
+    BuildContext context,
+    String today,
+    OrbitColors colors,
+    OrbitText text,
+    OrbitSpace space,
+  ) {
+    final radius = context.orbitRadius;
+    final notes = ref.watch(notesForHabitProvider(widget.habitId)).value ??
+        const <Note>[];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Notes on this habit',
+                style: text.section.copyWith(color: colors.ink),
+              ),
+            ),
+            TextButton(
+              key: const Key('habit-notes-see-all'),
+              onPressed: () => context.push('/notes?habit=${widget.habitId}'),
+              child: Text(
+                'See all',
+                style: text.label.copyWith(color: colors.text2),
+              ),
+            ),
+          ],
+        ),
+        if (notes.isEmpty)
+          Text(
+            'No notes yet.',
+            style: text.body.copyWith(color: colors.muted),
+          )
+        else
+          for (final note in notes.take(3)) ...[
+            Material(
+              color: colors.surface,
+              shape: orbitShape(radius.card),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: Key('habit-note-${note.id}'),
+                onTap: () =>
+                    NoteSheet.show(context, today: today, note: note),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: space.space4,
+                    vertical: space.space3,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          note.title.trim().isEmpty
+                              ? note.body
+                              : note.title,
+                          style: text.rowTitle.copyWith(color: colors.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(width: space.space2),
+                      Icon(
+                        LucideIcons.stickyNote,
+                        size: 16,
+                        color: colors.text3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(height: space.space2),
+          ],
+      ],
+    );
   }
 }
 
