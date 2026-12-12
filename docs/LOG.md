@@ -13,6 +13,20 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Devin — feat/calendar-sync
+
+- Task: merge origin/main into feat/calendar-sync; resolve
+  plan_manage_screen.dart keeping both Calendar sync and Kind emoji
+  sections; verify sync not broken by #80/#81; report at
+  C:\dev\orbit-tasks\45-report.md.
+- Changed: merge commit 8dcd81f (plan_manage_screen.dart import +
+  section union only).
+- Commits: 8dcd81f.
+- Checks: analyze ✅ · tests 1290 passed, 1 skipped · build ✅
+  (flutter build apk --debug) · installed — (task says no adb).
+- Notes: plan sheet fixed height (#81) and emoji kinds (#80) are
+  sheet/provider-side; sync engine/service/tests untouched and green.
+
 ## 2026-12-12 — Orchestrator — ship/v0.26.0
 
 - Task: ship v0.26.0 — Today collapse and nav on all tabs, Today quote, Wallet calculator, emoji icons, plan sheet height, habit card spacing
