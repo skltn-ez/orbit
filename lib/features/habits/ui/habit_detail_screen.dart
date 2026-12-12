@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
@@ -11,6 +12,7 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/time/week_start.dart';
 import '../data/habit_repository.dart';
 import '../engine/habit_engine.dart';
 import '../providers/habit_providers.dart';
@@ -61,6 +63,9 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     'Nov',
     'Dec',
   ];
+
+  /// Single-letter column headers, indexed by `DateTime.weekday - 1`.
+  static const _weekdayInitials = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   /// First of the month currently shown in the calendar.
   late DateTime _month;
@@ -205,6 +210,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final logsAsync = ref.watch(habitLogsProvider(widget.habitId));
     final stepsAsync = ref.watch(habitStepsProvider(widget.habitId));
     final today = ref.watch(dayKeyProvider);
+    final firstWeekday = ref.watch(weekStartWeekdayProvider);
 
     return Scaffold(
       backgroundColor: colors.ground,
@@ -255,6 +261,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                   logsAsync.value ?? const <HabitLog>[],
                   hasSteps,
                   today,
+                  firstWeekday,
                   colors,
                   text,
                   space,
@@ -367,6 +374,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     List<HabitLog> logs,
     bool hasSteps,
     String today,
+    int firstWeekday,
     OrbitColors colors,
     OrbitText text,
     OrbitSpace space,
@@ -380,9 +388,11 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final year = _month.year;
     final month = _month.month;
     final daysInMonth = DateTime(year, month + 1, 0).day;
-    final leading = DateTime(year, month, 1).weekday - 1; // Mon = 0
+    // Blank cells before the 1st so columns start on the Week starts day.
+    final leading =
+        (DateTime(year, month, 1).weekday - firstWeekday) % 7;
 
-    // 35 cells, Mon-first; out-of-month cells stay blank.
+    // Whole week-start-aligned weeks; out-of-month cells stay blank.
     final cells = <String?>[];
     for (var i = 0; i < leading; i++) {
       cells.add(null);
@@ -392,7 +402,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
         '$year-${month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}',
       );
     }
-    // Whole Mon-first weeks: up to 6 rows for a 31-day month.
+    // Whole week-start-aligned weeks: up to 6 rows for a 31-day month.
     while (cells.length % 7 != 0) {
       cells.add(null);
     }
@@ -436,11 +446,11 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
           SizedBox(height: space.space2),
           Row(
             children: [
-              for (final label in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+              for (final weekday in weekWeekdays(firstWeekday))
                 Expanded(
                   child: Center(
                     child: Text(
-                      label,
+                      _weekdayInitials[weekday - 1],
                       style: text.small.copyWith(color: colors.text3),
                     ),
                   ),

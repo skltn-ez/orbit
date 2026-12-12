@@ -6,6 +6,7 @@ import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -757,6 +758,68 @@ void main() {
         db.habits,
       )..where((t) => t.id.equals(id))).getSingle();
       expect(habit.pausedFrom, isNull);
+      await disposeApp(tester);
+    });
+  });
+
+  group('week starts', () {
+    /// Seeds `prefs.weekStart = sun` the way the Preferences row would.
+    Future<void> seedSunWeekStart() => db
+        .into(db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            key: prefsWeekStartKey,
+            value: 'sun',
+          ),
+        );
+
+    testWidgets('habit form: the Custom day row starts on Sunday', (
+      tester,
+    ) async {
+      await seedSunWeekStart();
+      await pumpApp(tester);
+      await openAddForm(tester);
+
+      await scrollTo(tester, find.byKey(const Key('habit-day-0')));
+      // Keys are weekday bits (Mon=0..Sun=6); Sunday is habit-day-6.
+      final sunday = tester.getTopLeft(
+        find.byKey(const Key('habit-day-6')),
+      );
+      final monday = tester.getTopLeft(
+        find.byKey(const Key('habit-day-0')),
+      );
+      final tuesday = tester.getTopLeft(
+        find.byKey(const Key('habit-day-1')),
+      );
+      expect(sunday.dx, lessThan(monday.dx));
+      expect(monday.dx, lessThan(tuesday.dx));
+      await disposeApp(tester);
+    });
+
+    testWidgets('habit detail: calendar columns start on Sunday', (
+      tester,
+    ) async {
+      await seedHabit(name: 'Read');
+      await seedSunWeekStart();
+      await pumpApp(tester);
+      await openDetail(tester, 'Read');
+
+      // March 2026 opens on a Sunday: under a Sunday start it sits in the
+      // first row's leftmost column, beside the Monday the 2nd.
+      await scrollPageTo(tester, find.byKey(const Key('cal-2026-03-01')));
+      final sunday = tester.getTopLeft(
+        find.byKey(const Key('cal-2026-03-01')),
+      );
+      final monday = tester.getTopLeft(
+        find.byKey(const Key('cal-2026-03-02')),
+      );
+      final nextSunday = tester.getTopLeft(
+        find.byKey(const Key('cal-2026-03-08')),
+      );
+      expect((sunday.dy - monday.dy).abs(), lessThan(1));
+      expect(sunday.dx, lessThan(monday.dx));
+      // The following Sunday opens the second row.
+      expect(nextSunday.dy, greaterThan(sunday.dy));
       await disposeApp(tester);
     });
   });

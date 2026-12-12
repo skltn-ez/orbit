@@ -9,6 +9,7 @@ library;
 
 import '../../../core/money/paisa.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/time/week_start.dart' show startOfWeekKey;
 import '../../fuel/engine/fuel_engine.dart'
     show
         FoodEntryInfo,
@@ -17,7 +18,7 @@ import '../../fuel/engine/fuel_engine.dart'
         onTargetDays,
         weightChangeGrams;
 import '../../habits/engine/habit_engine.dart'
-    show HabitInfo, addDays, habitCompletionCounts, habitStrength, mondayOfWeek;
+    show HabitInfo, addDays, habitCompletionCounts, habitStrength;
 import '../../plan/engine/plan_engine.dart'
     show PlanEventInfo, PlanItemInfo, PlanKind, occurrencesForDay;
 import '../../wallet/engine/wallet_engine.dart'
@@ -35,7 +36,7 @@ export '../../wallet/engine/wallet_engine.dart' show BudgetState, BudgetUsage;
 
 /// Which window the cards summarise.
 enum InsightsPeriod {
-  /// This week: Monday .. today (one day on a Monday).
+  /// This week: the Week starts day .. today (one day on that weekday).
   week,
 
   /// The last 30 days: today-29 .. today.
@@ -75,11 +76,17 @@ class InsightsRange {
 
 /// The period's range for [today].
 ///
-/// A week is Monday-start and cut at today, so on a Monday it is a one-day
-/// period and on a Sunday the full seven days. 30 days is a rolling window.
-InsightsRange insightsRange(InsightsPeriod period, String today) {
+/// A week starts on [firstWeekday] (`DateTime.weekday`, Mon=1 default — the
+/// "Week starts" preference) and is cut at today, so on that weekday it is a
+/// one-day period and on the last weekday the full seven days. 30 days is a
+/// rolling window.
+InsightsRange insightsRange(
+  InsightsPeriod period,
+  String today, {
+  int firstWeekday = 1,
+}) {
   final fromDay = switch (period) {
-    InsightsPeriod.week => mondayOfWeek(today),
+    InsightsPeriod.week => startOfWeekKey(today, firstWeekday),
     InsightsPeriod.thirtyDays => addDays(today, -29),
   };
   return InsightsRange(
@@ -306,9 +313,14 @@ const int insightsExamHorizonDays = 90;
 // Public API
 // ---------------------------------------------------------------------------
 
-/// Builds the period summary from [input] for [period].
-InsightsSnapshot computeInsights(InsightsInput input, InsightsPeriod period) {
-  final range = insightsRange(period, input.today);
+/// Builds the period summary from [input] for [period]. [firstWeekday] is
+/// the Week starts choice (Mon=1 default).
+InsightsSnapshot computeInsights(
+  InsightsInput input,
+  InsightsPeriod period, {
+  int firstWeekday = 1,
+}) {
+  final range = insightsRange(period, input.today, firstWeekday: firstWeekday);
   return InsightsSnapshot(
     range: range,
     habits: _habits(input, range),
