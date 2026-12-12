@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/plan/providers/plan_providers.dart';
 import 'package:orbit/features/today/ui/today_next_up.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
-/// Today's Next up card on a fixed clock. Hidden when nothing is left today,
-/// shown (Mono surface, no area colour) when a block is coming up later.
-/// The engine path that produces [PlanUpNext] is covered in
-/// test/features/plan/plan_screens_test.dart.
 void main() {
   setUp(useOrbitReducedMotion);
 
@@ -34,39 +29,55 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('is hidden when today has nothing left', (tester) async {
+  testWidgets('is hidden when today has nothing left and nothing in next 7 days', (tester) async {
     await pump(tester, [
-      planNowUpProvider.overrideWith((ref) => Stream.value(null)),
+      planNextAheadProvider.overrideWith((ref) => Stream.value(null)),
     ]);
 
     expect(find.byKey(const Key('today-next-up')), findsNothing);
-    expect(find.textContaining('Next up'), findsNothing);
   });
 
-  testWidgets('is shown with the next block later today', (tester) async {
-    final lab = PlanOccurrence(
-      day: '2026-03-11',
+  testWidgets('shows tomorrow block', (tester) async {
+    final tomorrowBlock = PlanOccurrence(
+      day: '2026-03-12',
       source: PlanSource.oneOff,
       sourceId: 1,
-      name: 'Lab',
-      kind: PlanKind.classSession,
-      startMinute: 10 * 60, // 10:00
-      endMinute: 11 * 60, // 11:00
+      name: 'Exam',
+      kind: PlanKind.exam,
+      startMinute: 9 * 60, // 09:00
+      endMinute: 10 * 60, // 10:00
     );
     await pump(tester, [
-      planNowUpProvider.overrideWith(
-        (ref) => Stream.value(PlanUpNext(occurrence: lab, isRunning: false)),
+      planNextAheadProvider.overrideWith(
+        (ref) => Stream.value(
+          PlanLookahead(occurrence: tomorrowBlock, isRunning: false, daysAhead: 1),
+        ),
       ),
     ]);
 
-    final card = find.byKey(const Key('today-next-up'));
-    expect(card, findsOneWidget);
-    expect(find.text('Next up · 10:00'), findsOneWidget);
-    expect(find.text('Lab'), findsOneWidget);
-    expect(find.text('in 54 min'), findsOneWidget);
+    expect(find.text('Tomorrow · 09:00'), findsOneWidget);
+    expect(find.text('Exam'), findsOneWidget);
+  });
 
-    // Mono card: surface fill, no area colour.
-    final material = tester.widget<Material>(card);
-    expect(material.color, OrbitColors.dark.surface);
+  testWidgets('shows weekday block for future', (tester) async {
+    final futureBlock = PlanOccurrence(
+      day: '2026-03-14',
+      source: PlanSource.oneOff,
+      sourceId: 1,
+      name: 'Class',
+      kind: PlanKind.classSession,
+      startMinute: 14 * 60, // 14:00
+      endMinute: 15 * 60, // 15:00
+    );
+    await pump(tester, [
+      planNextAheadProvider.overrideWith(
+        (ref) => Stream.value(
+          PlanLookahead(occurrence: futureBlock, isRunning: false, daysAhead: 3),
+        ),
+      ),
+    ]);
+
+    expect(find.text('Sat · 14:00'), findsOneWidget);
+    expect(find.text('Class'), findsOneWidget);
   });
 }

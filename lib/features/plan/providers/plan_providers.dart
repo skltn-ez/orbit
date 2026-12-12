@@ -250,6 +250,60 @@ final planNowUpProvider = StreamProvider<PlanUpNext?>((ref) {
   });
 });
 
+/// A occurrence (today or in the future) for "Next up" lookahead.
+class PlanLookahead {
+  const PlanLookahead({
+    required this.occurrence,
+    required this.isRunning,
+    required this.daysAhead,
+  });
+
+  final PlanOccurrence occurrence;
+  final bool isRunning;
+
+  /// 0 = today, 1 = tomorrow, …
+  final int daysAhead;
+}
+
+/// The running block, or the next one today, or the first one in the next 7
+/// days.
+final planNextAheadProvider = StreamProvider<PlanLookahead?>((ref) {
+  final repo = ref.watch(planRepositoryProvider);
+  final ticks = minuteTicks(ref.watch(clockProvider));
+  final today = ref.watch(planTodayProvider);
+
+  return _combineLatest(_allPlanData(repo), ticks, (data, now) {
+    final wall = orbitNow(now);
+    final minuteOfDay = minutesOfDayOf(wall.hour, wall.minute);
+
+    // 1. Try today
+    final todayUp = currentOrNextUp(data.$1, data.$2, today, minuteOfDay);
+    if (todayUp != null) {
+      return PlanLookahead(
+        occurrence: todayUp.occurrence,
+        isRunning: todayUp.isRunning,
+        daysAhead: 0,
+      );
+    }
+
+    // 2. Try the next 7 days
+    for (var i = 1; i <= 7; i++) {
+      final day = addDays(today, i);
+      final occurrences = occurrencesForDay(data.$1, data.$2, day);
+      if (occurrences.isNotEmpty) {
+        // The first occurrence of the day
+        return PlanLookahead(
+          occurrence: occurrences.first,
+          isRunning: false,
+          daysAhead: i,
+        );
+      }
+    }
+
+    return null;
+  });
+});
+
 /// An exam-kind occurrence within the next [upcomingExamWindowDays] days.
 class UpcomingExam {
   const UpcomingExam({required this.occurrence, required this.daysAhead});

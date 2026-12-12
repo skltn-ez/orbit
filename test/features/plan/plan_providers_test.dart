@@ -362,6 +362,122 @@ void main() {
     expect(container.read(planEventsProvider).value!.single.name, 'Exam');
   });
 
+  group('planNextAheadProvider', () {
+    test('running block still shows as running today', () async {
+      await plan.addItem(
+        name: 'Morning Block',
+        kind: 'class',
+        weekdayMask: 4, // Wednesday
+        startMinute: 0, // 00:00-01:00, running at 00:01
+        endMinute: 60,
+      );
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      final ahead = container.read(planNextAheadProvider).value!;
+      expect(ahead.occurrence.name, 'Morning Block');
+      expect(ahead.isRunning, isTrue);
+      expect(ahead.daysAhead, 0);
+    });
+
+    test('item today wins over tomorrow', () async {
+      await plan.addEvent(
+        name: 'Evening Class',
+        kind: 'class',
+        day: today,
+        startMinute: 600,
+        endMinute: 660,
+      );
+      await plan.addEvent(
+        name: 'Tomorrow Exam',
+        kind: 'exam',
+        day: '2026-03-12',
+        startMinute: 540,
+        endMinute: 600,
+      );
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      final ahead = container.read(planNextAheadProvider).value!;
+      expect(ahead.occurrence.name, 'Evening Class');
+      expect(ahead.daysAhead, 0);
+    });
+
+    test('one-off exam tomorrow shows when nothing left today', () async {
+      await plan.addEvent(
+        name: 'Tomorrow Exam',
+        kind: 'exam',
+        day: '2026-03-12',
+        startMinute: 540,
+        endMinute: 600,
+      );
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      final ahead = container.read(planNextAheadProvider).value!;
+      expect(ahead.occurrence.name, 'Tomorrow Exam');
+      expect(ahead.daysAhead, 1);
+      expect(ahead.isRunning, isFalse);
+    });
+
+    test('weekly class in 3 days shows when nothing sooner', () async {
+      // Today is Wednesday 2026-03-11. 3 days ahead is Saturday 2026-03-14 (mask 32 = Saturday).
+      await plan.addItem(
+        name: 'Saturday Workshop',
+        kind: 'class',
+        weekdayMask: 32,
+        startMinute: 600,
+        endMinute: 660,
+      );
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      final ahead = container.read(planNextAheadProvider).value!;
+      expect(ahead.occurrence.name, 'Saturday Workshop');
+      expect(ahead.daysAhead, 3);
+    });
+
+    test('item 8 days ahead is not returned', () async {
+      // 8 days ahead is Thursday 2026-03-19
+      await plan.addEvent(
+        name: 'Far Event',
+        kind: 'other',
+        day: '2026-03-19',
+        startMinute: 600,
+        endMinute: 660,
+      );
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(container.read(planNextAheadProvider).value, isNull);
+    });
+
+    test('nothing in 7 days returns null', () async {
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(container.read(planNextAheadProvider).value, isNull);
+    });
+
+    test('item 7 days ahead is returned', () async {
+      // 7 days ahead is Wednesday 2026-03-18
+      await plan.addEvent(
+        name: 'Next Week Event',
+        kind: 'other',
+        day: '2026-03-18',
+        startMinute: 600,
+        endMinute: 660,
+      );
+      final sub = container.listen(planNextAheadProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      final ahead = container.read(planNextAheadProvider).value!;
+      expect(ahead.occurrence.name, 'Next Week Event');
+      expect(ahead.daysAhead, 7);
+    });
+  });
+
+
   testWidgets('the day view rolls to the new day at midnight', (tester) async {
     // 23:59 NPT on Wed 2026-03-11.
     var now = DateTime.utc(2026, 3, 11, 18, 14);
