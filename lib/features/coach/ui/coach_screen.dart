@@ -187,35 +187,68 @@ class _NoKeyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
+    final radius = context.orbitRadius;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.all(space.space5),
         child: OrbitCard(
           key: const Key('coach-no-key'),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.sparkles, color: colors.habit, size: 32),
+              Container(
+                width: 56,
+                height: 56,
+                decoration: ShapeDecoration(
+                  color: colors.surface2,
+                  shape: orbitShape(radius.hero),
+                ),
+                child: Icon(
+                  LucideIcons.keyRound,
+                  color: colors.ink,
+                  size: 26,
+                ),
+              ),
               SizedBox(height: space.space3),
               Text(
-                'Coach needs an OpenRouter key',
-                style: text.rowTitle.copyWith(color: colors.ink),
+                'Coach needs a key',
+                style: text.sheetTitle.copyWith(color: colors.ink),
                 textAlign: TextAlign.center,
               ),
               SizedBox(height: space.space2),
-              Text(
-                'Add your key in Settings → Coach. It is stored in the '
-                'phone\'s encrypted storage and never leaves it except as '
-                'the request signature.',
-                style: text.body.copyWith(color: colors.muted),
-                textAlign: TextAlign.center,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 290),
+                child: Text(
+                  'Add your OpenRouter key in Settings. It stays in this '
+                  "phone's secure storage and is never backed up.",
+                  style: text.body.copyWith(color: colors.text2),
+                  textAlign: TextAlign.center,
+                ),
               ),
               SizedBox(height: space.space4),
-              FilledButton.icon(
+              FilledButton(
                 key: const Key('coach-no-key-settings'),
                 onPressed: () => context.push('/settings/coach'),
-                icon: const Icon(LucideIcons.settings, size: 18),
-                label: const Text('Open Coach settings'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.accent,
+                  foregroundColor: colors.onAccent,
+                  minimumSize: const Size(0, OrbitSizes.controlHeight),
+                  padding: EdgeInsets.symmetric(horizontal: space.space5),
+                  shape: orbitShape(radius.hero),
+                ),
+                child: Text(
+                  'Open Coach settings',
+                  style: text.bodyStrong.copyWith(
+                    color: colors.onAccent,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              SizedBox(height: space.space2),
+              Text(
+                'Insights work fine without it.',
+                style: text.caption.copyWith(color: colors.text3),
+                textAlign: TextAlign.center,
               ),
             ],
           ),
@@ -268,6 +301,7 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
     final chat = ref.watch(coachChatProvider);
     final messages = chat.messages;
     final sending = chat.status == CoachChatStatus.sending;
+    final showError = chat.error != null && !sending;
 
     _scrollToEndIfChanged(messages.length, chat.status);
 
@@ -287,10 +321,14 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
                     space.space4,
                     space.space3,
                   ),
-                  itemCount: messages.length + (sending ? 1 : 0),
+                  itemCount:
+                      messages.length + (sending ? 1 : 0) + (showError ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (sending && index == messages.length) {
                       return const _TypingDots();
+                    }
+                    if (showError && index == messages.length) {
+                      return _InlineError(error: chat.error!);
                     }
                     final message = messages[index];
                     if (message.isUser) {
@@ -305,7 +343,6 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
                   },
                 ),
         ),
-        if (chat.error != null) _ErrorBar(error: chat.error!),
         _Composer(
           controller: widget.input,
           sending: sending,
@@ -518,43 +555,102 @@ class _PrivacyNotice extends ConsumerWidget {
   }
 }
 
-class _ErrorBar extends ConsumerStatefulWidget {
-  const _ErrorBar({required this.error});
+/// Inline failure under the question: the question bubble is kept, Retry
+/// re-sends it, and the safe error category can be expanded.
+class _InlineError extends ConsumerStatefulWidget {
+  const _InlineError({required this.error});
 
   final CoachException error;
 
   @override
-  ConsumerState<_ErrorBar> createState() => _ErrorBarState();
+  ConsumerState<_InlineError> createState() => _InlineErrorState();
 }
 
-class _ErrorBarState extends ConsumerState<_ErrorBar> {
+class _InlineErrorState extends ConsumerState<_InlineError> {
   bool _showDetails = false;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
-    final text = context.orbitText;
+    final type = context.orbitText;
     final space = context.orbitSpace;
+    final radius = context.orbitRadius;
     final error = widget.error;
+    final offline = error is CoachOfflineException;
+    final sub = offline
+        ? "You're offline. Your question is kept."
+        : error.message;
+
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: space.space4,
-        vertical: space.space2,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  error.message,
-                  key: const Key('coach-error'),
-                  style: text.caption.copyWith(color: colors.alert),
+      padding: EdgeInsets.only(bottom: space.space3),
+      child: Container(
+        key: const Key('coach-error'),
+        padding: EdgeInsets.fromLTRB(
+          space.space3 + 4,
+          space.space3,
+          space.space3,
+          space.space3,
+        ),
+        decoration: ShapeDecoration(
+          color: colors.surface,
+          shape: orbitShape(radius.card),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(LucideIcons.wifiOff, size: 18, color: colors.alert),
+                SizedBox(width: space.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Couldn't reach Coach",
+                        style: type.labelS.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: space.space1 / 2),
+                      Text(
+                        sub,
+                        style: type.caption.copyWith(
+                          color: colors.text2,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (error.details != null)
+                SizedBox(width: space.space2),
                 TextButton(
+                  key: const Key('coach-retry'),
+                  onPressed: () =>
+                      ref.read(coachChatProvider.notifier).retry(),
+                  style: TextButton.styleFrom(
+                    backgroundColor: colors.accent,
+                    foregroundColor: colors.onAccent,
+                    minimumSize: const Size(0, 36),
+                    padding: EdgeInsets.symmetric(horizontal: space.space3 + 2),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: orbitShape(radius.chip),
+                  ),
+                  child: Text(
+                    'Retry',
+                    style: type.labelS.copyWith(
+                      color: colors.onAccent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (error.details != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
                   key: const Key('coach-error-details-toggle'),
                   onPressed: () =>
                       setState(() => _showDetails = !_showDetails),
@@ -565,30 +661,18 @@ class _ErrorBarState extends ConsumerState<_ErrorBar> {
                   ),
                   child: Text(
                     _showDetails ? 'Hide' : 'Details',
-                    style: text.caption.copyWith(color: colors.habit),
+                    style: type.caption.copyWith(color: colors.text2),
                   ),
                 ),
-              TextButton(
-                key: const Key('coach-retry'),
-                onPressed: () =>
-                    ref.read(coachChatProvider.notifier).retry(),
-                child: Text(
-                  'Retry',
-                  style: text.label.copyWith(color: colors.habit),
-                ),
               ),
-            ],
-          ),
-          if (_showDetails && error.details != null)
-            Padding(
-              padding: EdgeInsets.only(top: space.space1),
-              child: Text(
+            if (_showDetails && error.details != null)
+              Text(
                 error.details!,
                 key: const Key('coach-error-details'),
-                style: text.caption.copyWith(color: colors.muted),
+                style: type.caption.copyWith(color: colors.text3),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
