@@ -9,7 +9,6 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
-import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/update/update_checker.dart';
 import 'package:orbit/core/update/update_providers.dart';
