@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/haptics.dart';
 import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/theme/orbit_sizes.dart';
@@ -163,6 +167,11 @@ class _PlanDayStripState extends ConsumerState<PlanDayStrip> {
     }
   }
 
+  void _selectDay(String day) {
+    unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
+    widget.onSelect(day);
+  }
+
   @override
   Widget build(BuildContext context) {
     final rangeKey = '${widget.days.first}|${widget.days.last}';
@@ -190,7 +199,7 @@ class _PlanDayStripState extends ConsumerState<PlanDayStrip> {
                 selected: widget.days[i] == widget.selected,
                 isToday: widget.days[i] == widget.today,
                 hasItems: busy.contains(widget.days[i]),
-                onTap: () => widget.onSelect(widget.days[i]),
+                onTap: () => _selectDay(widget.days[i]),
               ),
             ],
           ],

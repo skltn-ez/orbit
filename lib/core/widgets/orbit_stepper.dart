@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../haptics.dart';
 import '../theme/orbit_sizes.dart';
 import '../theme/orbit_theme.dart';
 
@@ -14,7 +17,7 @@ import '../theme/orbit_theme.dart';
 /// tick a little sooner, floored at 70 ms) until the finger lifts. The
 /// caller owns clamping — the button never disables itself mid-repeat;
 /// pass [enabled] false to grey it out entirely.
-class OrbitStepButton extends StatefulWidget {
+class OrbitStepButton extends ConsumerStatefulWidget {
   const OrbitStepButton({
     required this.icon,
     required this.tooltip,
@@ -36,15 +39,17 @@ class OrbitStepButton extends StatefulWidget {
   final bool enabled;
 
   @override
-  State<OrbitStepButton> createState() => _OrbitStepButtonState();
+  ConsumerState<OrbitStepButton> createState() => _OrbitStepButtonState();
 }
 
-class _OrbitStepButtonState extends State<OrbitStepButton> {
+class _OrbitStepButtonState extends ConsumerState<OrbitStepButton> {
   Timer? _timer;
   int _ticks = 0;
 
   void _fire() {
-    if (widget.enabled) widget.onTap();
+    if (!widget.enabled) return;
+    unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
+    widget.onTap();
   }
 
   void _startRepeat() {
@@ -83,7 +88,7 @@ class _OrbitStepButtonState extends State<OrbitStepButton> {
       button: true,
       enabled: widget.enabled,
       label: widget.tooltip,
-      onTap: widget.enabled ? widget.onTap : null,
+      onTap: widget.enabled ? _fire : null,
       child: GestureDetector(
         // InkWell only exposes onLongPress/onLongPressUp, so the hold
         // recognizers live on a wrapper: a quick tap still resolves to the
@@ -96,7 +101,7 @@ class _OrbitStepButtonState extends State<OrbitStepButton> {
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: widget.enabled ? widget.onTap : null,
+            onTap: widget.enabled ? _fire : null,
             customBorder: const CircleBorder(),
             child: SizedBox(
               width: OrbitSizes.controlCompact,
