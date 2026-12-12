@@ -1017,9 +1017,9 @@ void main() {
       await openAddSheet(tester);
 
       await tapCategory(tester, 'Food');
-      await tester.ensureVisible(find.text('Switch to income'));
+      await tester.ensureVisible(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Switch to income'));
+      await tester.tap(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
@@ -1145,6 +1145,35 @@ void main() {
       expect(pill.center.dy, closeTo(title.center.dy, 1));
       expect(pill.left, greaterThan(title.right));
       expect(pill.right, lessThanOrEqualTo(close.left));
+      await disposeApp(tester);
+    });
+
+    testWidgets('switch pill is an icon-only 44 px square with a tooltip', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      expect(
+        tester.getSize(find.byKey(const Key('txn-switch-kind'))),
+        const Size(44, 44),
+      );
+      expect(find.byTooltip('Switch to income'), findsOneWidget);
+      expect(find.text('Switch to income'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('title stays on one line at 320 px and 1.3x text', (
+      tester,
+    ) async {
+      await pumpSheetAt(tester, const Size(320, 640), textScale: 1.3);
+
+      final title = tester.getSize(find.text('Add expense'));
+      final pill = tester.getSize(find.byKey(const Key('txn-switch-kind')));
+      // One line of title stays well under two lines' height.
+      expect(title.height, lessThan(pill.height * 1.5));
+      expect(tester.takeException(), null);
       await disposeApp(tester);
     });
 
@@ -1483,7 +1512,7 @@ void main() {
       await openAddSheet(tester);
 
       expect(find.text('Add expense'), findsOneWidget);
-      expect(find.text('Switch to income'), findsOneWidget);
+      expect(find.byTooltip('Switch to income'), findsOneWidget);
       expect(find.byIcon(LucideIcons.arrowUpRight), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsNothing);
@@ -1496,7 +1525,7 @@ void main() {
       await openAddSheet(tester, kind: 'Add income');
 
       expect(find.text('Add income'), findsOneWidget);
-      expect(find.text('Switch to expense'), findsOneWidget);
+      expect(find.byTooltip('Switch to expense'), findsOneWidget);
       expect(find.byIcon(LucideIcons.arrowDownLeft), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
@@ -1508,15 +1537,15 @@ void main() {
       await goToWallet(tester);
       await openAddSheet(tester);
 
-      await tester.tap(find.text('Switch to income'));
+      await tester.tap(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
 
       expect(find.text('Add income'), findsOneWidget);
-      expect(find.text('Switch to expense'), findsOneWidget);
+      expect(find.byTooltip('Switch to expense'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
 
-      await tester.tap(find.text('Switch to expense'));
+      await tester.tap(find.byTooltip('Switch to expense'));
       await tester.pumpAndSettle();
 
       expect(find.text('Add expense'), findsOneWidget);
@@ -1640,9 +1669,9 @@ void main() {
 
       await typeAmount(tester, '500');
       await tester.pump();
-      await tester.ensureVisible(find.text('Switch to income'));
+      await tester.ensureVisible(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Switch to income'));
+      await tester.tap(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
 
       expect(amountText(tester), 'Rs 500');

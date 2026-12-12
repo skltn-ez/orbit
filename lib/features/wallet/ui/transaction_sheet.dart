@@ -332,10 +332,19 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                           ),
                           SizedBox(width: space.space3),
                         ],
+                        // One line: shrinks to fit instead of wrapping.
                         Expanded(
-                          child: Text(
-                            _title,
-                            style: text.sheetTitle.copyWith(color: colors.ink),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              _title,
+                              style: text.sheetTitle.copyWith(
+                                color: colors.ink,
+                              ),
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
                           ),
                         ),
                         SizedBox(width: space.space2),
@@ -357,15 +366,12 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                             ),
                           )
                         else
-                          Flexible(
-                            flex: 2,
-                            child: _SwitchKindButton(
-                              label: _kind == 'income'
-                                  ? 'Switch to expense'
-                                  : 'Switch to income',
-                              onPressed: () => _setKind(
-                                _kind == 'income' ? 'expense' : 'income',
-                              ),
+                          _SwitchKindButton(
+                            label: _kind == 'income'
+                                ? 'Switch to expense'
+                                : 'Switch to income',
+                            onPressed: () => _setKind(
+                              _kind == 'income' ? 'expense' : 'income',
                             ),
                           ),
                         SizedBox(width: space.space2),
@@ -1057,6 +1063,9 @@ class _DayPickerState extends ConsumerState<_DayPicker> {
   }
 }
 
+/// Icon-only swap button in the header row: a 44 px square with the swap
+/// arrows. The tooltip and semantics label carry "Switch to income" or
+/// "Switch to expense".
 class _SwitchKindButton extends StatelessWidget {
   const _SwitchKindButton({required this.label, required this.onPressed});
 
@@ -1066,45 +1075,28 @@ class _SwitchKindButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
     final radius = context.orbitRadius;
 
-    return Material(
-      color: colors.surface2,
-      shape: orbitShape(
-        radius.chip,
-        side: BorderSide(color: colors.line, width: OrbitSizes.fieldBorder),
-      ),
-      child: InkWell(
+    return SizedBox(
+      width: OrbitSizes.controlCompact,
+      height: OrbitSizes.controlCompact,
+      child: IconButton(
         key: const Key('txn-switch-kind'),
-        onTap: onPressed,
-        customBorder: orbitShape(radius.chip),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space3,
-            vertical: space.space2,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                LucideIcons.arrowLeftRight,
-                size: OrbitSizes.iconSmall,
-                color: colors.text2,
-              ),
-              SizedBox(width: space.space2),
-              Flexible(
-                child: Text(
-                  label,
-                  style: text.label.copyWith(color: colors.ink),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+        tooltip: label,
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          backgroundColor: colors.surface2,
+          shape: orbitShape(
+            radius.chip,
+            side: BorderSide(color: colors.line, width: OrbitSizes.fieldBorder),
           ),
         ),
+        icon: Icon(
+          LucideIcons.arrowLeftRight,
+          size: OrbitSizes.iconMedium,
+          color: colors.text2,
+        ),
+        onPressed: onPressed,
       ),
     );
   }
