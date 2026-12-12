@@ -76,7 +76,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Add food'), findsOneWidget);
+    expect(find.text('Log food'), findsOneWidget);
   }
 
   Future<void> fillAndSave(
@@ -86,7 +86,7 @@ void main() {
   }) async {
     await tester.enterText(find.byKey(const Key('food-name')), name);
     await tester.enterText(find.byKey(const Key('food-kcal')), kcal);
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Add to dinner'));
     await tester.pumpAndSettle();
   }
 
@@ -140,9 +140,9 @@ void main() {
       await fillAndSave(tester, name: 'Poha', kcal: '350');
 
       await openAddSheet(tester);
-      await tester.tap(find.textContaining('Poha · 350'));
+      await tester.tap(find.textContaining('Poha'));
       await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Add to dinner'));
       await tester.pumpAndSettle();
 
       final entries = await db.select(db.foodEntries).get();
@@ -199,10 +199,10 @@ void main() {
       await openAddSheet(tester);
       await tester.enterText(find.byKey(const Key('food-name')), 'X');
       await tester.enterText(find.byKey(const Key('food-kcal')), '99999');
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Add to dinner'));
       await tester.pumpAndSettle();
       expect(find.textContaining('1–5000'), findsOneWidget);
-      expect(find.text('Add food'), findsOneWidget); // sheet still open
+      expect(find.text('Log food'), findsOneWidget); // sheet still open
       await disposeApp(tester);
     });
   });
@@ -259,7 +259,7 @@ void main() {
       await revealMeals(tester);
       await tester.tap(find.text('Add dinner'));
       await tester.pumpAndSettle();
-      expect(find.text('Add food'), findsOneWidget);
+      expect(find.text('Log food'), findsOneWidget);
       await disposeApp(tester);
     });
 
