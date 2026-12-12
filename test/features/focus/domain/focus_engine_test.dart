@@ -14,51 +14,83 @@ void main() {
     currentTime = currentTime.add(duration);
   }
 
-  group('FocusEngine', () {
-    test('elapsed time logic when running', () {
+  int ms(int minutes) => minutes * 60 * 1000;
+
+  group('FocusEngine elapsed/pause', () {
+    test('elapsed time while running', () {
       final session = ActiveFocusSession(
         mode: FocusMode.timer,
         startedAt: currentTime.millisecondsSinceEpoch,
       );
 
       advance(const Duration(minutes: 5));
-      expect(engine.getElapsedMs(session), 5 * 60 * 1000);
+      expect(engine.getElapsedMs(session), ms(5));
+      expect(engine.getRemainingMs(session), isNull);
     });
 
-    test('pause and resume logic', () {
-      final start = currentTime.millisecondsSinceEpoch;
-      var session = ActiveFocusSession(
-        mode: FocusMode.timer,
-        startedAt: start,
-      );
-
-      advance(const Duration(minutes: 5));
-      session = engine.pause(session);
-
-      advance(const Duration(minutes: 5));
-      expect(engine.getElapsedMs(session), 5 * 60 * 1000);
-
-      session = engine.resume(session);
-      advance(const Duration(minutes: 5));
-
-      expect(engine.getElapsedMs(session), 10 * 60 * 1000);
-    });
-
-    test('timer mode completion logic', () {
+    test('pause freezes elapsed, resume excludes paused time', () {
       final session = ActiveFocusSession(
         mode: FocusMode.timer,
         plannedMin: 25,
         startedAt: currentTime.millisecondsSinceEpoch,
       );
 
-      expect(engine.isCompleted(session), false);
+      advance(const Duration(minutes: 5));
+      final paused = engine.pause(session);
+      expect(paused.pausedAt, currentTime.millisecondsSinceEpoch);
+
+      advance(const Duration(minutes: 30));
+      expect(engine.getElapsedMs(paused), ms(5));
+      expect(engine.isBlockComplete(paused), false);
+
+      final resumed = engine.resume(paused);
+      expect(resumed.pausedAt, isNull);
+      expect(resumed.pausedTotalMs, ms(30));
+
+      advance(const Duration(minutes: 5));
+      expect(engine.getElapsedMs(resumed), ms(10));
+      expect(engine.getRemainingMs(resumed), ms(15));
+    });
+
+    test('pause is idempotent and resume without pause is a no-op', () {
+      final session = ActiveFocusSession(
+        mode: FocusMode.timer,
+        startedAt: currentTime.millisecondsSinceEpoch,
+      );
+      final paused = engine.pause(session);
+      expect(engine.pause(paused).pausedAt, paused.pausedAt);
+      expect(engine.resume(session).pausedTotalMs, 0);
+    });
+  });
+
+  group('completion rules', () {
+    test('timer completes only when planned time is reached', () {
+      final session = ActiveFocusSession(
+        mode: FocusMode.timer,
+        plannedMin: 25,
+        startedAt: currentTime.millisecondsSinceEpoch,
+      );
+
+      expect(engine.isBlockComplete(session), false);
       advance(const Duration(minutes: 24, seconds: 59));
+      expect(engine.isBlockComplete(session), false);
       expect(engine.isCompleted(session), false);
       advance(const Duration(seconds: 1));
+      expect(engine.isBlockComplete(session), true);
       expect(engine.isCompleted(session), true);
     });
 
-    test('flowtime mode completion logic (>= 1 min)', () {
+    test('timer without plannedMin never completes', () {
+      final session = ActiveFocusSession(
+        mode: FocusMode.timer,
+        startedAt: currentTime.millisecondsSinceEpoch,
+      );
+      advance(const Duration(hours: 3));
+      expect(engine.isBlockComplete(session), false);
+      expect(engine.isCompleted(session), false);
+    });
+
+    test('flowtime completes (flag) at >= 1 min but never auto-ends', () {
       final session = ActiveFocusSession(
         mode: FocusMode.flowtime,
         startedAt: currentTime.millisecondsSinceEpoch,
@@ -69,27 +101,114 @@ void main() {
       expect(engine.isCompleted(session), false);
       advance(const Duration(seconds: 1));
       expect(engine.isCompleted(session), true);
+      // Flowtime has no planned length: the block never "completes".
+      expect(engine.isBlockComplete(session), false);
+      expect(engine.getRemainingMs(session), isNull);
+      expect(engine.advance(session), same(session));
     });
 
-    test('pomodoro round increment', () {
+    test('paused time does not count toward completion', () {
       var session = ActiveFocusSession(
-        mode: FocusMode.pomodoro,
+        mode: FocusMode.timer,
         plannedMin: 25,
         startedAt: currentTime.millisecondsSinceEpoch,
-        round: 1,
       );
+      advance(const Duration(minutes: 20));
+      session = engine.pause(session);
+      advance(const Duration(minutes: 20));
+      session = engine.resume(session);
+      advance(const Duration(minutes: 4, seconds: 59));
+      expect(engine.isCompleted(session), false);
+      advance(const Duration(seconds: 1));
+      expect(engine.isCompleted(session), true);
+    });
+  });
 
+  group('pomodoro rounds', () {
+    ActiveFocusSession pomodoro({int round = 1, FocusPhase phase = FocusPhase.focus}) {
+      return ActiveFocusSession(
+        mode: FocusMode.pomodoro,
+        plannedMin: 25,
+        breakMin: 5,
+        rounds: 4,
+        round: round,
+        phase: phase,
+        startedAt: currentTime.millisecondsSinceEpoch,
+      );
+    }
+
+    test('focus block completes after plannedMin, then a break starts', () {
+      var session = pomodoro();
       advance(const Duration(minutes: 25));
+
+      expect(engine.isBlockComplete(session), true);
       expect(engine.isCompleted(session), true);
 
-      session = engine.startNextRound(session);
-      expect(session.round, 2);
-      expect(session.startedAt, currentTime.millisecondsSinceEpoch);
-      expect(session.pausedAt, null);
-      expect(session.pausedTotalMs, 0);
+      final next = engine.advance(session);
+      expect(next, isNotNull);
+      expect(next!.phase, FocusPhase.breakTime);
+      expect(next.round, 2); // upcoming focus round
+      expect(next.startedAt, currentTime.millisecondsSinceEpoch);
+      expect(next.pausedAt, isNull);
+      expect(next.pausedTotalMs, 0);
+      // The break plans 5 minutes, not the 25-minute focus length.
+      expect(engine.getBlockPlannedMs(next), ms(5));
     });
 
-    test('JSON serialization / kill-and-restore', () {
+    test('break completes into the next focus round', () {
+      var session = pomodoro(phase: FocusPhase.breakTime, round: 2);
+      advance(const Duration(minutes: 5));
+
+      expect(engine.isBlockComplete(session), true);
+      final next = engine.advance(session);
+      expect(next!.phase, FocusPhase.focus);
+      expect(next.round, 2);
+      expect(engine.getBlockPlannedMs(next), ms(25));
+    });
+
+    test('advance is a no-op before the block completes', () {
+      final session = pomodoro();
+      advance(const Duration(minutes: 10));
+      expect(engine.advance(session), same(session));
+    });
+
+    test('session ends after the last focus round — no trailing break', () {
+      final session = pomodoro(round: 4);
+      advance(const Duration(minutes: 25));
+      expect(engine.advance(session), isNull);
+    });
+
+    test('full 4-round cycle produces 4 focus blocks and 3 breaks', () {
+      var session = pomodoro();
+      final focusBlocks = <ActiveFocusSession>[];
+      final breaks = <ActiveFocusSession>[];
+
+      for (var i = 0; i < 10; i++) {
+        // Run until the current block completes, then advance.
+        final plannedMin = session.phase == FocusPhase.focus
+            ? session.plannedMin!
+            : session.breakMin;
+        advance(Duration(minutes: plannedMin));
+        if (!engine.isBlockComplete(session)) break;
+        final next = engine.advance(session);
+        if (session.phase == FocusPhase.focus) {
+          focusBlocks.add(session);
+        } else {
+          breaks.add(session);
+        }
+        if (next == null) break;
+        session = next;
+      }
+
+      expect(focusBlocks.length, 4);
+      expect(breaks.length, 3);
+      expect(session.phase, FocusPhase.focus);
+      expect(session.round, 4);
+    });
+  });
+
+  group('JSON round-trip', () {
+    test('serializes every field including pomodoro phase', () {
       final session = ActiveFocusSession(
         mode: FocusMode.pomodoro,
         plannedMin: 25,
@@ -98,10 +217,12 @@ void main() {
         pausedAt: currentTime.millisecondsSinceEpoch + 1000,
         pausedTotalMs: 500,
         round: 3,
+        phase: FocusPhase.breakTime,
+        breakMin: 5,
+        rounds: 4,
       );
 
-      final json = session.toJson();
-      final restored = ActiveFocusSession.fromJson(json);
+      final restored = ActiveFocusSession.fromJson(session.toJson());
 
       expect(restored.mode, FocusMode.pomodoro);
       expect(restored.plannedMin, 25);
@@ -110,6 +231,25 @@ void main() {
       expect(restored.pausedAt, session.pausedAt);
       expect(restored.pausedTotalMs, 500);
       expect(restored.round, 3);
+      expect(restored.phase, FocusPhase.breakTime);
+      expect(restored.breakMin, 5);
+      expect(restored.rounds, 4);
+    });
+
+    test('old JSON without phase/rounds fields restores as round 1 focus', () {
+      final restored = ActiveFocusSession.fromJson({
+        'mode': 'timer',
+        'plannedMin': 15,
+        'habitId': null,
+        'startedAt': 1000,
+        'pausedAt': null,
+        'pausedTotalMs': 0,
+        'round': 1,
+      });
+
+      expect(restored.phase, FocusPhase.focus);
+      expect(restored.breakMin, 5);
+      expect(restored.rounds, 4);
     });
   });
 }
