@@ -6,6 +6,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
+import '../../../core/theme/orbit_sizes.dart';
+import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
@@ -504,8 +506,8 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
             // Drag handle.
             Center(
               child: Container(
-                width: 40,
-                height: 4,
+                width: OrbitSizes.sheetHandleWidth,
+                height: OrbitSizes.sheetHandleHeight,
                 margin: EdgeInsets.only(
                   top: space.space3,
                   bottom: space.space1,
@@ -540,7 +542,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
 
             if (widget.loading)
               const Padding(
-                padding: EdgeInsets.all(32),
+                padding: EdgeInsets.all(OrbitSizes.loadingInset),
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (widget.loadError != null)
@@ -795,7 +797,10 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
             Container(
               decoration: BoxDecoration(
                 border: Border(
-                  top: BorderSide(color: colors.hairline, width: 1),
+                  top: BorderSide(
+                    color: colors.hairline,
+                    width: OrbitSizes.hairline,
+                  ),
                 ),
               ),
               padding: EdgeInsets.fromLTRB(
@@ -843,20 +848,26 @@ InputDecoration _sheetInputDecoration(
     filled: true,
     fillColor: colors.surface2,
     isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    contentPadding: EdgeInsets.symmetric(
+      horizontal: OrbitSpace.standard.space4,
+      vertical: OrbitSizes.fieldPaddingVertical,
+    ),
     counterStyle: text.caption.copyWith(color: colors.text3),
     counterText: '',
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius.card),
-      borderSide: BorderSide(color: colors.line, width: 1.5),
+      borderSide: BorderSide(color: colors.line, width: OrbitSizes.fieldBorder),
     ),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius.card),
-      borderSide: BorderSide(color: colors.line, width: 1.5),
+      borderSide: BorderSide(color: colors.line, width: OrbitSizes.fieldBorder),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius.card),
-      borderSide: BorderSide(color: colors.habit, width: 1.5),
+      borderSide: BorderSide(
+        color: colors.habit,
+        width: OrbitSizes.fieldBorder,
+      ),
     ),
   );
 }
@@ -894,7 +905,9 @@ class _IconTile extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Center(child: Icon(icon, size: 20, color: color)),
+          child: Center(
+            child: Icon(icon, size: OrbitSizes.iconLarge, color: color),
+          ),
         ),
       ),
     );
@@ -933,7 +946,7 @@ class _DayCell extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            height: 44,
+            height: OrbitSizes.controlCompact,
             child: Center(
               child: Text(
                 label,
@@ -990,7 +1003,7 @@ class _WeeklyStepper extends StatelessWidget {
             onTap: count <= 1 ? null : () => onChanged(count - 1),
           ),
           SizedBox(
-            width: 28,
+            width: OrbitSizes.stepperValueWidth,
             child: Center(
               child: Text(
                 '$count',
@@ -1036,12 +1049,12 @@ class _StepperButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: 40,
-            height: 40,
+            width: OrbitSizes.controlSmall,
+            height: OrbitSizes.controlSmall,
             child: Center(
               child: Icon(
                 icon,
-                size: 18,
+                size: OrbitSizes.iconMedium,
                 color: onTap == null ? colors.disabled : colors.ink,
               ),
             ),
@@ -1153,7 +1166,7 @@ class _StepIcon extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       icon: Icon(
         icon,
-        size: 16,
+        size: OrbitSizes.iconSmall,
         color: !enabled ? colors.disabled : (color ?? colors.muted),
       ),
       onPressed: enabled ? onTap : null,
@@ -1181,13 +1194,13 @@ class _AddStepButton extends StatelessWidget {
         color: Colors.transparent,
         shape: orbitShape(
           radius.card,
-          side: BorderSide(color: colors.line, width: 1.5),
+          side: BorderSide(color: colors.line, width: OrbitSizes.fieldBorder),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: enabled ? onTap : null,
           child: SizedBox(
-            height: 40,
+            height: OrbitSizes.controlSmall,
             child: Center(
               child: Text(
                 '+ Add step',
@@ -1228,7 +1241,7 @@ class _SheetActionButton extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
-          height: 44,
+          height: OrbitSizes.controlCompact,
           child: Center(
             child: Text(label, style: text.label.copyWith(color: color)),
           ),
@@ -1265,9 +1278,9 @@ class _SheetIconButton extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 18, color: colors.ink),
+            width: OrbitSizes.controlCompact,
+            height: OrbitSizes.controlCompact,
+            child: Icon(icon, size: OrbitSizes.iconMedium, color: colors.ink),
           ),
         ),
       ),
@@ -1304,7 +1317,7 @@ class _SheetCta extends StatelessWidget {
         child: InkWell(
           onTap: enabled ? onTap : null,
           child: SizedBox(
-            height: 52,
+            height: OrbitSizes.controlTall,
             child: Center(
               child: Text(
                 label,
