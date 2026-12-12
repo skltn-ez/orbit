@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/haptics.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/time/kathmandu_day.dart';
@@ -159,7 +160,12 @@ class TodayHabitCard extends ConsumerWidget {
         color: colors.surface,
         shape: orbitShape(radius.card),
       ),
-      padding: EdgeInsets.all(space.space4),
+      padding: EdgeInsets.fromLTRB(
+        space.space4,
+        space.space4,
+        space.space4,
+        row != null ? OrbitSizes.habitCardBottomPadding : space.space4,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -259,7 +265,7 @@ class TodayHabitCard extends ConsumerWidget {
             ],
           ),
           if (row != null) ...[
-            SizedBox(height: space.space3),
+            const SizedBox(height: OrbitSizes.habitStripGap),
             DashStrip(
               states: row!.states,
               todayIndex: row!.todayIndex,
