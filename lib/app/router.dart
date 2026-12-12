@@ -17,6 +17,7 @@ import '../features/insights/ui/insights_screen.dart';
 import '../features/notes/ui/note_editor_screen.dart';
 import '../features/notes/ui/notes_screen.dart';
 import '../features/appearance/ui/appearance_screen.dart';
+import '../features/plan/ui/plan_manage_screen.dart';
 import '../features/plan/ui/plan_screen.dart';
 import '../features/settings/ui/about_screen.dart';
 import '../features/settings/ui/preferences_screen.dart';
@@ -122,6 +123,14 @@ GoRouter buildOrbitRouter() => GoRouter(
         child: NoteEditorScreen(
           noteId: int.parse(state.pathParameters['id']!),
         ),
+      ),
+    ),
+    GoRoute(
+      path: '/plan/manage',
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const PlanManageScreen(),
       ),
     ),
     GoRoute(

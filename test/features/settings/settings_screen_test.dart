@@ -108,8 +108,8 @@ void main() {
         builder: (context, state) => const RouteStub('habits'),
       ),
       GoRoute(
-        path: '/plan',
-        builder: (context, state) => const RouteStub('plan'),
+        path: '/plan/manage',
+        builder: (context, state) => const RouteStub('plan-manage'),
       ),
       GoRoute(
         path: '/wallet/manage',
@@ -286,8 +286,8 @@ void main() {
     await expectRoute(tester, 'Habits', 'habits');
   });
 
-  testWidgets('Plan switches to the plan tab', (tester) async {
-    await expectRoute(tester, 'Plan', 'plan');
+  testWidgets('Plan opens the plan manage screen', (tester) async {
+    await expectRoute(tester, 'Plan', 'plan-manage');
   });
 
   testWidgets('Wallet opens wallet manage', (tester) async {
