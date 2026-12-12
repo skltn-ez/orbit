@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/haptics.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_sheet.dart';
@@ -50,7 +51,7 @@ class StepsSheet extends ConsumerWidget {
     );
     final target = habit.target ?? 0;
     if (target > 0 && !wasDone && count >= target) {
-      await HapticFeedback.lightImpact();
+      await orbitHaptic(ref, HapticFeedback.lightImpact);
     }
     // Nothing else to do: the step streams repaint the sheet.
   }

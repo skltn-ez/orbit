@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/haptics.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_theme.dart';
@@ -97,7 +98,7 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
     // The tick's haptic fires on the not-done -> done edge only;
     // _clear (undo) never vibrates.
     if (!wasDone && _doneOn(value)) {
-      await HapticFeedback.lightImpact();
+      await orbitHaptic(ref, HapticFeedback.lightImpact);
     }
     if (mounted) Navigator.of(context).pop();
   }

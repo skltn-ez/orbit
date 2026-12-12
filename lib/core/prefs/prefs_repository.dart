@@ -1,0 +1,47 @@
+import '../../features/settings/data/settings_repository.dart';
+
+/// `app_settings` keys for the Preferences flags
+/// (docs/redesign/REDESIGN-SPEC.md §4). Values are stored as '1'/'0'; an
+/// absent key — or anything that is not exactly '0' — means the flag's
+/// default, which lives in [PrefsState].
+///
+/// `update.enabled` is NOT here: the update checker already owns that key
+/// ('true'/'false') and the Preferences screen writes through
+/// `UpdateController.setEnabled`.
+const prefsHapticsKey = 'prefs.haptics';
+const prefsShrinkNavKey = 'prefs.shrinkNav';
+const prefsShowPausedKey = 'prefs.showPaused';
+const prefsOnlyTodayKey = 'prefs.onlyToday';
+const prefsViewSwitcherKey = 'prefs.viewSwitcher';
+
+/// Every Preferences flag key, in screen order.
+const prefsFlagKeys = <String>[
+  prefsHapticsKey,
+  prefsOnlyTodayKey,
+  prefsShowPausedKey,
+  prefsViewSwitcherKey,
+  prefsShrinkNavKey,
+];
+
+/// Typed '1'/'0' access to the Preferences flags on top of the shared
+/// `app_settings` key/value store. Because the flags are plain rows, a
+/// backup carries them for free.
+class PrefsRepository {
+  PrefsRepository(this._settings);
+
+  final SettingsRepository _settings;
+
+  /// The stored flag, or [fallback] when the key is absent or holds an
+  /// unexpected value.
+  Future<bool> get(String key, {required bool fallback}) async {
+    final raw = await _settings.get(key);
+    return switch (raw) {
+      '1' => true,
+      '0' => false,
+      _ => fallback,
+    };
+  }
+
+  Future<void> set(String key, bool value) =>
+      _settings.set(key, value ? '1' : '0');
+}

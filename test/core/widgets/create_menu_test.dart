@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:orbit/core/widgets/create_menu.dart';
@@ -40,6 +41,7 @@ void main() {
     bool animationsEnabled = false,
     int menuLabelOpens = 0,
     Size size = const Size(400, 800),
+    bool hapticsEnabled = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -76,6 +78,7 @@ void main() {
                     bottom: 86,
                     menuLabelOpens: menuLabelOpens,
                     onOpened: () => opened++,
+                    hapticsEnabled: hapticsEnabled,
                     rowItems: rowItems(),
                     columnItems: columnItems(),
                   ),
@@ -300,6 +303,29 @@ void main() {
     expect(tapped, ['Fuel']);
     expect(find.text('Fuel'), findsNothing);
     expect(tester.hasRunningAnimations, isFalse);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('hapticsEnabled false silences the open tick', (tester) async {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          calls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await pumpHost(tester, hapticsEnabled: false);
+    await open(tester);
+
+    expect(
+      calls.where((c) => c.method == 'HapticFeedback.vibrate'),
+      isEmpty,
+    );
+    expect(opened, 1);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
