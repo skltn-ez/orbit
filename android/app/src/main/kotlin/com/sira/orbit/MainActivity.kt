@@ -1,7 +1,10 @@
 package com.sira.orbit
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -9,6 +12,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        FocusAlarm.ensureChannel(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orbit/open_url")
             .setMethodCallHandler { call, result ->
                 if (call.method == "open") {
@@ -29,5 +33,58 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orbit/focus_alarm")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "schedule" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val id = (args?.get("id") as? Number)?.toInt()
+                        val at = (args?.get("at") as? Number)?.toLong()
+                        val title = args?.get("title") as? String ?: "Focus done"
+                        val body = args?.get("body") as? String ?: ""
+                        if (id == null || at == null) {
+                            result.success(false)
+                        } else {
+                            result.success(FocusAlarm.schedule(this, id, at, title, body))
+                        }
+                    }
+                    "cancel" -> {
+                        val id = (call.arguments as? Number)?.toInt()
+                        if (id == null) {
+                            result.success(false)
+                        } else {
+                            result.success(FocusAlarm.cancel(this, id))
+                        }
+                    }
+                    "cancelAll" -> result.success(FocusAlarm.cancelAll(this))
+                    "requestNotificationPermission" -> {
+                        result.success(requestNotificationPermission())
+                    }
+                    "canScheduleExact" -> result.success(FocusAlarm.canScheduleExact(this))
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /// Android 13+ needs the POST_NOTIFICATIONS runtime grant before any
+    /// notification (including alarm-fired ones) is shown. Below API 33 the
+    /// permission is install-time, so the call always succeeds. Returns
+    /// true when notifications are allowed or the prompt was just shown.
+    private fun requestNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return true
+        }
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQUEST_POST_NOTIFICATIONS
+        )
+        return true
+    }
+
+    companion object {
+        private const val REQUEST_POST_NOTIFICATIONS = 4101
     }
 }
