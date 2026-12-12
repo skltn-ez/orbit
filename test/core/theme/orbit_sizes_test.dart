@@ -25,5 +25,13 @@ void main() {
     expect(OrbitSizes.iconSmall, 16);
     expect(OrbitSizes.iconMedium, 18);
     expect(OrbitSizes.iconLarge, 20);
+    expect(OrbitSizes.planStripChipWidth, 46);
+    expect(OrbitSizes.planStripChipHeight, 64);
+    expect(OrbitSizes.planStripGap, 6);
+    expect(OrbitSizes.planDotSize, 4);
+    expect(OrbitSizes.planCalendarCellHeight, 44);
+    expect(OrbitSizes.planPreviewTimeWidth, 44);
+    expect(OrbitSizes.planPreviewDividerWidth, 3);
+    expect(OrbitSizes.planPreviewDividerHeight, 28);
   });
 }

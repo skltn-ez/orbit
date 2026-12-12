@@ -1,4 +1,5 @@
 import '../../habits/engine/habit_engine.dart' show weekdayOf;
+import '../../../core/time/kathmandu_day.dart';
 import '../engine/plan_engine.dart';
 
 /// Display helpers for the Plan tab. Formatting only — every date/time
@@ -122,6 +123,69 @@ const List<String> _monthLong = [
 String planMonthYear(String day) {
   final (y, m, _) = _ymd(day);
   return '${_monthLong[m - 1]} $y';
+}
+
+/// 'YYYY-MM' of a 'YYYY-MM-DD' day key.
+String planMonthKeyOfDay(String day) => day.substring(0, 7);
+
+/// First day key of a 'YYYY-MM' month.
+String planMonthStartKey(String monthKey) => '$monthKey-01';
+
+/// Last day key of a 'YYYY-MM' month (DateTime normalises month overflow,
+/// so day 0 of the next month is the last day of this one).
+String planMonthEndKey(String monthKey) {
+  final (y, m) = (int.parse(monthKey.substring(0, 4)), int.parse(monthKey.substring(5)));
+  final last = DateTime(y, m + 1, 0);
+  final mm = last.month.toString().padLeft(2, '0');
+  final dd = last.day.toString().padLeft(2, '0');
+  return '${last.year}-$mm-$dd';
+}
+
+/// [monthKey] moved by [delta] months ('YYYY-MM'; DateTime normalises the
+/// year rollover).
+String planShiftMonthKey(String monthKey, int delta) {
+  final y = int.parse(monthKey.substring(0, 4));
+  final m = int.parse(monthKey.substring(5));
+  final shifted = DateTime(y, m + delta, 1);
+  final mm = shifted.month.toString().padLeft(2, '0');
+  return '${shifted.year}-$mm';
+}
+
+/// "December 2026" for a 'YYYY-MM' month key — the calendar sheet title.
+String planMonthTitle(String monthKey) {
+  final m = int.parse(monthKey.substring(5));
+  return '${_monthLong[m - 1]} ${monthKey.substring(0, 4)}';
+}
+
+/// The month calendar grid for [monthKey]: a multiple-of-7 list of day keys,
+/// with null padding before the first and after the last day so every row
+/// has seven cells. Weeks start on [firstWeekday] (Mon=1). Trailing rows
+/// that would be entirely padding are dropped.
+List<String?> planMonthGrid(String monthKey, {int firstWeekday = 1}) {
+  final start = KathmanduDay.fromDayKey(planMonthStartKey(monthKey));
+  final end = KathmanduDay.fromDayKey(planMonthEndKey(monthKey));
+  if (start == null || end == null) return const [];
+  // Dart's % is non-negative for a positive divisor, so lead is 0..6.
+  final lead = (start.weekday - firstWeekday) % 7;
+  final cells = <String?>[];
+  for (var i = 0; i < lead; i++) {
+    cells.add(null);
+  }
+  for (var d = start; !d.isAfter(end); d = DateTime(d.year, d.month, d.day + 1)) {
+    cells.add(
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+    );
+  }
+  while (cells.length % 7 != 0) {
+    cells.add(null);
+  }
+  // Drop trailing all-null rows (a month ending on the last column needs
+  // no sixth week).
+  while (cells.length > 7 &&
+      cells.sublist(cells.length - 7).every((c) => c == null)) {
+    cells.removeRange(cells.length - 7, cells.length);
+  }
+  return cells;
 }
 
 /// "7" for '2026-12-07' (no leading zero).

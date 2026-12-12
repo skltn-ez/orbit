@@ -335,6 +335,27 @@ final upcomingExamsProvider = StreamProvider<List<UpcomingExam>>((ref) {
   });
 });
 
+/// Occurrences for every day in the inclusive 'YYYY-MM-DD' range
+/// `first|last`, keyed by day. Powers the Plan day strip's busy dots and
+/// the month calendar sheet; [dayPlanProvider] stays the per-day view.
+final planRangeProvider =
+    StreamProvider.family<Map<String, List<PlanOccurrence>>, String>((
+      ref,
+      rangeKey,
+    ) {
+      final repo = ref.watch(planRepositoryProvider);
+      final sep = rangeKey.indexOf('|');
+      final first = rangeKey.substring(0, sep);
+      final last = rangeKey.substring(sep + 1);
+      return _allPlanData(repo).map((data) {
+        final byDay = <String, List<PlanOccurrence>>{};
+        for (var day = first; day.compareTo(last) <= 0; day = addDays(day, 1)) {
+          byDay[day] = occurrencesForDay(data.$1, data.$2, day);
+        }
+        return byDay;
+      });
+    });
+
 /// All weekly items (archived included) — the edit sheet needs the raw rows,
 /// and the Settings/Plan manage list will reuse this.
 final planItemsProvider = StreamProvider<List<PlanItem>>(

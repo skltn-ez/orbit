@@ -64,4 +64,26 @@ abstract final class OrbitSizes {
 
   /// Large icon glyph size: habit icon tiles (20).
   static const double iconLarge = 20;
+
+  /// Width of a Plan day-strip chip (46).
+  static const double planStripChipWidth = 46;
+
+  /// Height of a Plan day-strip chip (64).
+  static const double planStripChipHeight = 64;
+
+  /// Gap between Plan day-strip chips (6); chip pitch is width + gap (52).
+  static const double planStripGap = 6;
+
+  /// Dot under a Plan strip chip or calendar day (4).
+  static const double planDotSize = 4;
+
+  /// Height of a month-calendar day cell (44).
+  static const double planCalendarCellHeight = 44;
+
+  /// Width of the time column in the calendar preview rows (44).
+  static const double planPreviewTimeWidth = 44;
+
+  /// Divider bar in the calendar preview rows: 3 x 28.
+  static const double planPreviewDividerWidth = 3;
+  static const double planPreviewDividerHeight = 28;
 }

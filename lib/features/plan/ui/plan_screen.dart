@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/prefs/prefs_providers.dart';
@@ -10,6 +9,7 @@ import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../shell/empty_tab_scaffold.dart';
 import '../providers/plan_providers.dart';
+import 'plan_day_strip.dart';
 import 'plan_format.dart';
 import 'plan_sheet_actions.dart';
 import 'plan_week_view.dart';
@@ -27,14 +27,18 @@ class PlanScreen extends ConsumerStatefulWidget {
 
 const Duration _pageMotion = Duration(milliseconds: 250);
 const double _toggleWidth = 176;
-const double _stripHeight = 64;
-const double _arrowIcon = 16;
-const double _todayBorder = 1.5;
-const double _dotSize = 4;
+
+/// Days shown on either side of the strip anchor (43 chips, ~6 weeks).
+const int _stripRadius = 21;
 
 class _PlanScreenState extends ConsumerState<PlanScreen> {
   /// Selected day key; null = today (so it follows the clock).
   String? _day;
+
+  /// Day the strip window is centred on; null = today. Only moves when the
+  /// selection lands outside the current window, so scrolling through the
+  /// strip never shifts the chips under the finger.
+  String? _stripAnchor;
   int _segment = 0;
   late final PageController _pages = PageController(initialPage: _segment);
 
@@ -59,19 +63,32 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     _pages.animateToPage(index, duration: _pageMotion, curve: Curves.easeOut);
   }
 
-  /// Sets the selected day and shows Day view (strip cell or week card).
+  /// Whether [day] sits outside the +/-[_stripRadius] window around [anchor].
+  static bool _outsideWindow(String day, String anchor) =>
+      day.compareTo(addDays(anchor, -_stripRadius)) < 0 ||
+      day.compareTo(addDays(anchor, _stripRadius)) > 0;
+
+  /// Sets the selected day and shows Day view (week card or sheet result).
   void _openDay(String day) {
+    final today = ref.read(planTodayProvider);
+    final anchor = _stripAnchor ?? today;
     setState(() {
       _day = day;
       _segment = 0;
+      if (_outsideWindow(day, anchor)) _stripAnchor = day;
     });
     if (_pages.hasClients) _pages.jumpToPage(0);
   }
 
-  /// Steps the selection by one day in Day view, one week in Week view.
-  void _step(String day, int direction) {
-    final unit = _segment == 1 ? 7 : 1;
-    setState(() => _day = addDays(day, direction * unit));
+  /// Strip chip tap: selects the day without leaving the current segment
+  /// (Day or Week).
+  void _stripTap(String day) {
+    final today = ref.read(planTodayProvider);
+    final anchor = _stripAnchor ?? today;
+    setState(() {
+      _day = day;
+      if (_outsideWindow(day, anchor)) _stripAnchor = day;
+    });
   }
 
   void _openSheet(String day, {PlanItem? item, PlanEvent? event}) {
@@ -110,11 +127,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final today = ref.watch(planTodayProvider);
     final day = _day ?? today;
     final firstWeekday = ref.watch(weekStartWeekdayProvider);
-    // The week's first day anchors the strip, week view and provider — it
-    // sits inside the week for every Week starts choice.
+    // The week's first day anchors week view and its provider — it sits
+    // inside the week for every Week starts choice.
     final weekAnchor = startOfWeekKey(day, firstWeekday);
-    final isToday = day == today;
-    final showsWeek = _segment == 1;
+    // The strip window centres on _stripAnchor (default today) and recentres
+    // only when the selection lands outside it.
+    var anchor = _stripAnchor ?? today;
+    if (_outsideWindow(day, anchor)) anchor = day;
+    final stripDays = [
+      for (var i = -_stripRadius; i <= _stripRadius; i++) addDays(anchor, i),
+    ];
 
     return Stack(
       children: [
@@ -131,20 +153,16 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               children: [
                 _PlanHeader(
                   day: day,
-                  isToday: isToday,
                   segment: _segment,
                   position: _pages.hasClients ? _pages.page : null,
-                  onToday: () => setState(() => _day = null),
                   onSegment: _selectSegment,
                 ),
                 SizedBox(height: space.space3),
-                _WeekStrip(
-                  day: day,
+                PlanDayStrip(
+                  days: stripDays,
+                  selected: day,
                   today: today,
-                  weekAnchor: weekAnchor,
-                  showsWeek: showsWeek,
-                  onStep: (direction) => _step(day, direction),
-                  onSelectDay: _openDay,
+                  onSelect: _stripTap,
                 ),
                 SizedBox(height: space.space3),
                 Expanded(
@@ -191,18 +209,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
 class _PlanHeader extends StatelessWidget {
   const _PlanHeader({
     required this.day,
-    required this.isToday,
     required this.segment,
     required this.position,
-    required this.onToday,
     required this.onSegment,
   });
 
   final String day;
-  final bool isToday;
   final int segment;
   final double? position;
-  final VoidCallback onToday;
   final ValueChanged<int> onSegment;
 
   @override
@@ -219,22 +233,10 @@ class _PlanHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      planMonthYear(day),
-                      key: const Key('plan-month'),
-                      style: text.bodyStrong.copyWith(color: colors.muted),
-                    ),
-                  ),
-                  if (!isToday)
-                    TextButton(
-                      key: const Key('plan-today'),
-                      onPressed: onToday,
-                      child: const Text('Today'),
-                    ),
-                ],
+              Text(
+                planMonthYear(day),
+                key: const Key('plan-month'),
+                style: text.bodyStrong.copyWith(color: colors.muted),
               ),
               SizedBox(height: space.space1),
               Text('Plan', style: text.tabTitle.copyWith(color: colors.ink)),
@@ -255,180 +257,6 @@ class _PlanHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Prev arrow | seven day cells | next arrow, for the week holding
-/// [weekAnchor]. The arrows step a day in Day view and a week in Week view.
-class _WeekStrip extends ConsumerWidget {
-  const _WeekStrip({
-    required this.day,
-    required this.today,
-    required this.weekAnchor,
-    required this.showsWeek,
-    required this.onStep,
-    required this.onSelectDay,
-  });
-
-  final String day;
-  final String today;
-  final String weekAnchor;
-  final bool showsWeek;
-  final ValueChanged<int> onStep;
-  final ValueChanged<String> onSelectDay;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final space = context.orbitSpace;
-    final unit = showsWeek ? 'week' : 'day';
-    final firstWeekday = ref.watch(weekStartWeekdayProvider);
-    final busy = {
-      for (final occurrence
-          in ref.watch(weekPlanProvider(weekAnchor)).value ?? const [])
-        occurrence.day,
-    };
-    final days = weekDayKeys(weekAnchor, firstWeekday: firstWeekday);
-
-    return Row(
-      children: [
-        _StripArrow(
-          key: const Key('plan-prev'),
-          icon: LucideIcons.chevronLeft,
-          tooltip: 'Previous $unit',
-          onPressed: () => onStep(-1),
-        ),
-        SizedBox(width: space.space1),
-        for (var i = 0; i < days.length; i++) ...[
-          if (i > 0) SizedBox(width: space.space1),
-          Expanded(
-            child: _DayCell(
-              day: days[i],
-              selected: days[i] == day,
-              isToday: days[i] == today,
-              hasItems: busy.contains(days[i]),
-              onTap: () => onSelectDay(days[i]),
-            ),
-          ),
-        ],
-        SizedBox(width: space.space1),
-        _StripArrow(
-          key: const Key('plan-next'),
-          icon: LucideIcons.chevronRight,
-          tooltip: 'Next $unit',
-          onPressed: () => onStep(1),
-        ),
-      ],
-    );
-  }
-}
-
-class _StripArrow extends StatelessWidget {
-  const _StripArrow({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-    super.key,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-
-    return IconButton(
-      tooltip: tooltip,
-      padding: EdgeInsets.zero,
-      icon: Icon(icon, size: _arrowIcon, color: colors.muted),
-      onPressed: onPressed,
-    );
-  }
-}
-
-/// One day in the strip: weekday letter, number, and a dot when it has items.
-/// Selected = accent fill; today (when not selected) = ink outline.
-class _DayCell extends StatelessWidget {
-  const _DayCell({
-    required this.day,
-    required this.selected,
-    required this.isToday,
-    required this.hasItems,
-    required this.onTap,
-  });
-
-  final String day;
-  final bool selected;
-  final bool isToday;
-  final bool hasItems;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    final foreground = selected ? colors.onAccent : colors.ink;
-    final shape = orbitShape(
-      radius.card,
-      side: isToday && !selected
-          ? BorderSide(color: colors.ink, width: _todayBorder)
-          : null,
-    );
-
-    return Material(
-      key: Key('plan-strip-$day'),
-      color: selected ? colors.accent : colors.surface,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        customBorder: shape,
-        onTap: onTap,
-        child: SizedBox(
-          height: _stripHeight,
-          // Scales the cell down, never up, so 1.3x text still fits.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  planWeekdayLetters[weekdayOf(day) - 1],
-                  style: text.small.copyWith(
-                    color: selected ? colors.onAccent : colors.muted,
-                  ),
-                ),
-                SizedBox(height: space.space1),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    planDayNumber(day),
-                    style: text.cardTitle.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: foreground,
-                    ),
-                  ),
-                ),
-                SizedBox(height: space.space1),
-                Container(
-                  width: _dotSize,
-                  height: _dotSize,
-                  decoration: BoxDecoration(
-                    color: hasItems
-                        ? (selected ? colors.onAccent : colors.muted)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(_dotSize / 2),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
