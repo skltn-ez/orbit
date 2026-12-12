@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/plan/providers/plan_providers.dart';
 import 'package:orbit/features/today/ui/today_next_up.dart';

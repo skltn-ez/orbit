@@ -234,6 +234,22 @@ PlanUpNext? currentOrNextUp(
   return next == null ? null : PlanUpNext(occurrence: next, isRunning: false);
 }
 
+/// The running block or the next one, re-evaluated on every minute tick so a
+/// started block stays on the card until it ends.
+final planNowUpProvider = StreamProvider<PlanUpNext?>((ref) {
+  final repo = ref.watch(planRepositoryProvider);
+  final ticks = minuteTicks(ref.watch(clockProvider));
+  return _combineLatest(_allPlanData(repo), ticks, (data, now) {
+    final wall = orbitNow(now);
+    return currentOrNextUp(
+      data.$1,
+      data.$2,
+      KathmanduDay.dayKey(now),
+      minutesOfDayOf(wall.hour, wall.minute),
+    );
+  });
+});
+
 /// A occurrence (today or in the future) for "Next up" lookahead.
 class PlanLookahead {
   const PlanLookahead({

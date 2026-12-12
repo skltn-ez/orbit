@@ -4,14 +4,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/orbit_theme.dart';
 import '../../plan/providers/plan_providers.dart';
+import '../../plan/ui/plan_format.dart' show planWeekdayName;
 
 /// "Next up" on Today: the Plan block running now, or the next one.
 ///
 /// Mono card: surface fill, card radius, no area colour and no border. A
 /// started block stays on the card as "Now · until HH:MM" until it ends, so
 /// the card never blanks out mid-block. Hidden entirely when nothing is left
-/// today. Tap switches to the Plan tab. It re-reads [planNowUpProvider] and
-/// [planNowMinuteProvider], so the line stays honest while the app stays open.
+/// today and in the coming 7 days. Tap switches to the Plan tab. It re-reads
+/// [planNextAheadProvider] and [planNowMinuteProvider], so the line stays
+/// honest while the app stays open.
 class TodayNextUpCard extends ConsumerWidget {
   const TodayNextUpCard({super.key});
 
@@ -43,12 +45,16 @@ class TodayNextUpCard extends ConsumerWidget {
       right = lookahead.isRunning
           ? (left <= 1 ? '1 min left' : '$left min left')
           : (minutesUntil <= 0 ? 'now' : 'in $minutesUntil min');
+    } else if (daysAhead == 1) {
+      label = 'Tomorrow · ${formatMinutes(next.startMinute)}';
+      right = '';
+    } else if (daysAhead >= 2 && daysAhead <= 6) {
+      final weekday = planWeekdayName(weekdayOf(next.day));
+      label = '$weekday · ${formatMinutes(next.startMinute)}';
+      right = '';
     } else {
-      final dayString = switch (daysAhead) {
-        1 => 'Tomorrow',
-        _ => 'Next ${weekdayOf(next.day)}',
-      };
-      label = '$dayString · ${formatMinutes(next.startMinute)}';
+      final weekday = planWeekdayName(weekdayOf(next.day));
+      label = 'Next $weekday · ${formatMinutes(next.startMinute)}';
       right = '';
     }
 
