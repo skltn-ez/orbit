@@ -221,6 +221,31 @@ void main() {
       expect(planConflicts(occurrences), isEmpty);
     });
 
+    test('full-day strips never conflict', () {
+      final events = [
+        PlanEventInfo(
+          id: 9,
+          name: 'Holiday',
+          kind: 'other',
+          day: wednesday,
+          startMinute: 0,
+          endMinute: 1440,
+        ),
+      ];
+      final items = [
+        classItem(
+          id: 1,
+          name: 'Class',
+          weekdayMask: maskWed,
+          startMinute: 540,
+          endMinute: 660,
+        ),
+      ];
+      final occurrences = occurrencesForDay(items, events, wednesday);
+      expect(occurrences, hasLength(2));
+      expect(planConflicts(occurrences), isEmpty);
+    });
+
     test('identical blocks conflict; three mutually overlapping = 3 pairs', () {
       PlanItemInfo block(int id, int start, int end) => classItem(
         id: id,

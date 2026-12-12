@@ -236,7 +236,9 @@ class _WeekItemLine extends ConsumerWidget {
             SizedBox(
               width: _timeColumnWidth,
               child: Text(
-                formatMinutes(occurrence.startMinute),
+                isPlanAllDay(occurrence)
+                    ? 'All day'
+                    : formatMinutes(occurrence.startMinute),
                 style: text.label.copyWith(color: colors.muted),
               ),
             ),

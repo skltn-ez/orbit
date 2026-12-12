@@ -27,6 +27,7 @@ export '../engine/plan_engine.dart'
         nextUp,
         occurrencesForDay,
         occurrencesForWeek,
+        isPlanAllDay,
         planConflicts,
         planItemActiveOn,
         planKindFromString,
@@ -244,6 +245,7 @@ PlanUpNext? currentOrNextUp(
   int minuteOfDay,
 ) {
   for (final occurrence in occurrencesForDay(items, events, day)) {
+    if (isPlanAllDay(occurrence)) continue;
     if (occurrence.startMinute <= minuteOfDay &&
         minuteOfDay < occurrence.endMinute) {
       return PlanUpNext(occurrence: occurrence, isRunning: true);
@@ -309,10 +311,15 @@ final planNextAheadProvider = StreamProvider<PlanLookahead?>((ref) {
     for (var i = 1; i <= 7; i++) {
       final day = addDays(today, i);
       final occurrences = occurrencesForDay(data.$1, data.$2, day);
-      if (occurrences.isNotEmpty) {
-        // The first occurrence of the day
+      final timed = [
+        for (final o in occurrences)
+          if (!isPlanAllDay(o)) o,
+      ];
+      if (timed.isNotEmpty) {
+        // The first timed occurrence of the day — full-day strips are
+        // never "next up".
         return PlanLookahead(
-          occurrence: occurrences.first,
+          occurrence: timed.first,
           isRunning: false,
           daysAhead: i,
         );
