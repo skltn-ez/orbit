@@ -149,7 +149,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.27.0` (two-way Google calendar sync, slider logging for count and duration habits, add transaction sheet polish).
+- Last tag `v0.27.1` (wallet sheet fixes: keypad after note, date overlay, header).
 
 ## Done
 
