@@ -7,11 +7,11 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/haptics.dart';
 import '../../../core/theme/orbit_theme.dart';
-import '../../../core/motion/orbit_motion.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/dash_strip.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
+import '../../../core/widgets/pop_on_change.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../../habits/providers/habit_steps_providers.dart';
@@ -154,7 +154,7 @@ class TodayHabitCard extends ConsumerWidget {
     final tickEnabled = !paused && !stepsPending;
     final tickEffect = ref.watch(prefsProvider).value?.tickEffect ?? true;
 
-    return Container(
+    final card = Container(
       decoration: ShapeDecoration(
         color: colors.surface,
         shape: orbitShape(radius.card),
@@ -241,24 +241,20 @@ class TodayHabitCard extends ConsumerWidget {
                 ),
               ),
               SizedBox(width: space.space3),
-              _TickPop(
-                trigger: done,
-                enabled: tickEffect,
-                child: _TickButton(
-                  habitId: habit.id,
-                  done: done,
-                  hasSteps: hasSteps,
-                  enabled: tickEnabled,
-                  paused: paused,
-                  onTap: tickEnabled
-                      ? () => _onTick(
-                          context,
-                          ref,
-                          done: done,
-                          hasSteps: hasSteps,
-                        )
-                      : null,
-                ),
+              _TickButton(
+                habitId: habit.id,
+                done: done,
+                hasSteps: hasSteps,
+                enabled: tickEnabled,
+                paused: paused,
+                onTap: tickEnabled
+                    ? () => _onTick(
+                        context,
+                        ref,
+                        done: done,
+                        hasSteps: hasSteps,
+                      )
+                    : null,
               ),
             ],
           ),
@@ -279,6 +275,10 @@ class TodayHabitCard extends ConsumerWidget {
         ],
       ),
     );
+
+    // The Tick effect pref simply switches the shared card pop off; the
+    // haptic on tick stays governed by the Haptics flag (orbitHaptic).
+    return tickEffect ? PopOnChange(trigger: done, child: card) : card;
   }
 
   static String _streakText(int streak) =>
@@ -423,83 +423,6 @@ class _DayRow extends ConsumerWidget {
         ),
       ),
     );
-  }
-}
-
-/// One-shot scale pop of the tick, 1.0 -> 1.18 -> 1.0 over 220 ms, when the
-/// habit turns done. It does not run when the Tick effect pref is off or
-/// reduce motion is on; the tick then changes state with no movement.
-class _TickPop extends StatefulWidget {
-  const _TickPop({
-    required this.trigger,
-    required this.enabled,
-    required this.child,
-  });
-
-  /// Pops whenever this becomes `true` (false -> true), never on rebuild.
-  final bool trigger;
-
-  /// The Tick effect pref.
-  final bool enabled;
-
-  final Widget child;
-
-  @override
-  State<_TickPop> createState() => _TickPopState();
-}
-
-class _TickPopState extends State<_TickPop>
-    with SingleTickerProviderStateMixin {
-  static const Duration _duration = Duration(milliseconds: 220);
-  static const double _peak = 1.18;
-
-  // Built in initState so dispose never creates a ticker for a tick that
-  // never popped.
-  late final AnimationController _controller;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: _duration);
-    _scale = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: 1,
-          end: _peak,
-        ).chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: 1,
-      ),
-      TweenSequenceItem(
-        tween: Tween<double>(
-          begin: _peak,
-          end: 1,
-        ).chain(CurveTween(curve: OrbitMotion.curve)),
-        weight: 1,
-      ),
-    ]).animate(_controller);
-  }
-
-  @override
-  void didUpdateWidget(_TickPop oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.trigger &&
-        !oldWidget.trigger &&
-        widget.enabled &&
-        OrbitMotion.enabled(context)) {
-      _controller.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ScaleTransition(scale: _scale, child: widget.child);
   }
 }
 

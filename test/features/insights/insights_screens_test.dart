@@ -469,10 +469,12 @@ void main() {
   });
 
   group('week starts', () {
-    testWidgets('weekStart=sun: the Best days bars start on Sunday', (
+    testWidgets('a stored weekStart=sun does not move the Best days bars', (
       tester,
     ) async {
-      // Seeds `prefs.weekStart = sun` the way the Preferences row would.
+      // Seeds `prefs.weekStart = sun` the way the dropped Preferences row
+      // (v0.21, #56) would have. Week bars must stay Monday-start
+      // (QUESTIONS #15).
       await tester.runAsync(
         () => db
             .into(db.appSettings)
@@ -498,8 +500,8 @@ void main() {
           .map((text) => text.data ?? '')
           .where((data) => data.length == 1)
           .toList();
-      // Sunday first: S M T W T F S (Monday start would read M T W T F S S).
-      expect(letters, ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
+      // Monday first: M T W T F S S (a Sunday start would read S M T W T F S).
+      expect(letters, ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
 
       await disposeApp(tester);
     });

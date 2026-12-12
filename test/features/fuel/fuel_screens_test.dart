@@ -9,6 +9,7 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/add_fab.dart';
+import 'package:orbit/core/widgets/animated_progress_bar.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/fuel/ui/fuel_screen.dart';
@@ -251,6 +252,27 @@ void main() {
       expect(find.text('50 g'), findsOneWidget); // protein total
       expect(find.text('140.5 g'), findsOneWidget); // carbs
       expect(find.text('30 g'), findsOneWidget); // fat
+      await disposeApp(tester);
+    });
+
+    testWidgets('hero: a stored protein target never shows a goal or bar', (
+      tester,
+    ) async {
+      await profile.saveProfile(kcalTarget: 2000, proteinTargetG: 100);
+      await fuel.addFoodEntry(
+        day: today,
+        meal: 'lunch',
+        name: 'Dal',
+        kcal: 610,
+        proteinG: 38,
+      );
+      await pumpFuel(tester);
+
+      // Grams eaten only — no "/ 100 g" and no progress fraction
+      // (QUESTIONS #16).
+      expect(find.text('38 g'), findsWidgets);
+      expect(find.textContaining('/ 100 g'), findsNothing);
+      expect(find.byType(AnimatedProgressBar), findsNothing);
       await disposeApp(tester);
     });
 

@@ -1,5 +1,6 @@
-/// Week-start helpers shared by every week grid (docs/redesign — the
-/// "Week starts" preference, `prefs.weekStart`).
+/// Week-start helpers shared by every week grid. The "Week starts"
+/// preference was dropped (QUESTIONS #15), so callers pass Monday via
+/// `weekStartWeekdayProvider`; the parameter stays so the math is testable.
 ///
 /// [firstWeekday] uses the `DateTime.weekday` convention: Mon=1 … Sun=7.
 /// The stored masks (`habits.schedule_mask`, `plan_items.weekday_mask`)

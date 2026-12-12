@@ -24,7 +24,7 @@ final focusSessionsProvider = StreamProvider<List<FocusSession>>(
 
 /// The Focus stats screen's numbers: tiles, streak, Week/Month/Year bars,
 /// minutes by habit and the 90-day heatmap. Null until the first sessions
-/// stream emission. Week bars follow the user's "Week starts" preference.
+/// stream emission. Week bars are Monday-start (`weekStartWeekdayProvider`).
 final focusStatsProvider = Provider<FocusStatsSnapshot?>((ref) {
   final sessions = ref.watch(focusSessionsProvider).value;
   if (sessions == null) return null;

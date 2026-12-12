@@ -798,10 +798,12 @@ void main() {
   });
 
   group('week starts', () {
-    testWidgets('weekStart=sun: the strip and week view start on Sunday', (
+    testWidgets('a stored weekStart=sun does not move the strip or week view', (
       tester,
     ) async {
-      // Seeds `prefs.weekStart = sun` the way the Preferences row would.
+      // Seeds `prefs.weekStart = sun` the way the dropped Preferences row
+      // (v0.21, #56) would have. Week grids must stay Monday-start
+      // (QUESTIONS #15).
       await db
           .into(db.appSettings)
           .insertOnConflictUpdate(
@@ -812,24 +814,28 @@ void main() {
           );
       await pumpPlan(tester);
 
-      // The week of Wed 2026-03-11 under a Sunday start is Mar 8..14;
-      // Monday-start would show Mar 9..15 instead.
+      // The week of Wed 2026-03-11 under a Monday start is Mar 9..15;
+      // a Sunday start would show Mar 8..14 instead.
       expect(
         find.byKey(const Key('plan-strip-2026-03-08')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('plan-strip-2026-03-09')),
         findsOneWidget,
       );
       expect(
         find.byKey(const Key('plan-strip-2026-03-15')),
-        findsNothing,
+        findsOneWidget,
       );
-      // Sunday is the leftmost strip cell.
+      // Monday is the leftmost strip cell.
       expect(
         tester
-            .getTopLeft(find.byKey(const Key('plan-strip-2026-03-08')))
+            .getTopLeft(find.byKey(const Key('plan-strip-2026-03-09')))
             .dx,
         lessThan(
           tester
-              .getTopLeft(find.byKey(const Key('plan-strip-2026-03-09')))
+              .getTopLeft(find.byKey(const Key('plan-strip-2026-03-10')))
               .dx,
         ),
       );
@@ -838,11 +844,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('plan-week-day-2026-03-08')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
-        find.byKey(const Key('plan-week-day-2026-03-15')),
-        findsNothing,
+        find.byKey(const Key('plan-week-day-2026-03-09')),
+        findsOneWidget,
       );
       await disposeApp(tester);
     });

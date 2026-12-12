@@ -763,7 +763,8 @@ void main() {
   });
 
   group('week starts', () {
-    /// Seeds `prefs.weekStart = sun` the way the Preferences row would.
+    /// Seeds `prefs.weekStart = sun` the way the dropped Preferences row
+    /// (v0.21, #56) would have. Week grids must ignore it (QUESTIONS #15).
     Future<void> seedSunWeekStart() => db
         .into(db.appSettings)
         .insertOnConflictUpdate(
@@ -773,7 +774,7 @@ void main() {
           ),
         );
 
-    testWidgets('habit form: the Custom day row starts on Sunday', (
+    testWidgets('habit form: the Custom day row still starts on Monday', (
       tester,
     ) async {
       await seedSunWeekStart();
@@ -781,22 +782,23 @@ void main() {
       await openAddForm(tester);
 
       await scrollTo(tester, find.byKey(const Key('habit-day-0')));
-      // Keys are weekday bits (Mon=0..Sun=6); Sunday is habit-day-6.
-      final sunday = tester.getTopLeft(
-        find.byKey(const Key('habit-day-6')),
-      );
+      // Keys are weekday bits (Mon=0..Sun=6); a stored 'sun' must not move
+      // the row, so Monday stays leftmost and Sunday last.
       final monday = tester.getTopLeft(
         find.byKey(const Key('habit-day-0')),
       );
       final tuesday = tester.getTopLeft(
         find.byKey(const Key('habit-day-1')),
       );
-      expect(sunday.dx, lessThan(monday.dx));
+      final sunday = tester.getTopLeft(
+        find.byKey(const Key('habit-day-6')),
+      );
       expect(monday.dx, lessThan(tuesday.dx));
+      expect(sunday.dx, greaterThan(monday.dx));
       await disposeApp(tester);
     });
 
-    testWidgets('habit detail: calendar columns start on Sunday', (
+    testWidgets('habit detail: calendar columns still start on Monday', (
       tester,
     ) async {
       await seedHabit(name: 'Read');
@@ -804,8 +806,8 @@ void main() {
       await pumpApp(tester);
       await openDetail(tester, 'Read');
 
-      // March 2026 opens on a Sunday: under a Sunday start it sits in the
-      // first row's leftmost column, beside the Monday the 2nd.
+      // March 2026 opens on a Sunday. Under a Monday start it is the last
+      // column of the first row; Monday the 2nd opens the second row.
       await scrollPageTo(tester, find.byKey(const Key('cal-2026-03-01')));
       final sunday = tester.getTopLeft(
         find.byKey(const Key('cal-2026-03-01')),
@@ -813,13 +815,8 @@ void main() {
       final monday = tester.getTopLeft(
         find.byKey(const Key('cal-2026-03-02')),
       );
-      final nextSunday = tester.getTopLeft(
-        find.byKey(const Key('cal-2026-03-08')),
-      );
-      expect((sunday.dy - monday.dy).abs(), lessThan(1));
-      expect(sunday.dx, lessThan(monday.dx));
-      // The following Sunday opens the second row.
-      expect(nextSunday.dy, greaterThan(sunday.dy));
+      expect(monday.dy, greaterThan(sunday.dy));
+      expect(monday.dx, lessThan(sunday.dx));
       await disposeApp(tester);
     });
   });
