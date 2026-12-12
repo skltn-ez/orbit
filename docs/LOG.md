@@ -13,6 +13,18 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.24.0
+
+- Task: ship v0.24.0 — Focus (engine, setup/running screens, stats, Today button, done-by-focus
+  habits, focus coach card), Next up looks ahead 7 days, owner answers (Week starts dropped, original
+  tick pop restored behind the Tick effect flag, Fuel protein grams only). Completes the redesign plan.
+- Changed: pubspec 0.24.0+33, kAppVersion 0.24.0, update-test fixtures, STATUS, LOG. Features merged
+  via #65 (Devin), #66 (Pi), #67 (OpenCode), #68 and #69 (Devin).
+- Commits: this ship commit.
+- Checks: analyze ✅ · tests 1097 passed, 1 skipped · build ✅ (scripts/check.ps1) · installed — (GitHub prerelease only, per owner)
+- Notes / assumptions / left undone: a stored prefs.weekStart is ignored, not deleted. Freepi added as
+  a Pi provider for builders (orchestration tooling only, nothing in the app).
+
 ## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.23.0
 
 - Task: ship redesign phase 7 (Notes) plus owner-requested update work as v0.23.0 (0.23.0+32).
