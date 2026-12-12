@@ -67,6 +67,9 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+      // prefsProvider's settings stream needs one more frame to detach
+      // before the DB closes (same pattern as the cleanup below).
+      await tester.pump(Duration.zero);
       await tester.runAsync(() => db.close());
       db = AppDatabase.test(NativeDatabase.memory());
     });
@@ -97,6 +100,9 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+      // prefsProvider's settings stream needs one more frame to detach
+      // before the DB closes (same pattern as the cleanup below).
+      await tester.pump(Duration.zero);
       await tester.runAsync(() => db.close());
       db = AppDatabase.test(NativeDatabase.memory());
     });

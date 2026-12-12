@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/plan/data/plan_repository.dart';
 import 'package:orbit/features/plan/ui/plan_next_up.dart';
@@ -793,6 +794,57 @@ void main() {
         ),
         closeTo(0.5, 1e-9),
       );
+    });
+  });
+
+  group('week starts', () {
+    testWidgets('weekStart=sun: the strip and week view start on Sunday', (
+      tester,
+    ) async {
+      // Seeds `prefs.weekStart = sun` the way the Preferences row would.
+      await db
+          .into(db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(
+              key: prefsWeekStartKey,
+              value: 'sun',
+            ),
+          );
+      await pumpPlan(tester);
+
+      // The week of Wed 2026-03-11 under a Sunday start is Mar 8..14;
+      // Monday-start would show Mar 9..15 instead.
+      expect(
+        find.byKey(const Key('plan-strip-2026-03-08')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('plan-strip-2026-03-15')),
+        findsNothing,
+      );
+      // Sunday is the leftmost strip cell.
+      expect(
+        tester
+            .getTopLeft(find.byKey(const Key('plan-strip-2026-03-08')))
+            .dx,
+        lessThan(
+          tester
+              .getTopLeft(find.byKey(const Key('plan-strip-2026-03-09')))
+              .dx,
+        ),
+      );
+
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('plan-week-day-2026-03-08')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('plan-week-day-2026-03-15')),
+        findsNothing,
+      );
+      await disposeApp(tester);
     });
   });
 }

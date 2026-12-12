@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/time/week_start.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../shell/empty_tab_scaffold.dart';
@@ -108,9 +109,10 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final space = context.orbitSpace;
     final today = ref.watch(planTodayProvider);
     final day = _day ?? today;
-    // Any day of the shown week anchors the strip, week view and provider —
-    // Monday stays inside every supported Week starts week.
-    final weekAnchor = mondayOfWeek(day);
+    final firstWeekday = ref.watch(weekStartWeekdayProvider);
+    // The week's first day anchors the strip, week view and provider — it
+    // sits inside the week for every Week starts choice.
+    final weekAnchor = startOfWeekKey(day, firstWeekday);
     final isToday = day == today;
     final showsWeek = _segment == 1;
 
