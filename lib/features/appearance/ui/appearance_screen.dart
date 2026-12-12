@@ -65,7 +65,7 @@ class AppearanceScreen extends ConsumerWidget {
         foregroundColor: colors.ink,
         title: Text(
           'Appearance',
-          style: text.screenTitle.copyWith(color: colors.ink),
+          style: text.pageTitle.copyWith(color: colors.ink),
         ),
       ),
       body: SafeArea(
@@ -77,16 +77,14 @@ class AppearanceScreen extends ConsumerWidget {
           children: [
             const _LivePreview(),
             SizedBox(height: space.space5),
-            Text(
-              'Colour theme',
-              style: text.label.copyWith(color: colors.muted),
-            ),
+            const _GroupHeader('Theme'),
             SizedBox(height: space.space3),
             for (final preset in OrbitPalette.presets) ...[
               _ThemeCard(
                 key: Key('theme-card-${preset.id}'),
                 palette: preset,
-                name: preset.name,
+                name: _presetNames[preset.id] ?? preset.name,
+                description: _presetDescriptions[preset.id],
                 selected: state.presetId == preset.id,
                 onTap: () => controller.selectPreset(preset.id),
               ),
@@ -153,12 +151,6 @@ class AppearanceScreen extends ConsumerWidget {
               onSelected: (i) => controller.selectCorners(
                 orbitCornersOptions[i],
               ),
-            ),
-            SizedBox(height: space.space4),
-            Text(
-              'Dark only. Mono is the default — greys and white, no area '
-              'colours. The other themes keep their area colours.',
-              style: text.caption.copyWith(color: colors.muted),
             ),
           ],
         ),
@@ -330,78 +322,167 @@ class _DoneSwatch extends StatelessWidget {
   }
 }
 
+/// Theme names and one-line copy, as in the Appearance mock. Custom has no
+/// copy, so its row shows the name only.
+const Map<String, String> _presetNames = {
+  'mono': 'Mono',
+  'blocks': 'Blocks',
+  'catppuccin': 'Catppuccin Mocha',
+  'tokyo-night': 'Tokyo Night',
+  'nord': 'Nord',
+  'gruvbox': 'Gruvbox',
+};
+
+const Map<String, String> _presetDescriptions = {
+  'mono': 'Default. Greys and white, no area colours',
+  'blocks': 'The old colourful look, area colours on',
+  'catppuccin': 'Soft pastels',
+  'tokyo-night': 'Cool blues',
+  'nord': 'Arctic, muted',
+  'gruvbox': 'Warm retro',
+};
+
+/// Section label: 11 px, heavy, letter-spaced, `text3`. Shown in capitals.
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+
+    return Text(
+      label.toUpperCase(),
+      style: text.small.copyWith(
+        color: colors.text3,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.2,
+      ),
+    );
+  }
+}
+
+/// Swatch cell and check disc sizes from the mock (no `OrbitSizes` token
+/// covers them).
+const double _swatchWidth = 14;
+const double _swatchHeight = 28;
+const double _checkDisc = 24;
+
+/// One theme row: 4-cell swatch strip, name, copy and a check disc when
+/// selected. Row surface and border come from the app theme; the swatch
+/// cells show the theme's own colours.
 class _ThemeCard extends StatelessWidget {
   const _ThemeCard({
     required this.palette,
     required this.name,
     required this.selected,
     required this.onTap,
+    this.description,
     super.key,
   });
 
   final OrbitPalette palette;
   final String name;
+  final String? description;
   final bool selected;
   final VoidCallback onTap;
 
+  /// The four swatch cells. Mono shows its neutrals; the coloured themes
+  /// show their four area colours.
+  List<Color> get _swatches => palette.id == OrbitPalette.mono.id
+      ? [palette.ground, palette.surface, palette.text2, palette.ink]
+      : [palette.habit, palette.food, palette.money, palette.train];
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.orbitColors;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     final text = context.orbitText;
-    final ring = selected ? palette.habit : palette.hairline;
 
     return Semantics(
       button: true,
       selected: selected,
       label: name,
       child: Material(
-        color: palette.ground,
-        borderRadius: BorderRadius.circular(radius.radiusLg),
+        color: colors.surface,
+        shape: orbitShape(radius.card),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(radius.radiusLg),
+          customBorder: orbitShape(radius.card),
           child: AnimatedContainer(
             duration: OrbitMotion.of(context, OrbitMotion.quick),
             curve: OrbitMotion.curve,
-            padding: EdgeInsets.all(space.space4),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius.radiusLg),
-              border: Border.all(color: ring, width: selected ? 2 : 1),
+            padding: EdgeInsets.symmetric(
+              horizontal: space.space4,
+              vertical: space.space3,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            decoration: ShapeDecoration(
+              shape: orbitShape(
+                radius.card,
+                side: BorderSide(
+                  color: selected ? colors.ink : colors.surface,
+                  width: 1.5,
+                ),
+              ),
+            ),
+            child: Row(
               children: [
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: text.rowTitle.copyWith(color: palette.ink),
-                      ),
-                    ),
-                    if (selected)
-                      Icon(LucideIcons.check, color: palette.habit, size: 20),
-                  ],
-                ),
-                SizedBox(height: space.space3),
-                Row(
-                  children: [
-                    for (var i = 0; i < OrbitPalette.blockRoles.length; i++) ...[
-                      if (i > 0) SizedBox(width: space.space2),
+                    for (final (i, swatch) in _swatches.indexed) ...[
+                      if (i > 0) SizedBox(width: space.space1),
                       Container(
-                        width: OrbitPalette.blockRoles[i] == 'habit' ? 34 : 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: palette.colorFor(
-                            OrbitPalette.blockRoles[i],
-                          ),
-                          borderRadius: BorderRadius.circular(7),
+                        width: _swatchWidth,
+                        height: _swatchHeight,
+                        decoration: ShapeDecoration(
+                          color: swatch,
+                          shape: orbitShape(radius.iconTile),
                         ),
                       ),
                     ],
                   ],
                 ),
+                SizedBox(width: space.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: text.rowTitle.copyWith(color: colors.ink),
+                      ),
+                      if (description != null) ...[
+                        SizedBox(height: space.space1),
+                        Text(
+                          description!,
+                          style: text.caption.copyWith(color: colors.text2),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (selected) ...[
+                  SizedBox(width: space.space3),
+                  Container(
+                    width: _checkDisc,
+                    height: _checkDisc,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.ink,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      LucideIcons.check,
+                      color: colors.onAccent,
+                      size: OrbitSizes.iconSmall,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

@@ -68,7 +68,7 @@ void main() {
     await pumpAppearance(tester);
 
     expect(find.text('Appearance'), findsWidgets);
-    expect(find.text('Colour theme'), findsOneWidget);
+    expect(find.text('THEME'), findsOneWidget);
     expect(themeCards(), findsNWidgets(7));
     for (final id in [
       'mono',
