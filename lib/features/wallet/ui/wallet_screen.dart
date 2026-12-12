@@ -9,6 +9,7 @@ import '../../../core/time/clock.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/appear_on_mount.dart';
+import '../../../core/widgets/orbit_header_button.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/wallet_providers.dart';
 import 'transaction_sheet.dart';
@@ -133,7 +134,15 @@ class _WalletBody extends ConsumerWidget {
                 ),
                 PopupMenuButton<String>(
                   key: const Key('wallet-menu'),
-                  icon: Icon(LucideIcons.moreHorizontal, color: colors.ink),
+                  // The shared button is the visual trigger; IgnorePointer
+                  // lets the tap fall through to this menu's own gesture.
+                  child: IgnorePointer(
+                    child: OrbitHeaderButton(
+                      icon: LucideIcons.moreHorizontal,
+                      label: 'More',
+                      onTap: () {},
+                    ),
+                  ),
                   onSelected: (v) {
                     if (v == 'manage') {
                       context.push('/wallet/manage');
