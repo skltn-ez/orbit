@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/features/coach/data/coach_client.dart';
-import 'package:orbit/features/coach/domain/coach_card_tags.dart';
+import 'package:orbit/features/coach/domain/coach_card_registry.dart';
 import 'package:orbit/features/fuel/engine/fuel_engine.dart'
     show FoodEntryInfo;
 import 'package:orbit/features/insights/engine/insights_engine.dart';
@@ -330,14 +330,20 @@ void main() {
   });
 
   group('system prompt', () {
-    test('lists every card id with its tag', () {
-      for (final card in CoachCardId.values) {
+    test('lists every registered card id with its keys', () {
+      expect(coachCardRegistry, isNotEmpty);
+      for (final entry in coachCardRegistry) {
         expect(
           coachSystemPrompt,
-          contains('[[card:${card.tag}]]'),
-          reason: card.tag,
+          contains(coachCardTagSyntax(entry)),
+          reason: entry.id.tag,
         );
+        expect(coachSystemPrompt, contains(entry.prompt), reason: entry.id.tag);
       }
+      // Parameterized cards document their keys in the tag line.
+      expect(coachSystemPrompt, contains('days=30|90'));
+      expect(coachSystemPrompt, contains('habit=name'));
+      expect(coachSystemPrompt, contains('schedule=keep|change'));
     });
 
     test('caps cards, forbids duplicating their numbers, keeps the rules', () {
