@@ -98,10 +98,7 @@ class AppearanceScreen extends ConsumerWidget {
               onTap: () => _openCustom(context, ref, state),
             ),
             SizedBox(height: space.space5),
-            Text(
-              'Done colour',
-              style: text.label.copyWith(color: colors.text3),
-            ),
+            const _GroupHeader('Done colour'),
             SizedBox(height: space.space3),
             OrbitCard(
               child: Column(
@@ -122,7 +119,10 @@ class AppearanceScreen extends ConsumerWidget {
                           child: _DoneSwatch(
                             key: Key('done-colour-${entry.key}'),
                             name: entry.key,
-                            color: entry.value,
+                            // White is the theme's text colour, as in the mock.
+                            color: entry.key == 'white'
+                                ? colors.ink
+                                : entry.value,
                             selected: entry.value == doneColor,
                             onTap: () =>
                                 controller.selectDoneColour(entry.key),
@@ -135,10 +135,7 @@ class AppearanceScreen extends ConsumerWidget {
               ),
             ),
             SizedBox(height: space.space5),
-            Text(
-              'Corners',
-              style: text.label.copyWith(color: colors.text3),
-            ),
+            const _GroupHeader('Corners'),
             SizedBox(height: space.space3),
             SegmentedSelector(
               key: const Key('corners-selector'),
@@ -284,17 +281,16 @@ class _DoneSwatch extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space2,
-            vertical: space.space3,
-          ),
+          // 56 minimum: grows at large text scale instead of overflowing.
+          constraints: const BoxConstraints(minHeight: _doneOptionHeight),
+          padding: EdgeInsets.symmetric(horizontal: space.space2),
           decoration: ShapeDecoration(
             color: colors.surface2,
             shape: orbitShape(
               radius.card,
               side: BorderSide(
-                color: selected ? colors.ink : colors.line,
-                width: selected ? 1.5 : 1,
+                color: selected ? colors.ink : colors.surface2,
+                width: 1.5,
               ),
             ),
           ),
@@ -302,8 +298,8 @@ class _DoneSwatch extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 18,
-                height: 18,
+                width: OrbitSizes.iconMedium,
+                height: OrbitSizes.iconMedium,
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
@@ -312,7 +308,7 @@ class _DoneSwatch extends StatelessWidget {
               SizedBox(height: space.space1),
               Text(
                 label,
-                style: text.small.copyWith(color: colors.text2),
+                style: text.small.copyWith(color: colors.ink),
               ),
             ],
           ),
@@ -364,11 +360,12 @@ class _GroupHeader extends StatelessWidget {
   }
 }
 
-/// Swatch cell and check disc sizes from the mock (no `OrbitSizes` token
-/// covers them).
+/// Swatch cell, check disc and done option sizes from the mock (no
+/// `OrbitSizes` token covers them).
 const double _swatchWidth = 14;
 const double _swatchHeight = 28;
 const double _checkDisc = 24;
+const double _doneOptionHeight = 56;
 
 /// One theme row: 4-cell swatch strip, name, copy and a check disc when
 /// selected. Row surface and border come from the app theme; the swatch
