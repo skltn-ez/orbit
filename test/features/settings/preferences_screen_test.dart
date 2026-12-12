@@ -236,5 +236,5 @@ class _FakeChecker extends UpdateChecker {
   _FakeChecker() : super(fetch: (_, _) async => throw StateError('no network'));
 
   @override
-  Future<UpdateInfo?> check() async => null;
+  Future<UpdateCheckResult> check() async => const UpdateCheckResult(info: null, failed: false);
 }

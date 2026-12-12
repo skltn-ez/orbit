@@ -23,9 +23,9 @@ class FakeChecker extends UpdateChecker {
   var calls = 0;
 
   @override
-  Future<UpdateInfo?> check() async {
+  Future<UpdateCheckResult> check() async {
     calls++;
-    return info;
+    return UpdateCheckResult(info: info, failed: false);
   }
 }
 
