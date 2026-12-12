@@ -46,6 +46,33 @@ void main() {
     });
   });
 
+  group('day labels', () {
+    test('short label: Today, Yesterday, weekday + day', () {
+      expect(walletDayShortLabel('2026-03-11', '2026-03-11'), 'Today');
+      expect(walletDayShortLabel('2026-03-10', '2026-03-11'), 'Yesterday');
+      expect(walletDayShortLabel('2026-03-05', '2026-03-11'), 'Thu 5');
+      expect(walletDayShortLabel('2026-03-01', '2026-03-11'), 'Sun 1');
+    });
+
+    test('wheel label: Today, Yesterday, weekday day month', () {
+      expect(walletDayWheelLabel('2026-03-11', '2026-03-11'), 'Today');
+      expect(walletDayWheelLabel('2026-03-10', '2026-03-11'), 'Yesterday');
+      expect(walletDayWheelLabel('2026-03-05', '2026-03-11'), 'Thu 5 Mar');
+      expect(walletDayWheelLabel('2025-12-31', '2026-03-11'), 'Wed 31 Dec');
+    });
+
+    test('wheel range never includes a future day', () {
+      const today = '2026-03-11';
+      final days = [
+        for (var i = 0; i < walletDateWheelDays; i++)
+          walletAddDays(today, -i),
+      ];
+      expect(days.first, today);
+      expect(days.last, walletAddDays(today, -(walletDateWheelDays - 1)));
+      expect(days.every((d) => d.compareTo(today) <= 0), isTrue);
+    });
+  });
+
   group('spendAxisDays', () {
     test('labels 1, 8, 15, 22 and the last day of the month', () {
       expect(spendAxisDays('2026-12'), [1, 8, 15, 22, 31]);

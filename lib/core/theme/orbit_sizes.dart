@@ -55,6 +55,19 @@ abstract final class OrbitSizes {
   /// (46, WalletCalc mockup).
   static const double keypadKey = 46;
 
+  /// Height of the transaction sheet's two-row category strip (2 x 36).
+  static const double categoryStripHeight = 72;
+
+  /// Height of a category chip in the transaction sheet (36, WalletCalc
+  /// mockup).
+  static const double categoryChipHeight = 36;
+
+  /// Row height in the transaction sheet's vertical date wheel (36).
+  static const double dayWheelRow = 36;
+
+  /// Visible rows in the date wheel (5 + the selected band).
+  static const int dayWheelRows = 5;
+
   /// Width of the weekly-count number between its steppers (28).
   static const double stepperValueWidth = 28;
 
