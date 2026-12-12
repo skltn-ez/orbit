@@ -42,6 +42,7 @@ void main() {
     int menuLabelOpens = 0,
     Size size = const Size(400, 800),
     bool hapticsEnabled = true,
+    bool compact = false,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -76,6 +77,7 @@ void main() {
                   child: CreateMenu(
                     label: 'Create new',
                     bottom: 86,
+                    compact: compact,
                     menuLabelOpens: menuLabelOpens,
                     onOpened: () => opened++,
                     hapticsEnabled: hapticsEnabled,
@@ -337,5 +339,44 @@ void main() {
     expect(dialButton('Habit'), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('compact dial: 56px buttons, no floating labels', (
+    tester,
+  ) async {
+    await pumpHost(tester, compact: true);
+    await open(tester);
+
+    for (final label in ['Fuel', 'Weight', 'Expense']) {
+      final size = tester.getSize(dialButton(label));
+      expect(size.width, CreateMenu.compactDialSize, reason: label);
+      expect(size.height, CreateMenu.compactDialSize, reason: label);
+    }
+    expect(find.text('Fuel'), findsNothing);
+    expect(find.text('Plan entry'), findsNothing);
+    expect(tester, meetsGuideline(androidTapTargetGuideline));
+  });
+
+  testWidgets('compact dial still runs its item and closes', (tester) async {
+    await pumpHost(tester, compact: true);
+    await open(tester);
+
+    await tester.tap(dialButton('Expense'));
+    await tester.pumpAndSettle();
+
+    expect(tapped, ['Expense']);
+    expect(dialButton('Expense'), findsNothing);
+  });
+
+  testWidgets('compact dial never shows labels on long-press', (
+    tester,
+  ) async {
+    await pumpHost(tester, compact: true);
+
+    await tester.longPress(find.byKey(const Key('create-menu-open')));
+    await tester.pumpAndSettle();
+
+    expect(dialButton('Habit'), findsOneWidget);
+    expect(find.text('Habit'), findsNothing);
   });
 }

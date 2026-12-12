@@ -45,6 +45,9 @@ class CreateMenuItem {
 /// as [menuLabelOpens] and bumps it via [onOpened] — and on every open
 /// after that only when the FAB is long-pressed.
 ///
+/// [compact] is the Wallet variant (docs/redesign/REDESIGN-SPEC.md §9.4):
+/// 56px buttons at the FAB radius, never any floating labels.
+///
 /// Place it as a `Positioned.fill` child of the screen's `Stack` and pass
 /// the same insets the screen uses for its [AddFab]. The whole open/close
 /// is one `TweenAnimationBuilder` (0 closed -> 1 open) on
@@ -60,6 +63,7 @@ class CreateMenu extends StatefulWidget {
     this.menuLabelOpens = 0,
     this.onOpened,
     this.hapticsEnabled = true,
+    this.compact = false,
     super.key,
   });
 
@@ -92,6 +96,9 @@ class CreateMenu extends StatefulWidget {
   /// open tick.
   final bool hapticsEnabled;
 
+  /// Wallet dial: 56px [dial], icon-only, no floating labels.
+  final bool compact;
+
   /// Opens that still show the floating labels.
   static const int labelledOpens = 3;
 
@@ -100,6 +107,9 @@ class CreateMenu extends StatefulWidget {
 
   /// Speed-dial button edge length.
   static const double dialSize = 52;
+
+  /// Edge length of the [compact] (Wallet) dial buttons.
+  static const double compactDialSize = 56;
 
   /// Gap between the FAB, the column and the row.
   static const double dialGap = 12;
@@ -110,6 +120,9 @@ class CreateMenu extends StatefulWidget {
 
 class _CreateMenuState extends State<CreateMenu> {
   bool _open = false;
+
+  double get _dialSize =>
+      widget.compact ? CreateMenu.compactDialSize : CreateMenu.dialSize;
 
   /// Whether floating labels are visible for this open (captured at open
   /// time so a counter write cannot hide them mid-animation).
@@ -122,8 +135,9 @@ class _CreateMenuState extends State<CreateMenu> {
     orbitHapticIf(widget.hapticsEnabled, HapticFeedback.selectionClick);
     setState(() {
       _open = true;
-      _labelsOn =
-          forceLabels || widget.menuLabelOpens < CreateMenu.labelledOpens;
+      _labelsOn = !widget.compact &&
+          (forceLabels ||
+              widget.menuLabelOpens < CreateMenu.labelledOpens);
     });
     widget.onOpened?.call();
   }
@@ -217,18 +231,15 @@ class _CreateMenuState extends State<CreateMenu> {
               if (t > 0) ...[
                 // Column above the FAB — bottom item nearest the FAB.
                 Positioned(
-                  right:
-                      fabRight + (CreateMenu.fabSize - CreateMenu.dialSize) / 2,
-                  bottom:
-                      widget.bottom + CreateMenu.fabSize + CreateMenu.dialGap,
+                  right: fabRight + (CreateMenu.fabSize - _dialSize) / 2,
+                  bottom: widget.bottom + CreateMenu.fabSize + CreateMenu.dialGap,
                   child: _dialColumn(context, t),
                 ),
                 // Row to the left of the FAB.
                 Positioned(
                   right: fabRight + CreateMenu.fabSize + CreateMenu.dialGap,
                   bottom:
-                      widget.bottom +
-                      (CreateMenu.fabSize - CreateMenu.dialSize) / 2,
+                      widget.bottom + (CreateMenu.fabSize - _dialSize) / 2,
                   child: _dialRow(context, t),
                 ),
               ],
@@ -307,16 +318,26 @@ class _CreateMenuState extends State<CreateMenu> {
         behavior: HitTestBehavior.opaque,
         onTap: () => _run(item),
         child: Container(
-          width: CreateMenu.dialSize,
-          height: CreateMenu.dialSize,
+          width: _dialSize,
+          height: _dialSize,
           decoration: ShapeDecoration(
             color: colors.surface,
-            shape: orbitShape(radius.dial),
+            shape: orbitShape(widget.compact ? radius.fab : radius.dial),
           ),
           child: Icon(item.icon, size: 20, color: colors.ink),
         ),
       ),
     );
+
+    if (widget.compact) {
+      return Opacity(
+        opacity: p,
+        child: Transform.translate(
+          offset: Offset(0, (1 - p) * space.space2),
+          child: IgnorePointer(ignoring: !_open, child: button),
+        ),
+      );
+    }
 
     final label = Container(
       padding: EdgeInsets.symmetric(
@@ -353,13 +374,13 @@ class _CreateMenuState extends State<CreateMenu> {
               if (_labelsOn)
                 labelOnLeft
                     ? Positioned(
-                        right: CreateMenu.dialSize + space.space3,
+                        right: _dialSize + space.space3,
                         top: 0,
                         bottom: 0,
                         child: Center(child: floatingLabel),
                       )
                     : Positioned(
-                        bottom: CreateMenu.dialSize + space.space2,
+                        bottom: _dialSize + space.space2,
                         left: -space.space5 * 2,
                         right: -space.space5 * 2,
                         child: Center(child: floatingLabel),

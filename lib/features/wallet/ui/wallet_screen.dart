@@ -6,9 +6,10 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/time/clock.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
-import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/appear_on_mount.dart';
+import '../../../core/widgets/create_menu.dart';
 import '../../../core/widgets/orbit_header_button.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/wallet_providers.dart';
@@ -34,7 +35,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.orbitColors;
     final space = context.orbitSpace;
     final currentMonth = ref.watch(currentMonthProvider);
     final month = _month ?? currentMonth;
@@ -62,19 +62,40 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             ),
           ),
         ),
-        Positioned(
-          right: space.space5,
-          bottom:
-              EmptyTabScaffold.navBarReserve -
-              OrbitNavBarReserve.inset +
-              OrbitNavBarReserve.gap,
-          child: AddFab(
-            color: colors.accent,
+        // Speed dial (spec 9.4): Expense above, Income left, both preset
+        // the Add transaction sheet. Full-bleed so the scrim covers the
+        // screen; the FAB itself sits where AddFab sits on other tabs.
+        Positioned.fill(
+          child: CreateMenu(
             label: 'Add transaction',
-            onPressed: () => TransactionSheet.show(
-              context,
-              day: walletDayKeyOf(ref.read(clockProvider)()),
-            ),
+            compact: true,
+            bottom:
+                EmptyTabScaffold.navBarReserve -
+                OrbitNavBarReserve.inset +
+                OrbitNavBarReserve.gap,
+            hapticsEnabled: ref.watch(prefsProvider).value?.haptics ?? true,
+            rowItems: [
+              CreateMenuItem(
+                icon: LucideIcons.arrowDownLeft,
+                label: 'Add income',
+                onTap: () => TransactionSheet.show(
+                  context,
+                  day: walletDayKeyOf(ref.read(clockProvider)()),
+                  kind: 'income',
+                ),
+              ),
+            ],
+            columnItems: [
+              CreateMenuItem(
+                icon: LucideIcons.arrowUpRight,
+                label: 'Add expense',
+                onTap: () => TransactionSheet.show(
+                  context,
+                  day: walletDayKeyOf(ref.read(clockProvider)()),
+                  kind: 'expense',
+                ),
+              ),
+            ],
           ),
         ),
       ],
