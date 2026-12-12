@@ -7,6 +7,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../data/plan_repository.dart';
 import '../providers/plan_providers.dart';
@@ -656,13 +657,23 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
     final text = context.orbitText;
     final radius = context.orbitRadius;
     final selected = _kind == value;
+    final emoji = ref.watch(planKindEmojiForProvider(value));
     return ChoiceChip(
       key: Key('plan-kind-$value'),
-      label: Text(
-        planKindLabel(kind),
-        style: text.label.copyWith(
-          color: selected ? colors.onBlock : colors.muted,
-        ),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (emoji != null) ...[
+            OrbitGlyph(icon: emoji, fallback: LucideIcons.square, size: 12),
+            SizedBox(width: context.orbitSpace.space1),
+          ],
+          Text(
+            planKindLabel(kind),
+            style: text.label.copyWith(
+              color: selected ? colors.onBlock : colors.muted,
+            ),
+          ),
+        ],
       ),
       selected: selected,
       showCheckmark: false,

@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/theme/orbit_sizes.dart';
+import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../providers/plan_providers.dart';
 import 'plan_format.dart';
@@ -436,17 +437,20 @@ class _DayPreview extends ConsumerWidget {
 
 /// One occurrence inside the preview: start time, a divider bar, then the
 /// name over "Kind · place".
-class _PreviewItem extends StatelessWidget {
+class _PreviewItem extends ConsumerWidget {
   const _PreviewItem({required this.occurrence});
 
   final PlanOccurrence occurrence;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
     final place = occurrence.location;
+    final emoji = ref.watch(
+      planKindEmojiForProvider(planKindKeyOf(occurrence.kind)),
+    );
     final sub = place == null || place.isEmpty
         ? planKindLabel(occurrence.kind)
         : '${planKindLabel(occurrence.kind)} · $place';
@@ -480,14 +484,28 @@ class _PreviewItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                occurrence.name,
-                style: text.bodyStrong.copyWith(
-                  color: colors.ink,
-                  fontWeight: FontWeight.w700,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  if (emoji != null) ...[
+                    OrbitGlyph(
+                      icon: emoji,
+                      fallback: LucideIcons.square,
+                      size: 12,
+                    ),
+                    SizedBox(width: space.space1),
+                  ],
+                  Expanded(
+                    child: Text(
+                      occurrence.name,
+                      style: text.bodyStrong.copyWith(
+                        color: colors.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
               Text(
                 sub,

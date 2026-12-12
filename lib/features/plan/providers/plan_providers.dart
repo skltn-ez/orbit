@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/plan_kind_emoji.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/utils/local_clock.dart';
+import '../../appearance/providers/appearance_providers.dart';
 import '../../habits/engine/habit_engine.dart' show addDays;
 import '../data/plan_repository.dart';
 import '../engine/plan_engine.dart';
@@ -29,6 +31,9 @@ export '../engine/plan_engine.dart'
         planItemActiveOn,
         planKindFromString,
         weekDayKeys;
+
+export '../../../core/data/plan_kind_emoji.dart'
+    show planKindEmojiKey, planKindKeyOf, planKindKeys;
 
 // Day-key math is the habits engine's, not re-written here.
 export '../../habits/engine/habit_engine.dart'
@@ -134,6 +139,20 @@ final planNowProvider = Provider<DateTime>(
 final planTodayProvider = Provider<String>(
   (ref) => KathmanduDay.dayKey(ref.watch(planNowProvider)),
 );
+
+/// Optional emoji per Plan kind, live from `app_settings`
+/// (`plan.kindEmoji.class|training|exam|other`). Empty when unset.
+final planKindEmojiProvider = StreamProvider<Map<String, String>>((ref) {
+  return ref
+      .watch(settingsRepositoryProvider)
+      .watchAll()
+      .map(planKindEmojiFrom);
+});
+
+/// The emoji for one stored kind string, or null when the kind has none.
+final planKindEmojiForProvider = Provider.family<String?, String>((ref, kind) {
+  return ref.watch(planKindEmojiProvider).value?[kind];
+});
 
 /// Minutes since midnight (0..1440) of the injected clock, Kathmandu wall
 /// time. The engine never reads a clock; this is the only place "now" is

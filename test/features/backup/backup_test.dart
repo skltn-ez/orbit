@@ -330,6 +330,37 @@ void main() {
       expect(actual, expected);
     });
 
+    test('plan kind emoji round-trips through export and restore', () async {
+      await db
+          .into(db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(
+              key: 'plan.kindEmoji.class',
+              value: '🎓',
+            ),
+          );
+      await db
+          .into(db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(
+              key: 'plan.kindEmoji.exam',
+              value: '📝',
+            ),
+          );
+
+      final backup = await makeService().createSnapshotFile(db);
+      await wipeAll(db);
+      expect(await db.select(db.appSettings).get(), isEmpty);
+
+      await makeService().restoreFromFile(backupFile: backup, db: db);
+      final restored = {
+        for (final row in await reopened!.select(reopened!.appSettings).get())
+          row.key: row.value,
+      };
+      expect(restored['plan.kindEmoji.class'], '🎓');
+      expect(restored['plan.kindEmoji.exam'], '📝');
+    });
+
     test('v2-schema backup migrates up and keeps its data', () async {
       // Build a real v2 file: generated v2 schema + rows, then VACUUM INTO.
       final verifier = SchemaVerifier(generated.GeneratedHelper());

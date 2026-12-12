@@ -575,6 +575,45 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('a category saved with an emoji renders it on Wallet', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('add-category-expense')),
+        200,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('add-category-expense')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('new-cat-name')), 'Pets');
+      await tester.tap(find.byKey(const Key('glyph-tab-emoji')));
+      await tester.pump();
+      final emojiTile = find.byKey(const Key('glyph-emoji-🐶'));
+      await tester.ensureVisible(emojiTile);
+      await tester.pumpAndSettle();
+      await tester.tap(emojiTile);
+      await tester.pump();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+
+      final petsId = await categoryId('Pets');
+      final rows = await (db.select(
+        db.moneyCategories,
+      )..where((t) => t.id.equals(petsId))).get();
+      expect(rows.single.icon, '🐶');
+
+      // Manage row renders the emoji (OrbitGlyph), not a Lucide icon.
+      final nameFinder = find.byKey(Key('cat-name-$petsId'));
+      await tester.scrollUntilVisible(nameFinder, -200);
+      await tester.pumpAndSettle();
+      expect(find.text('🐶'), findsWidgets);
+      await disposeApp(tester);
+    });
+
     testWidgets('deleting a used category is blocked with archive offer', (
       tester,
     ) async {
