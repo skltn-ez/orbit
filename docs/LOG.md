@@ -13,6 +13,18 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.22.0
+
+- Task: ship redesign phase 6 as v0.22.0 (0.22.0+31).
+- Merged: #59 Coach cards with parameters (Devin): `[[card:<id> key=value]]` parser (max 2 per
+  reply, old ids unchanged), registry validating ids/keys/types/ranges/habit names (invalid cards
+  dropped whole), local engines for `habit_whatif`, `weight_trend days=30|90`,
+  `budget_projection` (integer paisa); card controls recompute locally; the system-prompt card list
+  is generated from the registry. `focus_vs_goal` waits for Focus (v0.24). Coach screen restyle
+  shipped earlier in v0.21.0 (#55).
+- Release fixes: update-check test fixtures bumped (next version 0.23.0).
+- Checks: analyze ✅ · tests 972 passed, 1 skipped · release APK built by check.ps1.
+
 ## 2026-12-12 — Orchestrator (Claude Code) — fix/update-fallback (v0.21.1)
 
 - Task: hotfix v0.21.1 (0.21.1+30). Owner report: Check now said "You're up to date" while

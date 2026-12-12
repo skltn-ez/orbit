@@ -9,8 +9,9 @@ Update this file at the end of every session. Newest state on top.
   v0.20.0: Plan, Fuel, Wallet, Insights restyles, all sheets, habit sheet and detail.
   v0.21.0 (`0.21.0+29`): Settings hub, Appearance, Preferences (Haptics, Only today's, Show
   paused, View switcher, Shrink nav, Updates, Week starts, Tick effect, Completed last; Day
-  starts dropped), sheet size tokens (`OrbitSizes`), Coach screen restyle. Next: Coach cards
-  with parameters (v0.22.0), Notes (v0.23.0, branch `feat/notes` waiting), Focus + native
+  starts dropped), sheet size tokens (`OrbitSizes`), Coach screen restyle; v0.21.1 update-check
+  hotfix. v0.22.0 (`0.22.0+31`): Coach cards with parameters (habit what-if, weight trend 30/90,
+  budget projection). Next: Notes (v0.23.0, branch `feat/notes` waiting), Focus + native
   alarm (v0.24.0). Task files and owner questions live in `C:\dev\orbit-tasks\`.
 
 - Habit pause — **done**, shipped as v0.18.0 (`0.18.0+26`) via
@@ -145,7 +146,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.21.1` (update-check hotfix).
+- Last tag `v0.22.0`.
 
 ## Done
 
