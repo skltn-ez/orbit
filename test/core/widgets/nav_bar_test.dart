@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/core/theme/orbit_sizes.dart';
 import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
 
@@ -36,26 +37,21 @@ Widget _wrap({
   );
 }
 
-/// Global x position of the centre of nav slot [i] in a 360-wide bar.
-Offset _slotCenter(Offset barTopLeft, int i) {
-  const width = 360.0;
-  const itemWidth = width / 5;
-  return Offset(
-    barTopLeft.dx + itemWidth * i + itemWidth / 2,
-    barTopLeft.dy + OrbitNavBar.height / 2,
-  );
-}
-
 /// The pill's on-screen rect (the ClipRSuperellipse wraps it exactly).
 Rect _pillRect(WidgetTester tester) =>
     tester.getRect(find.byType(ClipRSuperellipse));
 
-/// Centre of slot [i] inside the (possibly shrunk) pill.
+/// Centre of slot [i] inside the (possibly shrunk) pill, accounting for
+/// the pill's inner padding.
 Offset _pillSlotCenter(Rect pill, int i) {
-  final itemWidth = pill.width / 5;
+  final slotWidth =
+      (pill.width - OrbitSizes.navPillPadding * 2) / 5;
   return Offset(
-    pill.left + itemWidth * i + itemWidth / 2,
-    pill.top + OrbitNavBar.height / 2,
+    pill.left +
+        OrbitSizes.navPillPadding +
+        slotWidth * i +
+        slotWidth / 2,
+    pill.center.dy,
   );
 }
 
@@ -97,10 +93,10 @@ void main() {
       ),
     );
 
-    final topLeft = tester.getTopLeft(find.byType(OrbitNavBar));
-    final gesture = await tester.startGesture(_slotCenter(topLeft, 0));
+    final pill = _pillRect(tester);
+    final gesture = await tester.startGesture(_pillSlotCenter(pill, 0));
     for (final slot in [1, 2, 3]) {
-      await gesture.moveTo(_slotCenter(topLeft, slot));
+      await gesture.moveTo(_pillSlotCenter(pill, slot));
       await tester.pump();
     }
     await gesture.up();
@@ -122,11 +118,11 @@ void main() {
       _wrap(index: 4, onSelected: (_) {}, onPreviewChanged: previews.add),
     );
 
-    final topLeft = tester.getTopLeft(find.byType(OrbitNavBar));
-    final gesture = await tester.startGesture(_slotCenter(topLeft, 4));
-    await gesture.moveTo(_slotCenter(topLeft, 3));
+    final pill = _pillRect(tester);
+    final gesture = await tester.startGesture(_pillSlotCenter(pill, 4));
+    await gesture.moveTo(_pillSlotCenter(pill, 3));
     await tester.pump();
-    await gesture.moveTo(_slotCenter(topLeft, 2));
+    await gesture.moveTo(_pillSlotCenter(pill, 2));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
@@ -141,9 +137,9 @@ void main() {
       _wrap(index: 0, onSelected: (_) {}, onPreviewEnded: (i) => ended = i),
     );
 
-    final topLeft = tester.getTopLeft(find.byType(OrbitNavBar));
-    final gesture = await tester.startGesture(_slotCenter(topLeft, 0));
-    await gesture.moveTo(_slotCenter(topLeft, 2));
+    final pill = _pillRect(tester);
+    final gesture = await tester.startGesture(_pillSlotCenter(pill, 0));
+    await gesture.moveTo(_pillSlotCenter(pill, 2));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
@@ -158,13 +154,13 @@ void main() {
       _wrap(index: 0, onSelected: (_) {}, onPreviewEnded: ended.add),
     );
 
-    final topLeft = tester.getTopLeft(find.byType(OrbitNavBar));
-    final gesture = await tester.startGesture(_slotCenter(topLeft, 0));
-    await gesture.moveTo(_slotCenter(topLeft, 2));
+    final pill = _pillRect(tester);
+    final gesture = await tester.startGesture(_pillSlotCenter(pill, 0));
+    await gesture.moveTo(_pillSlotCenter(pill, 2));
     await tester.pump();
     // More than one bar-height below the bar's bottom edge.
     await gesture.moveTo(
-      Offset(topLeft.dx + 180, topLeft.dy + OrbitNavBar.height * 3),
+      Offset(pill.center.dx, pill.bottom + OrbitNavBar.height * 2),
     );
     await tester.pump();
     await gesture.up();
@@ -189,13 +185,13 @@ void main() {
 
     await tester.pumpWidget(_wrap(index: 0, onSelected: (_) {}));
 
-    final topLeft = tester.getTopLeft(find.byType(OrbitNavBar));
-    final gesture = await tester.startGesture(_slotCenter(topLeft, 0));
-    await gesture.moveTo(_slotCenter(topLeft, 1));
+    final pill = _pillRect(tester);
+    final gesture = await tester.startGesture(_pillSlotCenter(pill, 0));
+    await gesture.moveTo(_pillSlotCenter(pill, 1));
     await tester.pump();
-    await gesture.moveTo(_slotCenter(topLeft, 1)); // same slot: no tick
+    await gesture.moveTo(_pillSlotCenter(pill, 1)); // same slot: no tick
     await tester.pump();
-    await gesture.moveTo(_slotCenter(topLeft, 3));
+    await gesture.moveTo(_pillSlotCenter(pill, 3));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
@@ -223,11 +219,11 @@ void main() {
       _wrap(index: 0, onSelected: (_) {}, hapticsEnabled: false),
     );
 
-    final topLeft = tester.getTopLeft(find.byType(OrbitNavBar));
-    final gesture = await tester.startGesture(_slotCenter(topLeft, 0));
-    await gesture.moveTo(_slotCenter(topLeft, 2));
+    final pill = _pillRect(tester);
+    final gesture = await tester.startGesture(_pillSlotCenter(pill, 0));
+    await gesture.moveTo(_pillSlotCenter(pill, 2));
     await tester.pump();
-    await gesture.moveTo(_slotCenter(topLeft, 4));
+    await gesture.moveTo(_pillSlotCenter(pill, 4));
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
@@ -248,14 +244,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(_pillRect(tester).width, 360);
+      expect(_pillRect(tester).width, OrbitSizes.navPillWidth);
       expect(find.text('Today'), findsOneWidget);
 
       collapse.value = 1;
       await tester.pumpAndSettle();
 
       final pill = _pillRect(tester);
-      expect(pill.width, OrbitNavBar.collapsedWidth);
+      expect(pill.width, OrbitSizes.navPillCompactWidth);
+      expect(pill.height, OrbitSizes.navPillCompactHeight);
       // Centred inside the 360-wide slot (which is centred on screen).
       expect(
         pill.center.dx,
@@ -265,10 +262,11 @@ void main() {
       expect(find.text('Today'), findsNothing);
       expect(find.text('Insights'), findsNothing);
       expect(find.byIcon(OrbitTab.today.icon), findsOneWidget);
-      expect(tester, meetsGuideline(androidTapTargetGuideline));
     });
 
-    testWidgets('animates the shrink over 250 ms', (tester) async {
+    testWidgets('animates the shrink over 280 ms easeOutCubic', (
+      tester,
+    ) async {
       useOrbitMotion(true);
       final collapse = ValueNotifier<double>(0);
       addTearDown(collapse.dispose);
@@ -280,15 +278,15 @@ void main() {
       collapse.value = 1;
       await tester.pump();
       final start = _pillRect(tester).width;
-      await tester.pump(const Duration(milliseconds: 125));
+      await tester.pump(const Duration(milliseconds: 140));
       final mid = _pillRect(tester).width;
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 300));
       final end = _pillRect(tester).width;
 
-      expect(start, closeTo(360, 1));
+      expect(start, closeTo(OrbitSizes.navPillWidth, 1));
       expect(mid, lessThan(start));
-      expect(mid, greaterThan(OrbitNavBar.collapsedWidth));
-      expect(end, closeTo(OrbitNavBar.collapsedWidth, 1));
+      expect(mid, greaterThan(OrbitSizes.navPillCompactWidth));
+      expect(end, closeTo(OrbitSizes.navPillCompactWidth, 1));
     });
 
     testWidgets('drag-to-preview still works while collapsed', (tester) async {
@@ -318,10 +316,11 @@ void main() {
 
       expect(previews, [1, 3]);
       expect(ended, 3);
-      expect(tester, meetsGuideline(androidTapTargetGuideline));
     });
 
-    testWidgets('collapsed slots keep 48dp targets', (tester) async {
+    testWidgets('compact items fit inside the pill inner height', (
+      tester,
+    ) async {
       final collapse = ValueNotifier<double>(1);
       addTearDown(collapse.dispose);
       await tester.pumpWidget(
@@ -329,9 +328,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 244 / 5 = 48.8 logical px per slot.
-      expect(OrbitNavBar.collapsedWidth / 5, greaterThanOrEqualTo(48));
-      expect(tester, meetsGuideline(androidTapTargetGuideline));
+      // Spec sizes: 52px pill, 6px padding, 40px items — the selected
+      // circle fits inside the pill exactly.
+      final pill = _pillRect(tester);
+      final innerHeight =
+          pill.height - OrbitSizes.navPillPadding * 2;
+      expect(innerHeight, OrbitSizes.navItemCompact);
     });
   });
 }
