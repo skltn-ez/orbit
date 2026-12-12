@@ -4,9 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
-import '../../../core/theme/orbit_colors.dart';
-import '../../../core/theme/orbit_radius.dart';
-import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/orbit_sheet.dart';
@@ -344,7 +341,6 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
     final today = ref.watch(planTodayProvider);
     final overlap = _hasOverlap(today);
 
@@ -360,187 +356,130 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              _isEdit ? 'Edit entry' : 'Add to plan',
-              style: text.rowTitle.copyWith(color: colors.ink),
-            ),
-            SizedBox(height: space.space1),
-            Text(
-              _weekly ? 'Repeats weekly' : planLongDate(_day, today),
-              style: text.caption.copyWith(color: colors.muted),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _isEdit ? 'Edit entry' : 'Add to plan',
+                    style: text.sheetTitle.copyWith(color: colors.ink),
+                  ),
+                ),
+                _closeButton(),
+              ],
             ),
             SizedBox(height: space.space4),
 
+            _typeTrack(),
+            SizedBox(height: space.space4),
+
+            _label('Title'),
+            SizedBox(height: space.space2),
             _field(
               key: const Key('plan-name'),
               controller: _name,
-              hint: 'Title (e.g. DBMS)',
-              colors: colors,
-              text: text,
-              radius: radius,
+              hint: 'e.g. DBMS class',
             ),
-            SizedBox(height: space.space3),
+            SizedBox(height: space.space4),
 
-            // Kind chips — every kind uses the same blue (decision 2).
+            _label('Kind'),
+            SizedBox(height: space.space2),
             Wrap(
               spacing: space.space2,
+              runSpacing: space.space2,
               children: [
-                for (final (value, kind) in _kinds)
-                  ChoiceChip(
-                    key: Key('plan-kind-$value'),
-                    label: Text(
-                      planKindLabel(kind),
-                      style: text.caption.copyWith(
-                        color: _kind == value ? colors.onBlock : colors.ink,
-                      ),
-                    ),
-                    selected: _kind == value,
-                    selectedColor: colors.train,
-                    backgroundColor: colors.ground,
-                    side: BorderSide(color: colors.hairline),
-                    onSelected: (_) => setState(() => _kind = value),
-                  ),
+                for (final (value, kind) in _kinds) _kindChip(value, kind),
               ],
             ),
-            SizedBox(height: space.space3),
-
-            // Weekly vs one-off. Locked while editing: a stored row already
-            // is one or the other.
-            Row(
-              children: [
-                _modeChip(
-                  key: const Key('plan-mode-weekly'),
-                  label: 'Weekly',
-                  selected: _weekly,
-                  onSelected: _isEdit
-                      ? null
-                      : () => setState(() => _weekly = true),
-                ),
-                SizedBox(width: space.space2),
-                _modeChip(
-                  key: const Key('plan-mode-oneoff'),
-                  label: 'One-off',
-                  selected: !_weekly,
-                  onSelected: _isEdit
-                      ? null
-                      : () => setState(() => _weekly = false),
-                ),
-              ],
-            ),
-            SizedBox(height: space.space3),
+            SizedBox(height: space.space4),
 
             if (_weekly) ...[
-              Wrap(
-                spacing: space.space2,
-                runSpacing: space.space2,
-                children: [
-                  for (var weekday = 1; weekday <= 7; weekday++)
-                    ChoiceChip(
-                      key: Key('plan-weekday-$weekday'),
-                      label: Text(
-                        planWeekdayName(weekday),
-                        style: text.caption.copyWith(
-                          color: _weekdayMask & (1 << (weekday - 1)) != 0
-                              ? colors.onBlock
-                              : colors.ink,
-                        ),
-                      ),
-                      selected: _weekdayMask & (1 << (weekday - 1)) != 0,
-                      selectedColor: colors.train,
-                      backgroundColor: colors.ground,
-                      side: BorderSide(color: colors.hairline),
-                      onSelected: (_) => _toggleWeekday(weekday),
-                    ),
-                ],
-              ),
-              SizedBox(height: space.space3),
-            ] else ...[
+              _label('Repeats on'),
+              SizedBox(height: space.space2),
+              _dayRow(),
+            ] else
               _valueButton(
                 key: const Key('plan-date'),
-                label: planLongDate(_day, today),
+                caption: 'Date',
+                value: planLongDate(_day, today),
                 onTap: () => _pickDay(oneOff: true, isUntil: false),
-                colors: colors,
-                text: text,
-                radius: radius,
               ),
-              SizedBox(height: space.space3),
-            ],
+            SizedBox(height: space.space4),
 
             // Times — always timed (decision 5).
             Row(
               children: [
                 Expanded(
-                  child: _valueButton(
-                    key: const Key('plan-start'),
-                    label: formatMinutes(_startMinute),
-                    onTap: () => _pickTime(start: true),
-                    colors: colors,
-                    text: text,
-                    radius: radius,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _label('Starts'),
+                      SizedBox(height: space.space2),
+                      _valueButton(
+                        key: const Key('plan-start'),
+                        value: formatMinutes(_startMinute),
+                        onTap: () => _pickTime(start: true),
+                      ),
+                    ],
                   ),
                 ),
                 SizedBox(width: space.space2),
                 Expanded(
-                  child: _valueButton(
-                    key: const Key('plan-end'),
-                    label: formatMinutes(_endMinute),
-                    onTap: () => _pickTime(start: false),
-                    colors: colors,
-                    text: text,
-                    radius: radius,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _label('Ends'),
+                      SizedBox(height: space.space2),
+                      _valueButton(
+                        key: const Key('plan-end'),
+                        value: formatMinutes(_endMinute),
+                        onTap: () => _pickTime(start: false),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            SizedBox(height: space.space3),
+            SizedBox(height: space.space4),
 
+            _label('Location (optional)'),
+            SizedBox(height: space.space2),
             _field(
               key: const Key('plan-location'),
               controller: _location,
-              hint: 'Location (optional)',
-              colors: colors,
-              text: text,
-              radius: radius,
+              hint: 'e.g. Room 204',
             ),
 
             if (_weekly) ...[
-              SizedBox(height: space.space3),
-              Text(
-                'Semester (optional)',
-                style: text.caption.copyWith(color: colors.muted),
-              ),
+              SizedBox(height: space.space4),
+              _label('Semester (optional)'),
               SizedBox(height: space.space2),
               Row(
                 children: [
                   Expanded(
                     child: _valueButton(
                       key: const Key('plan-valid-from'),
-                      label: _validFrom == null
-                          ? 'From'
+                      caption: 'From',
+                      value: _validFrom == null
+                          ? 'Not set'
                           : planShortDate(_validFrom!, today),
                       onTap: () => _pickDay(oneOff: false, isUntil: false),
                       onClear: _validFrom == null
                           ? null
                           : () => setState(() => _validFrom = null),
-                      colors: colors,
-                      text: text,
-                      radius: radius,
                     ),
                   ),
                   SizedBox(width: space.space2),
                   Expanded(
                     child: _valueButton(
                       key: const Key('plan-valid-until'),
-                      label: _validUntil == null
-                          ? 'Until'
+                      caption: 'Until',
+                      value: _validUntil == null
+                          ? 'Not set'
                           : planShortDate(_validUntil!, today),
                       onTap: () => _pickDay(oneOff: false, isUntil: true),
                       onClear: _validUntil == null
                           ? null
                           : () => setState(() => _validUntil = null),
-                      colors: colors,
-                      text: text,
-                      radius: radius,
                     ),
                   ),
                 ],
@@ -575,107 +514,283 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
                 style: text.caption.copyWith(color: colors.alert),
               ),
             ],
-            SizedBox(height: space.space4),
 
-            Row(
-              children: [
-                if (_isEdit) ...[
-                  _button(
-                    key: const Key('plan-delete'),
-                    label: 'Delete',
-                    color: colors.alert,
-                    onPressed: _delete,
+            // Footer: divider, full-width CTA, then Delete for edits.
+            SizedBox(height: space.space4),
+            Divider(height: 1, thickness: 1, color: colors.line),
+            SizedBox(height: space.space4),
+            _saveButton(),
+            if (_isEdit)
+              Center(
+                child: TextButton(
+                  key: const Key('plan-delete'),
+                  onPressed: () {
+                    _delete();
+                  },
+                  child: Text(
+                    'Delete',
+                    style: text.body.copyWith(color: colors.alert),
                   ),
-                  SizedBox(width: space.space3),
-                ],
-                Expanded(
-                  child: _button(
-                    key: const Key('plan-save'),
-                    label: 'Save',
-                    color: colors.train,
-                    onPressed: _save,
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: space.space2),
-            Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'Cancel',
-                  style: text.body.copyWith(color: colors.muted),
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _modeChip({
-    required Key key,
-    required String label,
-    required bool selected,
-    required VoidCallback? onSelected,
-  }) {
+  // ---- pieces ----
+
+  Widget _label(String label) {
     final colors = context.orbitColors;
     final text = context.orbitText;
-    return ChoiceChip(
-      key: key,
-      label: Text(
-        label,
-        style: text.caption.copyWith(
-          color: selected ? colors.onBlock : colors.ink,
-        ),
+    return Text(
+      label,
+      style: text.caption.copyWith(
+        color: colors.text2,
+        fontWeight: FontWeight.w700,
       ),
-      selected: selected,
-      selectedColor: colors.train,
-      backgroundColor: colors.ground,
-      side: BorderSide(color: colors.hairline),
-      onSelected: onSelected == null ? null : (_) => onSelected(),
     );
   }
 
-  Widget _valueButton({
+  Widget _closeButton() {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+    return Semantics(
+      label: 'Close',
+      button: true,
+      child: Material(
+        color: colors.surface2,
+        shape: orbitShape(radius.segTrack),
+        child: InkWell(
+          customBorder: orbitShape(radius.segTrack),
+          onTap: () => Navigator.of(context).pop(),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(LucideIcons.x, size: 18, color: colors.ink),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Weekly / One-off segmented track. Locked while editing: a stored row
+  /// already is one or the other.
+  Widget _typeTrack() {
+    final colors = context.orbitColors;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    return Container(
+      padding: EdgeInsets.all(space.space1),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(radius.segTrack),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _segment(
+              key: const Key('plan-mode-weekly'),
+              label: 'Weekly',
+              selected: _weekly,
+              onTap: _isEdit ? null : () => setState(() => _weekly = true),
+            ),
+          ),
+          SizedBox(width: space.space1),
+          Expanded(
+            child: _segment(
+              key: const Key('plan-mode-oneoff'),
+              label: 'One-off',
+              selected: !_weekly,
+              onTap: _isEdit ? null : () => setState(() => _weekly = false),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _segment({
     required Key key,
     required String label,
-    required VoidCallback onTap,
-    required OrbitColors colors,
-    required OrbitText text,
-    required OrbitRadius radius,
-    VoidCallback? onClear,
+    required bool selected,
+    required VoidCallback? onTap,
   }) {
-    final space = context.orbitSpace;
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
     return Material(
       key: key,
-      color: colors.ground,
-      borderRadius: BorderRadius.circular(radius.radiusMd),
+      color: selected ? colors.ink : Colors.transparent,
+      borderRadius: BorderRadius.circular(radius.segment),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space3,
-            vertical: space.space3,
+        borderRadius: BorderRadius.circular(radius.segment),
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Text(
+              label,
+              style: text.label.copyWith(
+                color: selected ? colors.onBlock : colors.muted,
+              ),
+            ),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: text.body.copyWith(color: colors.ink),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
+  Widget _kindChip(String value, PlanKind kind) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    final selected = _kind == value;
+    return ChoiceChip(
+      key: Key('plan-kind-$value'),
+      label: Text(
+        planKindLabel(kind),
+        style: text.label.copyWith(
+          color: selected ? colors.onBlock : colors.muted,
+        ),
+      ),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: colors.ink,
+      backgroundColor: Colors.transparent,
+      shape: orbitShape(
+        radius.chip,
+        side: BorderSide(color: selected ? colors.ink : colors.hairline),
+      ),
+      onSelected: (_) => setState(() => _kind = value),
+    );
+  }
+
+  /// Seven day cells, M T W T F S S. Each cell announces its full name.
+  Widget _dayRow() {
+    final space = context.orbitSpace;
+    return Row(
+      children: [
+        for (var weekday = 1; weekday <= 7; weekday++) ...[
+          if (weekday > 1) SizedBox(width: space.space1),
+          Expanded(child: _dayCell(weekday)),
+        ],
+      ],
+    );
+  }
+
+  Widget _dayCell(int weekday) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    final on = _weekdayMask & (1 << (weekday - 1)) != 0;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: _dayNames[weekday - 1],
+      excludeSemantics: true,
+      child: Material(
+        key: Key('plan-weekday-$weekday'),
+        color: on ? colors.ink : colors.surface,
+        shape: orbitShape(
+          radius.segTrack,
+          side: BorderSide(
+            color: on ? colors.ink : colors.hairline,
+            width: 1.5,
+          ),
+        ),
+        child: InkWell(
+          customBorder: orbitShape(radius.segTrack),
+          onTap: () => _toggleWeekday(weekday),
+          child: SizedBox(
+            height: 48,
+            child: Center(
+              child: Text(
+                _dayLetters[weekday - 1],
+                style: text.label.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: on ? colors.onBlock : colors.muted,
                 ),
               ),
-              if (onClear != null)
-                GestureDetector(
-                  onTap: onClear,
-                  child: Icon(LucideIcons.x, size: 16, color: colors.muted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Bordered 48dp row button. [caption] sits on the left, [value] on the
+  /// right; [onClear] swaps the chevron for a clear X.
+  Widget _valueButton({
+    required Key key,
+    required String value,
+    required VoidCallback onTap,
+    String? caption,
+    VoidCallback? onClear,
+  }) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    return Material(
+      key: key,
+      color: colors.surface,
+      shape: orbitShape(
+        radius.card,
+        side: BorderSide(color: colors.hairline, width: 1.5),
+      ),
+      child: InkWell(
+        customBorder: orbitShape(radius.card),
+        onTap: onTap,
+        child: SizedBox(
+          height: 48,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: space.space3),
+            child: Row(
+              children: [
+                if (caption != null) ...[
+                  Text(
+                    caption,
+                    style: text.body.copyWith(
+                      color: colors.text2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(width: space.space2),
+                ],
+                Expanded(
+                  child: Text(
+                    value,
+                    style: text.body.copyWith(
+                      color: colors.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: caption == null ? TextAlign.start : TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-            ],
+                if (onClear != null)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onClear,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: Icon(
+                          LucideIcons.x,
+                          size: 16,
+                          color: colors.text2,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Icon(LucideIcons.chevronDown, size: 16, color: colors.text2),
+              ],
+            ),
           ),
         ),
       ),
@@ -686,56 +801,63 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
     Key? key,
     required TextEditingController controller,
     required String hint,
-    required OrbitColors colors,
-    required OrbitText text,
-    required OrbitRadius radius,
-  }) {
-    return TextField(
-      key: key,
-      controller: controller,
-      maxLength: 40,
-      style: text.body.copyWith(color: colors.ink),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: text.body.copyWith(color: colors.muted),
-        counterText: '',
-        filled: true,
-        fillColor: colors.ground,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radius.radiusMd),
-          borderSide: BorderSide.none,
-        ),
-      ),
-    );
-  }
-
-  Widget _button({
-    required Key key,
-    required String label,
-    required Color color,
-    required Future<void> Function() onPressed,
   }) {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
-
-    return Material(
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(radius.card),
+      borderSide: BorderSide(color: colors.hairline, width: 1.5),
+    );
+    return TextField(
       key: key,
-      color: color,
-      borderRadius: BorderRadius.circular(radius.radiusMd),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(radius.radiusMd),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space4,
-            vertical: space.space3,
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: text.label.copyWith(color: colors.onBlock),
+      controller: controller,
+      maxLength: 40,
+      style: text.body.copyWith(color: colors.ink, fontWeight: FontWeight.w600),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: text.body.copyWith(color: colors.muted),
+        counterText: '',
+        filled: true,
+        fillColor: colors.surface,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: space.space3,
+          vertical: space.space3 + space.space1,
+        ),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: border.copyWith(
+          borderSide: BorderSide(color: colors.ink, width: 1.5),
+        ),
+      ),
+    );
+  }
+
+  /// White full-width CTA (accent fill, onAccent text).
+  Widget _saveButton() {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        key: const Key('plan-save'),
+        color: colors.accent,
+        shape: orbitShape(radius.hero),
+        child: InkWell(
+          customBorder: orbitShape(radius.hero),
+          onTap: _save,
+          child: SizedBox(
+            height: 52,
+            child: Center(
+              child: Text(
+                'Save',
+                style: text.rowTitle.copyWith(
+                  color: colors.onAccent,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
         ),
@@ -743,3 +865,15 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
     );
   }
 }
+
+const List<String> _dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+const List<String> _dayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];

@@ -157,6 +157,69 @@ void main() {
   });
 
   group('adding', () {
+    testWidgets('sheet at 320 px, 1.3x text, open keyboard: no overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: overrides(),
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.3)),
+              child: child!,
+            ),
+            home: const Scaffold(body: PlanScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openSheet(tester);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(const Key('plan-mode-oneoff')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('plan-save')), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('weekly shows repeat days and semester; one-off shows a date', (
+      tester,
+    ) async {
+      await pumpPlan(tester);
+      await openSheet(tester);
+
+      // Weekly (default): repeat days and the semester window, no date row.
+      expect(find.text('Repeats on'), findsOneWidget);
+      expect(find.byKey(const Key('plan-weekday-1')), findsOneWidget);
+      expect(find.byKey(const Key('plan-valid-from')), findsOneWidget);
+      expect(find.byKey(const Key('plan-date')), findsNothing);
+
+      // One-off: the date row replaces the repeat days and the semester.
+      await tester.tap(find.byKey(const Key('plan-mode-oneoff')));
+      await tester.pumpAndSettle();
+      expect(find.text('Date'), findsOneWidget);
+      expect(find.byKey(const Key('plan-date')), findsOneWidget);
+      expect(find.byKey(const Key('plan-weekday-1')), findsNothing);
+      expect(find.byKey(const Key('plan-valid-from')), findsNothing);
+
+      // Back to weekly restores the repeat days.
+      await tester.tap(find.byKey(const Key('plan-mode-weekly')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('plan-weekday-1')), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+
     testWidgets('weekly class shows on its weekdays only', (tester) async {
       await pumpPlan(tester);
       await openSheet(tester);

@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_theme.dart';
 import '../../plan/providers/plan_providers.dart';
 
 /// "Next up" on Today: the Plan block running now, or the next one.
 ///
-/// A started block stays on the card as "Now · until HH:MM" until it ends, so
-/// the card never blanks out mid-block. Hidden when nothing is left today.
-/// Tap switches to the Plan tab. It re-reads [planNowUpProvider] and
+/// Mono card: surface fill, card radius, no area colour and no border. A
+/// started block stays on the card as "Now · until HH:MM" until it ends, so
+/// the card never blanks out mid-block. Hidden entirely when nothing is left
+/// today. Tap switches to the Plan tab. It re-reads [planNowUpProvider] and
 /// [planNowMinuteProvider], so the line stays honest while the app stays open.
 class TodayNextUpCard extends ConsumerWidget {
   const TodayNextUpCard({super.key});
@@ -42,10 +42,11 @@ class TodayNextUpCard extends ConsumerWidget {
       padding: EdgeInsets.only(top: space.space3),
       child: Material(
         key: const Key('today-next-up'),
-        color: colors.blockFill(colors.train),
-        borderRadius: BorderRadius.circular(radius.radiusMd),
+        color: colors.surface,
+        shape: orbitShape(radius.card),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          customBorder: orbitShape(radius.card),
           onTap: () => context.go('/plan'),
           child: Padding(
             padding: EdgeInsets.symmetric(
@@ -54,22 +55,6 @@ class TodayNextUpCard extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colors
-                        .onBlockFill(colors.train)
-                        .withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(radius.radiusSm),
-                  ),
-                  child: Icon(
-                    LucideIcons.calendarDays,
-                    size: 20,
-                    color: colors.onBlockFill(colors.train),
-                  ),
-                ),
-                SizedBox(width: space.space3),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,7 +63,7 @@ class TodayNextUpCard extends ConsumerWidget {
                       Text(
                         label,
                         style: text.caption.copyWith(
-                          color: colors.onBlockFill(colors.train),
+                          color: colors.muted,
                           fontWeight: FontWeight.w700,
                         ),
                         maxLines: 1,
@@ -87,9 +72,7 @@ class TodayNextUpCard extends ConsumerWidget {
                       SizedBox(height: space.space1),
                       Text(
                         next.name,
-                        style: text.rowTitle.copyWith(
-                          color: colors.onBlockFill(colors.train),
-                        ),
+                        style: text.rowTitle.copyWith(color: colors.ink),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -100,7 +83,7 @@ class TodayNextUpCard extends ConsumerWidget {
                 Text(
                   right,
                   style: text.caption.copyWith(
-                    color: colors.onBlockFill(colors.train),
+                    color: colors.ink,
                     fontWeight: FontWeight.w700,
                   ),
                   maxLines: 1,
