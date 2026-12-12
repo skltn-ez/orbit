@@ -26,6 +26,13 @@ abstract final class OrbitSizes {
   /// Small square controls: weekly stepper buttons and the add-step row (40).
   static const double controlSmall = 40;
 
+  /// Today habit card: gap between the header row and the dash strip (12,
+  /// mockup v2).
+  static const double habitStripGap = 12;
+
+  /// Today habit card: bottom padding under the dash strip (14, mockup v2).
+  static const double habitCardBottomPadding = 14;
+
   /// Height of the recent-food chip strip (52).
   static const double chipHeight = 52;
 

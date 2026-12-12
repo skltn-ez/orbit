@@ -12,6 +12,8 @@ void main() {
     expect(OrbitSizes.controlTall, 52);
     expect(OrbitSizes.controlCompact, 44);
     expect(OrbitSizes.controlSmall, 40);
+    expect(OrbitSizes.habitStripGap, 12);
+    expect(OrbitSizes.habitCardBottomPadding, 14);
     expect(OrbitSizes.chipHeight, 52);
     expect(OrbitSizes.segmentHeight, 36);
     expect(OrbitSizes.bigFieldHeight, 64);
