@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/time/week_start.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../shell/empty_tab_scaffold.dart';
 import '../providers/plan_providers.dart';
+import 'plan_calendar_sheet.dart';
 import 'plan_day_strip.dart';
 import 'plan_format.dart';
 import 'plan_sheet_actions.dart';
@@ -81,14 +84,32 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   }
 
   /// Strip chip tap: selects the day without leaving the current segment
-  /// (Day or Week).
+  /// (Day or Week). A second tap on the already-selected chip opens the
+  /// month calendar instead.
   void _stripTap(String day) {
     final today = ref.read(planTodayProvider);
+    if (day == (_day ?? today)) {
+      _openCalendar();
+      return;
+    }
     final anchor = _stripAnchor ?? today;
     setState(() {
       _day = day;
       if (_outsideWindow(day, anchor)) _stripAnchor = day;
     });
+  }
+
+  /// The month calendar sheet for the selected day's month. "Jump to
+  /// today" and "Open this day" come back as a day key to select.
+  Future<void> _openCalendar() async {
+    final today = ref.read(planTodayProvider);
+    final selected = _day ?? today;
+    final day = await PlanCalendarSheet.show(
+      context,
+      selectedDay: selected,
+      today: today,
+    );
+    if (day != null && mounted) _openDay(day);
   }
 
   void _openSheet(String day, {PlanItem? item, PlanEvent? event}) {
@@ -155,6 +176,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   day: day,
                   segment: _segment,
                   position: _pages.hasClients ? _pages.page : null,
+                  onOpenCalendar: _openCalendar,
                   onSegment: _selectSegment,
                 ),
                 SizedBox(height: space.space3),
@@ -205,18 +227,21 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   }
 }
 
-/// Month label and "Plan" title on the left, Day/Week toggle on the right.
+/// Month label (opens the month calendar) and "Plan" title on the left,
+/// Day/Week toggle on the right.
 class _PlanHeader extends StatelessWidget {
   const _PlanHeader({
     required this.day,
     required this.segment,
     required this.position,
+    required this.onOpenCalendar,
     required this.onSegment,
   });
 
   final String day;
   final int segment;
   final double? position;
+  final VoidCallback onOpenCalendar;
   final ValueChanged<int> onSegment;
 
   @override
@@ -233,10 +258,34 @@ class _PlanHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                planMonthYear(day),
+              InkWell(
                 key: const Key('plan-month'),
-                style: text.bodyStrong.copyWith(color: colors.muted),
+                onTap: onOpenCalendar,
+                borderRadius: BorderRadius.circular(context.orbitRadius.card),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: space.space1),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          planMonthYear(day),
+                          style: text.bodyStrong.copyWith(
+                            color: colors.muted,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(width: space.space1),
+                      Icon(
+                        LucideIcons.chevronDown,
+                        size: OrbitSizes.iconSmall,
+                        color: colors.muted,
+                      ),
+                    ],
+                  ),
+                ),
               ),
               SizedBox(height: space.space1),
               Text('Plan', style: text.tabTitle.copyWith(color: colors.ink)),
