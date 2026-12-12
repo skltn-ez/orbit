@@ -85,6 +85,19 @@ class MainActivity : FlutterActivity() {
                             )
                         }
                     }
+                    "readInstances" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val calendarId = (args?.get("calendarId") as? Number)?.toLong()
+                        val start = (args?.get("startUtcMs") as? Number)?.toLong()
+                        val end = (args?.get("endUtcMs") as? Number)?.toLong()
+                        if (calendarId == null || start == null || end == null) {
+                            result.success(null)
+                        } else {
+                            result.success(
+                                CalendarSync.readInstances(this, calendarId, start, end)
+                            )
+                        }
+                    }
                     "upsertEvent" -> {
                         val args = call.arguments as? Map<*, *>
                         if (args == null) {

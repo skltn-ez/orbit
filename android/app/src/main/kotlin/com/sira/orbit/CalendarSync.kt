@@ -225,6 +225,66 @@ object CalendarSync {
         return out
     }
 
+    /// Provider-expanded instances of recurring events overlapping
+    /// [startUtcMs, endUtcMs) in [calendarId]. Instances already applies
+    /// EXDATE, RDATE and moved occurrences, so the Dart engine can turn
+    /// every occurrence into a one-off row. Returns null on failure —
+    /// same contract as [readEvents].
+    fun readInstances(
+        context: Context,
+        calendarId: Long,
+        startUtcMs: Long,
+        endUtcMs: Long
+    ): List<Map<String, Any?>>? {
+        if (!hasPermissions(context)) return null
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            .appendPath(startUtcMs.toString())
+            .appendPath(endUtcMs.toString())
+            .build()
+        val projection = arrayOf(
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.EVENT_LOCATION,
+        )
+        val selection = "${CalendarContract.Events.CALENDAR_ID} = ?"
+        val args = arrayOf(calendarId.toString())
+        val out = mutableListOf<Map<String, Any?>>()
+        try {
+            context.contentResolver.query(
+                uri,
+                projection,
+                selection,
+                args,
+                "${CalendarContract.Instances.BEGIN} ASC"
+            )?.use { cursor ->
+                val iEvent = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_ID)
+                val iBegin = cursor.getColumnIndexOrThrow(CalendarContract.Instances.BEGIN)
+                val iEnd = cursor.getColumnIndexOrThrow(CalendarContract.Instances.END)
+                val iTitle = cursor.getColumnIndexOrThrow(CalendarContract.Instances.TITLE)
+                val iAllDay = cursor.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
+                val iLocation = cursor.getColumnIndexOrThrow(CalendarContract.Instances.EVENT_LOCATION)
+                while (cursor.moveToNext()) {
+                    out.add(
+                        mapOf(
+                            "eventId" to cursor.getLong(iEvent),
+                            "begin" to cursor.getLong(iBegin),
+                            "end" to if (cursor.isNull(iEnd)) null else cursor.getLong(iEnd),
+                            "title" to (cursor.getString(iTitle) ?: ""),
+                            "allDay" to (cursor.getInt(iAllDay) != 0),
+                            "location" to cursor.getString(iLocation),
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            return null
+        }
+        return out
+    }
+
     /// Insert or update one event. [args] carries the Dart
     /// CalEventWrite fields plus calendarId/id. Returns the event _id,
     /// or -1 on failure. DESCRIPTION is never touched.
