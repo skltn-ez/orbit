@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../core/motion/orbit_motion.dart';
 import '../core/theme/orbit_theme.dart';
 import '../features/appearance/providers/appearance_providers.dart';
+import '../features/calendar_sync/providers/calendar_sync_providers.dart';
 import 'router.dart';
 
 class OrbitApp extends ConsumerWidget {
@@ -32,6 +33,9 @@ class OrbitApp extends ConsumerWidget {
             .platformDispatcher
             .accessibilityFeatures
             .disableAnimations;
+    // Calendar sync triggers (start/resume/plan-edit debounce) — a
+    // no-op while sync is disabled.
+    ref.watch(calendarSyncAutoProvider);
     // Custom palettes may pick a light ground; keep the system bar icons
     // readable either way.
     final lightGround =
