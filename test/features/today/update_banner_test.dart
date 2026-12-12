@@ -11,6 +11,7 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/platform/open_url.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/update/update_checker.dart';
+import 'package:orbit/core/update/update_installer.dart';
 import 'package:orbit/core/update/update_providers.dart';
 
 import '../../helpers/orbit_test_harness.dart';
@@ -53,6 +54,7 @@ void main() {
   late AppDatabase db;
   late FakeChecker fake;
   late FakeOpener opener;
+  late FakeUpdateInstaller installer;
   late GoRouter router;
 
   setUp(() {
@@ -65,6 +67,7 @@ void main() {
       ),
     );
     opener = FakeOpener();
+    installer = FakeUpdateInstaller();
   });
 
   Future<void> pumpApp(
@@ -83,6 +86,7 @@ void main() {
           clockProvider.overrideWithValue(() => fixedInstant),
           nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
           updateCheckerProvider.overrideWithValue(fake),
+          updateInstallerProvider.overrideWithValue(installer),
           urlOpenerProvider.overrideWithValue(opener),
         ],
         child: OrbitApp(router: router),
@@ -202,6 +206,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(opener.opened, [apkUrl]);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('Update installs natively and skips the browser', (
+    tester,
+  ) async {
+    installer.installResult = true;
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('update-banner-update')));
+    await tester.pumpAndSettle();
+
+    expect(installer.installedTags, ['v0.23.0']);
+    expect(opener.opened, isEmpty);
 
     await disposeApp(tester);
   });

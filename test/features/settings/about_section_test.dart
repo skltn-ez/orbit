@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/app_version.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/platform/open_url.dart';
 import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/update/update_checker.dart';
+import 'package:orbit/core/update/update_installer.dart';
 import 'package:orbit/core/update/update_providers.dart';
 import 'package:orbit/features/settings/ui/about_section.dart';
 
@@ -24,6 +26,16 @@ class FakeChecker extends UpdateChecker {
   Future<UpdateCheckResult> check() async {
     calls++;
     return UpdateCheckResult(info: info, failed: false);
+  }
+}
+
+class FakeOpener extends UrlOpener {
+  final opened = <String>[];
+
+  @override
+  Future<bool> open(String url) async {
+    opened.add(url);
+    return true;
   }
 }
 
@@ -47,6 +59,8 @@ void main() {
 
   late AppDatabase db;
   late FakeChecker fake;
+  late FakeUpdateInstaller installer;
+  late FakeOpener opener;
 
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());
@@ -57,7 +71,18 @@ void main() {
             'https://github.com/skltn-ez/orbit/releases/tag/v$kAppVersion',
       ),
     );
+    installer = FakeUpdateInstaller();
+    opener = FakeOpener();
   });
+
+  List<Override> overrides() => [
+    appDatabaseProvider.overrideWithValue(db),
+    clockProvider.overrideWithValue(() => fixedInstant),
+    nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
+    updateCheckerProvider.overrideWithValue(fake),
+    updateInstallerProvider.overrideWithValue(installer),
+    urlOpenerProvider.overrideWithValue(opener),
+  ];
 
   Future<void> pumpAbout(WidgetTester tester) async {
     tester.view.physicalSize = const Size(400, 800);
@@ -65,12 +90,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-          clockProvider.overrideWithValue(() => fixedInstant),
-          nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
-          updateCheckerProvider.overrideWithValue(fake),
-        ],
+        overrides: overrides(),
         child: MaterialApp(
           theme: buildOrbitTheme(),
           home: const Scaffold(
@@ -98,6 +118,7 @@ void main() {
     expect(find.byKey(const Key('orbit-version')), findsOneWidget);
     expect(find.text('v$kAppVersion · up to date'), findsOneWidget);
     expect(find.text('Check now'), findsOneWidget);
+    expect(find.textContaining('Install v'), findsNothing);
 
     await disposeApp(tester);
   });
@@ -132,6 +153,49 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('the newer-version snackbar Install starts the native flow', (
+    tester,
+  ) async {
+    installer.installResult = true;
+    fake.info = const UpdateInfo(
+      version: '0.23.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+    );
+    await pumpAbout(tester);
+
+    await tester.tap(find.text('Check now'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Install'));
+    await tester.pumpAndSettle();
+
+    expect(installer.installedTags, ['v0.23.0']);
+    expect(opener.opened, isEmpty);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('Install falls back to the release page when native fails', (
+    tester,
+  ) async {
+    fake.info = const UpdateInfo(
+      version: '0.23.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+    );
+    await pumpAbout(tester);
+
+    await tester.tap(find.text('Check now'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Install'));
+    await tester.pumpAndSettle();
+
+    expect(installer.installedTags, ['v0.23.0']);
+    expect(opener.opened, [
+      'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+    ]);
+
+    await disposeApp(tester);
+  });
+
   testWidgets('a known newer version shows in the version line', (
     tester,
   ) async {
@@ -142,6 +206,49 @@ void main() {
     await pumpAbout(tester);
 
     expect(find.text('v$kAppVersion · v0.23.0 available'), findsOneWidget);
+    expect(find.text('Install v0.23.0'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('the Install button starts the native install flow', (
+    tester,
+  ) async {
+    installer.installResult = true;
+    fake.info = const UpdateInfo(
+      version: '0.23.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+      apkUrl:
+          'https://github.com/skltn-ez/orbit/releases/download/v0.23.0/'
+          'app-arm64-v8a-release.apk',
+    );
+    await pumpAbout(tester);
+
+    await tester.tap(find.byKey(const Key('orbit-install')));
+    await tester.pumpAndSettle();
+
+    expect(installer.installedTags, ['v0.23.0']);
+    expect(opener.opened, isEmpty);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('the Install button falls back to the release page', (
+    tester,
+  ) async {
+    fake.info = const UpdateInfo(
+      version: '0.23.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+    );
+    await pumpAbout(tester);
+
+    await tester.tap(find.byKey(const Key('orbit-install')));
+    await tester.pumpAndSettle();
+
+    expect(installer.installedTags, ['v0.23.0']);
+    expect(opener.opened, [
+      'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
+    ]);
 
     await disposeApp(tester);
   });

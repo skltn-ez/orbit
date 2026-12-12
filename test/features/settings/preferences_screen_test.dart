@@ -11,6 +11,7 @@ import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/update/update_checker.dart';
+import 'package:orbit/core/update/update_installer.dart';
 import 'package:orbit/core/update/update_providers.dart';
 import 'package:orbit/features/settings/ui/preferences_screen.dart';
 
@@ -57,6 +58,7 @@ void main() {
           clockProvider.overrideWithValue(() => fixedInstant),
           nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
           updateCheckerProvider.overrideWithValue(_FakeChecker()),
+          updateInstallerProvider.overrideWithValue(FakeUpdateInstaller()),
         ],
         child: OrbitApp(router: router),
       ),

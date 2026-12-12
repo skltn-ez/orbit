@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/app_version.dart';
+import '../../../core/platform/open_url.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/update/update_checker.dart';
+import '../../../core/update/update_installer.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/widgets/orbit_card.dart';
 
@@ -42,7 +44,13 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
       final info = result.info;
       if (info != null && isNewerVersion(info.version, kAppVersion)) {
         messenger.showSnackBar(
-          SnackBar(content: Text('Orbit ${info.version} is available')),
+          SnackBar(
+            content: Text('Orbit ${info.version} is available'),
+            action: SnackBarAction(
+              label: 'Install',
+              onPressed: () => _installUpdate(info),
+            ),
+          ),
         );
       } else {
         messenger.showSnackBar(
@@ -54,6 +62,17 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
         const SnackBar(content: Text("Couldn't reach GitHub. Try again later.")),
       );
     }
+  }
+
+  /// The snackbar's Install action: native download+install first,
+  /// urlOpener as the fallback (same rule as the Today banner).
+  Future<void> _installUpdate(UpdateInfo info) async {
+    final installer = ref.read(updateInstallerProvider);
+    final opener = ref.read(urlOpenerProvider);
+    final tag = releaseTagFor(info);
+    if (tag != null && await installer.install(tag)) return;
+    final url = info.apkUrl ?? info.releasePageUrl;
+    if (url.isNotEmpty) await opener.open(url);
   }
 
   @override
@@ -105,12 +124,60 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
                   overflow: TextOverflow.ellipsis,
                   style: text.caption.copyWith(color: colors.text2),
                 ),
+                if (newer) ...[
+                  SizedBox(height: space.space2),
+                  _InstallButton(
+                    version: info.version,
+                    onTap: () => _installUpdate(info),
+                  ),
+                ],
               ],
             ),
           ),
           SizedBox(width: space.space2),
           _CheckNowButton(checking: _checking, onTap: _checkNow),
         ],
+      ),
+    );
+  }
+}
+
+/// The white "Install vX" CTA under the version line: accent fill,
+/// onAccent text, 48dp — shown whenever a newer release is known,
+/// regardless of "Later" or the Updates pref.
+class _InstallButton extends StatelessWidget {
+  const _InstallButton({required this.version, required this.onTap});
+
+  final String version;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    final shape = orbitShape(radius.card);
+
+    return Material(
+      color: colors.accent,
+      shape: shape,
+      child: InkWell(
+        key: const Key('orbit-install'),
+        customBorder: shape,
+        onTap: onTap,
+        child: SizedBox(
+          width: double.infinity,
+          height: OrbitSizes.controlHeight,
+          child: Center(
+            child: Text(
+              'Install v$version',
+              style: text.label.copyWith(
+                color: colors.onAccent,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
