@@ -12,7 +12,10 @@ Update this file at the end of every session. Newest state on top.
   starts dropped), sheet size tokens (`OrbitSizes`), Coach screen restyle; v0.21.1 update-check
   hotfix. v0.22.0 (`0.22.0+31`): Coach cards with parameters (habit what-if, weight trend 30/90,
   budget projection). v0.23.0 (`0.23.0+32`): Notes; update notifications (JobScheduler,
-  release feed) and in-app install; native Focus alarm groundwork. Next: Focus engine + screens (v0.24.0). Task files and owner questions live in `C:\dev\orbit-tasks\`.
+  release feed) and in-app install; native Focus alarm groundwork. v0.24.0 (`0.24.0+33`): Focus
+  (engine, setup/running screens, stats, Today button, done-by-focus habits, focus coach card), Next
+  up looks ahead 7 days, Week starts dropped (always Monday), original tick pop restored behind the
+  Tick effect flag, Fuel protein grams only. Redesign plan complete. Task files and owner questions live in `C:\dev\orbit-tasks\`.
 
 - Habit pause — **done**, shipped as v0.18.0 (`0.18.0+26`) via
   `ship/habit-pause` (merges `feat/habit-pause`): schema v7 adds nullable
@@ -146,7 +149,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.23.0`.
+- Last tag `v0.24.0`.
 
 ## Done
 
