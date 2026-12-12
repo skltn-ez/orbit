@@ -1,0 +1,41 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.41.9
+          channel: stable
+          cache: true
+      - name: Toolchain is the pinned one
+        run: flutter --version | head -1 | grep -q "Flutter 3.41.9"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      # Copilot agent PRs are squash-merged with a clean message, so their
+      # branch commits are exempt; every other PR is merged as-is.
+      - name: No AI attribution in this PR's commits
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.user.login, 'opilot')
+        run: |
+          git fetch --no-tags origin ${{ github.base_ref }}
+          if git log --format=%B origin/${{ github.base_ref }}..HEAD | grep -iE 'co-authored-by|generated with'; then
+            echo "Attribution lines found"; exit 1
+          fi
