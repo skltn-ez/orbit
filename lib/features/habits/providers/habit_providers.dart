@@ -6,6 +6,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../habits/data/habit_repository.dart';
 import '../../habits/data/steps_repository.dart';
 import '../engine/habit_engine.dart';
@@ -129,6 +130,7 @@ final habitHeatmapProvider =
       final repo = ref.watch(habitRepositoryProvider);
       final clock = ref.watch(clockProvider);
       final stepsRepo = ref.watch(stepsRepositoryProvider);
+      final firstWeekday = ref.watch(weekStartWeekdayProvider);
       return combineLatest3(
         repo.watchHabits(includeArchived: true),
         repo.watchHabitLogs(params.habitId),
@@ -141,6 +143,7 @@ final habitHeatmapProvider =
             _logsByDay(logs),
             KathmanduDay.dayKey(clock()),
             weeks: params.weeks,
+            firstWeekday: firstWeekday,
           );
         },
       );

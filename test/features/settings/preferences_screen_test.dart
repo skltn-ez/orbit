@@ -89,7 +89,7 @@ void main() {
         : colors.text3;
   }
 
-  testWidgets('shows the three groups and the eight built rows', (
+  testWidgets('shows the three groups and the nine built rows', (
     tester,
   ) async {
     await pumpPreferences(tester);
@@ -100,6 +100,7 @@ void main() {
     expect(find.text('UPDATES'), findsOneWidget);
 
     for (final title in [
+      'Week starts',
       'Tick effect',
       'Haptics',
       'Completed last',
@@ -112,7 +113,7 @@ void main() {
       expect(find.text(title), findsOneWidget);
     }
     // Cut-line rows are not shown (QUESTIONS #15).
-    for (final cut in ['Week starts', 'Day starts']) {
+    for (final cut in ['Day starts']) {
       expect(find.text(cut), findsNothing);
     }
 
@@ -235,5 +236,5 @@ class _FakeChecker extends UpdateChecker {
   _FakeChecker() : super(fetch: (_, _) async => throw StateError('no network'));
 
   @override
-  Future<UpdateInfo?> check() async => null;
+  Future<UpdateCheckResult> check() async => const UpdateCheckResult(info: null, failed: false);
 }

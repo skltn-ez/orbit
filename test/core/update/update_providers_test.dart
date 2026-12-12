@@ -16,9 +16,9 @@ class FakeChecker extends UpdateChecker {
   var calls = 0;
 
   @override
-  Future<UpdateInfo?> check() async {
+  Future<UpdateCheckResult> check() async {
     calls++;
-    return info;
+    return UpdateCheckResult(info: info, failed: false);
   }
 }
 
@@ -51,10 +51,10 @@ void main() {
     repo = SettingsRepository(db);
     fake = FakeChecker(
       const UpdateInfo(
-        version: '0.21.0',
-        releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.21.0',
+        version: '0.23.0',
+        releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.23.0',
         apkUrl:
-            'https://github.com/skltn-ez/orbit/releases/download/v0.21.0/app-arm64-v8a-release.apk',
+            'https://github.com/skltn-ez/orbit/releases/download/v0.23.0/app-arm64-v8a-release.apk',
       ),
     );
   });
@@ -82,7 +82,7 @@ void main() {
     final state = container.read(updateProvider);
     expect(fake.calls, 1);
     expect(state.enabled, isTrue);
-    expect(state.info?.version, '0.21.0');
+    expect(state.info?.version, '0.23.0');
     expect(state.showBanner, isTrue);
     expect(
       await repo.get(updateLastCheckKey),
@@ -109,15 +109,15 @@ void main() {
   });
 
   test('dismissed is hidden until a newer one appears', () async {
-    await repo.set(updateDismissedKey, '0.21.0');
+    await repo.set(updateDismissedKey, '0.23.0');
     makeContainer();
     container.listen(updateProvider, (_, _) {});
     await pumpUntil(() => fake.calls > 0);
     expect(container.read(updateProvider).showBanner, isFalse);
 
     fake.info = const UpdateInfo(
-      version: '0.22.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.22.0',
+      version: '0.24.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
     );
     await container.read(updateProvider.notifier).checkNow();
     expect(container.read(updateProvider).showBanner, isTrue);
@@ -158,9 +158,9 @@ void main() {
     expect(fake.calls, 0);
 
     // Manual check ignores the throttle.
-    final info = await container.read(updateProvider.notifier).checkNow();
+    final result = await container.read(updateProvider.notifier).checkNow();
     expect(fake.calls, 1);
-    expect(info?.version, '0.21.0');
+    expect(result?.info?.version, '0.23.0');
 
     // Past 12 hours, the automatic check runs again.
     final later = fixedInstant.add(const Duration(hours: 13));
@@ -180,8 +180,8 @@ void main() {
   test('Later writes the dismissed version', () async {
     makeContainer();
     await pumpLoad();
-    await container.read(updateProvider.notifier).dismiss('0.21.0');
-    expect(await repo.get(updateDismissedKey), '0.21.0');
+    await container.read(updateProvider.notifier).dismiss('0.23.0');
+    expect(await repo.get(updateDismissedKey), '0.23.0');
     expect(container.read(updateProvider).showBanner, isFalse);
   });
 

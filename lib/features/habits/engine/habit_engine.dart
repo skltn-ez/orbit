@@ -10,6 +10,7 @@ library;
 import 'dart:math' as math;
 
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/time/week_start.dart';
 
 /// Snapshot of the habit fields the engine needs.
 class HabitInfo {
@@ -357,21 +358,23 @@ double? _stepsCompletionRate(
   return credit / scheduled;
 }
 
-/// Heatmap cells aligned to Mon-Sun weeks, ending today.
+/// Heatmap cells aligned to weeks, ending today.
 ///
 /// Covers the `weeks` most recent weeks: complete past weeks plus the
-/// current week up to and including today. Intensity per SPEC:
-/// null = unscheduled/future/before habit start; 0 = scheduled not done;
-/// 1..2 = partial (count/duration); 3 = done.
+/// current week up to and including today. [firstWeekday] is the user's
+/// Week starts choice (DateTime.weekday, Mon=1 default). Intensity per
+/// SPEC: null = unscheduled/future/before habit start; 0 = scheduled not
+/// done; 1..2 = partial (count/duration); 3 = done.
 List<HeatmapCell> habitHeatmap(
   HabitInfo habit,
   Map<String, int> logsByDay,
   String todayDay, {
   int weeks = 12,
+  int firstWeekday = 1,
 }) {
   final startDay = habitStartDay(habit, logsByDay);
-  final thisMonday = mondayOfWeek(todayDay);
-  final firstDay = addDays(thisMonday, -(weeks - 1) * 7);
+  final thisWeekStart = startOfWeekKey(todayDay, firstWeekday);
+  final firstDay = addDays(thisWeekStart, -(weeks - 1) * 7);
 
   int? intensityFor(String day) {
     if (day.compareTo(todayDay) > 0) return null;

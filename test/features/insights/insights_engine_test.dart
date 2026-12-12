@@ -239,6 +239,35 @@ void main() {
         '2026-03-16',
       );
     });
+
+    test('the week period follows firstWeekday', () {
+      // Wed 2026-03-11: Sun-start week begins Mar 8, Sat-start Mar 7.
+      expect(
+        insightsRange(
+          InsightsPeriod.week,
+          '2026-03-11',
+          firstWeekday: DateTime.sunday,
+        ).fromDay,
+        '2026-03-08',
+      );
+      expect(
+        insightsRange(
+          InsightsPeriod.week,
+          '2026-03-11',
+          firstWeekday: DateTime.saturday,
+        ).fromDay,
+        '2026-03-07',
+      );
+      // On the start weekday itself the period is a single day.
+      expect(
+        insightsRange(
+          InsightsPeriod.week,
+          '2026-03-08',
+          firstWeekday: DateTime.sunday,
+        ).dayCount,
+        1,
+      );
+    });
   });
 
   group('empty app', () {

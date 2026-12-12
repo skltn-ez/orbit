@@ -383,6 +383,21 @@ void main() {
       expect(cells.first.day, '2026-03-02');
       expect(cells.last.day, '2026-03-14');
     });
+
+    test('firstWeekday shifts the week grid (Sun start)', () {
+      final h = habit(mask: 127, createdAtMs: createdMs);
+      final cells = habitHeatmap(
+        h,
+        const {},
+        today,
+        weeks: 1,
+        firstWeekday: DateTime.sunday,
+      );
+      // Sun-start week of Sat 2026-03-14: Sun 03-08 .. Sat 03-14.
+      expect(cells, hasLength(7));
+      expect(cells.first.day, '2026-03-08');
+      expect(cells.last.day, '2026-03-14');
+    });
   });
 
   group('computeHabitStats', () {

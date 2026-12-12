@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/utils/local_clock.dart';
@@ -182,16 +183,22 @@ final dayPlanProvider = StreamProvider.family<DayPlan, String>((ref, day) {
   });
 });
 
-/// Monday..Sunday occurrences for the week containing [mondayDay], flattened
-/// in day order. Any day key of the week works too.
+/// Occurrences for the Week starts..+6 days of the week containing
+/// [weekDay], flattened in day order. Any day key of the week works too.
 final weekPlanProvider = StreamProvider.family<List<PlanOccurrence>, String>((
   ref,
-  mondayDay,
+  weekDay,
 ) {
   final repo = ref.watch(planRepositoryProvider);
-  return _allPlanData(
-    repo,
-  ).map((data) => occurrencesForWeek(data.$1, data.$2, mondayDay));
+  final firstWeekday = ref.watch(weekStartWeekdayProvider);
+  return _allPlanData(repo).map(
+    (data) => occurrencesForWeek(
+      data.$1,
+      data.$2,
+      weekDay,
+      firstWeekday: firstWeekday,
+    ),
+  );
 });
 
 /// What a "next up" card shows: the block running right now, or the next one

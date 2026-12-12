@@ -6,6 +6,8 @@
 /// the screen and an unknown id never becomes an error the user has to read.
 library;
 
+import 'coach_card_registry.dart';
+
 /// Every card a reply may request. [tag] is the exact id inside the tag.
 enum CoachCardId {
   /// Completion for the chat's period + best/weakest habit.
@@ -27,7 +29,13 @@ enum CoachCardId {
   planToday('plan_today'),
 
   /// The soonest exam in the next 30 days.
-  nextExam('next_exam');
+  nextExam('next_exam'),
+
+  /// What-if projection for one habit at N days a week.
+  habitWhatif('habit_whatif'),
+
+  /// Month-end spend projection from the current pace vs budget.
+  budgetProjection('budget_projection');
 
   const CoachCardId(this.tag);
 
@@ -68,14 +76,50 @@ final class CoachTextPart extends CoachReplyPart {
   int get hashCode => text.hashCode;
 }
 
+/// A card the reply asked for: the id plus its validated parameters
+/// (`[[card:<id> key=value …]]`, docs/redesign/REDESIGN-SPEC.md section 5).
+/// Parameterless cards carry an empty [params] map.
+final class CoachCardRequest {
+  const CoachCardRequest(this.id, [this.params = const <String, Object>{}]);
+
+  final CoachCardId id;
+
+  /// Typed values from [validateCoachCardParams] — ints, strings; defaults
+  /// already applied. The model never supplies data points, only these
+  /// validated knobs.
+  final Map<String, Object> params;
+
+  @override
+  String toString() => 'card(${id.tag}$params)';
+
+  @override
+  bool operator ==(Object other) =>
+      other is CoachCardRequest &&
+      other.id == id &&
+      _mapEquals(other.params, params);
+
+  @override
+  int get hashCode => Object.hash(id, Object.hashAllUnordered(
+    params.entries.map((e) => Object.hash(e.key, e.value)),
+  ));
+}
+
+bool _mapEquals(Map<String, Object> a, Map<String, Object> b) {
+  if (a.length != b.length) return false;
+  for (final entry in a.entries) {
+    if (b[entry.key] != entry.value) return false;
+  }
+  return true;
+}
+
 /// A card the reply asked for.
 final class CoachCardPart extends CoachReplyPart {
   const CoachCardPart(this.card);
 
-  final CoachCardId card;
+  final CoachCardRequest card;
 
   @override
-  String toString() => 'card(${card.tag})';
+  String toString() => 'card(${card.id.tag})';
 
   @override
   bool operator ==(Object other) =>
@@ -85,8 +129,9 @@ final class CoachCardPart extends CoachReplyPart {
   int get hashCode => card.hashCode;
 }
 
-/// A whole line that is nothing but a tag.
-final _wholeLineTag = RegExp(r'^\[\[card:([a-z_]+)\]\]$');
+/// A whole line that is nothing but a tag: `[[card:<id> key=value …]]`.
+/// Group 2 is the raw argument text, validated by the card registry.
+final _wholeLineTag = RegExp(r'^\[\[card:([a-z_]+)([^\]]*)\]\]$');
 
 /// A complete tag anywhere in a line (removed from prose).
 final _inlineTag = RegExp(r'\[\[\s*card\s*:[^\]]*\]\]');
@@ -121,13 +166,16 @@ List<CoachReplyPart> parseCoachReply(String reply) {
 
     final whole = _wholeLineTag.firstMatch(line);
     if (whole != null) {
-      final card = CoachCardId.fromTag(whole.group(1)!);
-      if (card != null && cards < coachReplyMaxCards) {
+      final id = CoachCardId.fromTag(whole.group(1)!);
+      final params = id == null
+          ? null
+          : validateCoachCardParams(id, whole.group(2)!);
+      if (id != null && params != null && cards < coachReplyMaxCards) {
         flushText();
-        parts.add(CoachCardPart(card));
+        parts.add(CoachCardPart(CoachCardRequest(id, params)));
         cards++;
       }
-      // Unknown id, over the cap, or malformed: the line vanishes.
+      // Unknown id, bad params, over the cap, or malformed: line vanishes.
       continue;
     }
 

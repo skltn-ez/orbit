@@ -45,7 +45,7 @@ void main() {
               child: SizedBox(
                 width: 280,
                 child: SingleChildScrollView(
-                  child: CoachCardTile(card: card),
+                  child: CoachCardTile(card: CoachCardRequest(card)),
                 ),
               ),
             ),
@@ -67,6 +67,9 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+      // prefsProvider's settings stream needs one more frame to detach
+      // before the DB closes (same pattern as the cleanup below).
+      await tester.pump(Duration.zero);
       await tester.runAsync(() => db.close());
       db = AppDatabase.test(NativeDatabase.memory());
     });
@@ -97,6 +100,9 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
+      // prefsProvider's settings stream needs one more frame to detach
+      // before the DB closes (same pattern as the cleanup below).
+      await tester.pump(Duration.zero);
       await tester.runAsync(() => db.close());
       db = AppDatabase.test(NativeDatabase.memory());
     });
@@ -160,13 +166,42 @@ void main() {
 
   group('routes', () {
     test('each card opens the tab that owns its data', () {
-      expect(CoachCardTile.routeOf(CoachCardId.habitsWeek), '/today');
-      expect(CoachCardTile.routeOf(CoachCardId.fuelToday), '/fuel');
-      expect(CoachCardTile.routeOf(CoachCardId.weightTrend), '/fuel/weight');
-      expect(CoachCardTile.routeOf(CoachCardId.walletMonth), '/wallet');
-      expect(CoachCardTile.routeOf(CoachCardId.budgetStatus), '/wallet');
-      expect(CoachCardTile.routeOf(CoachCardId.planToday), '/plan');
-      expect(CoachCardTile.routeOf(CoachCardId.nextExam), '/plan');
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.habitsWeek)),
+        '/today',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.fuelToday)),
+        '/fuel',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.weightTrend)),
+        '/fuel/weight',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.walletMonth)),
+        '/wallet',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.budgetStatus)),
+        '/wallet',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.planToday)),
+        '/plan',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.nextExam)),
+        '/plan',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.habitWhatif)),
+        '/today',
+      );
+      expect(
+        CoachCardTile.routeOf(CoachCardRequest(CoachCardId.budgetProjection)),
+        '/wallet',
+      );
     });
   });
 }

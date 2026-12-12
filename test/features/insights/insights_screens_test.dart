@@ -7,8 +7,10 @@ import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/core/widgets/orbit_card.dart';
 import 'package:orbit/features/coach/providers/coach_providers.dart';
 import 'package:orbit/features/fuel/data/fuel_repository.dart';
 import 'package:orbit/features/habits/data/habit_repository.dart';
@@ -461,6 +463,43 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('insights-stat-rate')), findsOneWidget);
       expect(find.byKey(const Key('insights-coach-context')), findsOneWidget);
+
+      await disposeApp(tester);
+    });
+  });
+
+  group('week starts', () {
+    testWidgets('weekStart=sun: the Best days bars start on Sunday', (
+      tester,
+    ) async {
+      // Seeds `prefs.weekStart = sun` the way the Preferences row would.
+      await tester.runAsync(
+        () => db
+            .into(db.appSettings)
+            .insertOnConflictUpdate(
+              AppSettingsCompanion.insert(
+                key: prefsWeekStartKey,
+                value: 'sun',
+              ),
+            ),
+      );
+      await pumpInsights(tester);
+
+      // The seven single-letter labels under "Best days", in bar order.
+      final card = find.ancestor(
+        of: find.text('Best days'),
+        matching: find.byType(OrbitCard),
+      );
+      expect(card, findsOneWidget);
+      final letters = tester
+          .widgetList<Text>(
+            find.descendant(of: card, matching: find.byType(Text)),
+          )
+          .map((text) => text.data ?? '')
+          .where((data) => data.length == 1)
+          .toList();
+      // Sunday first: S M T W T F S (Monday start would read M T W T F S S).
+      expect(letters, ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
 
       await disposeApp(tester);
     });

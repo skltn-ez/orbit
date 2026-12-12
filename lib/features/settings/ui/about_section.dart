@@ -30,21 +30,28 @@ class _AboutSectionState extends ConsumerState<AboutSection> {
   Future<void> _checkNow() async {
     if (_checking) return;
     setState(() => _checking = true);
-    UpdateInfo? info;
+    UpdateCheckResult? result;
     try {
-      info = await ref.read(updateProvider.notifier).checkNow();
+      result = await ref.read(updateProvider.notifier).checkNow();
     } finally {
       if (mounted) setState(() => _checking = false);
     }
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
-    if (info != null && isNewerVersion(info.version, kAppVersion)) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Orbit ${info.version} is available')),
-      );
+    if (result != null && !result.failed) {
+      final info = result.info;
+      if (info != null && isNewerVersion(info.version, kAppVersion)) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Orbit ${info.version} is available')),
+        );
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(content: Text("You're up to date")),
+        );
+      }
     } else {
       messenger.showSnackBar(
-        const SnackBar(content: Text("You're up to date")),
+        const SnackBar(content: Text("Couldn't reach GitHub. Try again later.")),
       );
     }
   }
