@@ -5,12 +5,12 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
-import '../../../core/widgets/segmented_selector.dart';
-import '../../insights/engine/insights_engine.dart' show InsightsPeriod;
+import '../../../core/widgets/orbit_header_button.dart';
 import '../data/coach_client.dart';
 import '../providers/coach_providers.dart';
 import 'coach_reply_view.dart';
@@ -63,6 +63,12 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     ref.read(coachChatProvider.notifier).send(trimmed);
   }
 
+  /// "New chat" clears the conversation and whatever is half-typed.
+  void _newChat() {
+    _input.clear();
+    ref.read(coachChatProvider.notifier).clear();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
@@ -91,74 +97,76 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
 
   Widget _header(OrbitColors colors, OrbitText text, OrbitSpace space) {
     final period = ref.watch(coachPeriodProvider);
-    return Padding(
+    return Container(
       padding: EdgeInsets.fromLTRB(
+        space.space4,
         space.space2,
-        space.space1,
-        space.space2,
-        space.space2,
+        space.space4,
+        space.space3,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.surface)),
+      ),
+      child: Row(
         children: [
-          Row(
-            children: [
-              IconButton(
-                key: const Key('coach-back'),
-                tooltip: 'Back',
-                icon: Icon(LucideIcons.arrowLeft, color: colors.ink),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              Expanded(
-                child: Text(
+          IconButton(
+            key: const Key('coach-back'),
+            tooltip: 'Back to Insights',
+            padding: EdgeInsets.zero,
+            iconSize: OrbitSizes.iconLarge,
+            icon: Icon(LucideIcons.chevronLeft, color: colors.ink),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          SizedBox(width: space.space3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
                   'Coach',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: text.screenTitle.copyWith(color: colors.ink),
+                  style: text.pageTitle.copyWith(color: colors.ink),
                 ),
-              ),
-              IconButton(
-                key: const Key('coach-what-sees'),
-                tooltip: 'What Coach sees',
-                icon: Icon(LucideIcons.eye, color: colors.muted),
-                onPressed: () =>
-                    context.push('/insights/coach-context', extra: period),
-              ),
-              IconButton(
-                key: const Key('coach-clear'),
-                tooltip: 'Clear chat',
-                icon: Icon(LucideIcons.trash2, color: colors.muted),
-                onPressed: () => ref.read(coachChatProvider.notifier).clear(),
-              ),
-            ],
-          ),
-          // The period chip gets its own row so nothing is clipped at 360dp.
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              space.space3,
-              space.space2,
-              space.space3,
-              0,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: 220,
-                child: SegmentedSelector(
-                  key: const Key('coach-period'),
-                  segments: const [
-                    OrbitSegment(label: 'Week'),
-                    OrbitSegment(label: '30 days'),
+                Row(
+                  children: [
+                    Icon(
+                      LucideIcons.lock,
+                      size: OrbitSizes.iconSmall - 2,
+                      color: colors.text2,
+                    ),
+                    SizedBox(width: space.space1 + 1),
+                    Flexible(
+                      child: Text(
+                        'Numbers and names only',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.small.copyWith(
+                          color: colors.text2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ],
-                  selectedIndex: period == InsightsPeriod.week ? 0 : 1,
-                  accentColor: colors.habit,
-                  onSelected: (index) =>
-                      ref.read(coachPeriodProvider.notifier).state = index == 0
-                      ? InsightsPeriod.week
-                      : InsightsPeriod.thirtyDays,
                 ),
-              ),
+              ],
             ),
+          ),
+          SizedBox(width: space.space3),
+          OrbitHeaderButton(
+            key: const Key('coach-what-sees'),
+            icon: LucideIcons.eye,
+            label: 'What Coach sees',
+            onTap: () =>
+                context.push('/insights/coach-context', extra: period),
+          ),
+          SizedBox(width: space.space3),
+          OrbitHeaderButton(
+            key: const Key('coach-new-chat'),
+            icon: LucideIcons.plus,
+            label: 'New chat',
+            onTap: _newChat,
           ),
         ],
       ),
