@@ -68,7 +68,7 @@ void main() {
     await pumpAppearance(tester);
 
     expect(find.text('Appearance'), findsWidgets);
-    expect(find.text('Colour theme'), findsOneWidget);
+    expect(find.text('THEME'), findsOneWidget);
     expect(themeCards(), findsNWidgets(7));
     for (final id in [
       'mono',
@@ -104,10 +104,7 @@ void main() {
 
     // The choice is stored, so it survives a rebuild.
     final row = await db.select(db.appSettings).get();
-    expect(
-      row.where((r) => r.key == 'theme.preset').single.value,
-      'nord',
-    );
+    expect(row.where((r) => r.key == 'theme.preset').single.value, 'nord');
 
     await disposeApp(tester);
   });
@@ -199,10 +196,7 @@ void main() {
           .onPressed,
       isNotNull,
     );
-    expect(
-      find.text('Text on background would be hard to read'),
-      findsNothing,
-    );
+    expect(find.text('Text on background would be hard to read'), findsNothing);
 
     // Save the reset palette: it lands in settings and closes the sheet.
     await tester.tap(find.byKey(const Key('custom-save')));
@@ -210,7 +204,10 @@ void main() {
     final custom = (await db.select(db.appSettings).get())
         .where((r) => r.key == 'theme.custom')
         .single;
-    expect(OrbitPalette.fromJson(custom.value)?.ground, OrbitPalette.mono.ground);
+    expect(
+      OrbitPalette.fromJson(custom.value)?.ground,
+      OrbitPalette.mono.ground,
+    );
 
     await disposeApp(tester);
   });
@@ -279,6 +276,89 @@ void main() {
       expect(colors.done, orbitDoneColours[key]);
       expect(colors.donePartial.a, closeTo(0.45, 0.01));
     }
+
+    await disposeApp(tester);
+  });
+
+  Color previewBlockColor(WidgetTester tester) {
+    final box = tester.widget<Container>(
+      find.byKey(const Key('preview-block')),
+    );
+    return (box.decoration! as ShapeDecoration).color!;
+  }
+
+  Color previewTickColor(WidgetTester tester) {
+    final box = tester.widget<Container>(find.byKey(const Key('preview-tick')));
+    return (box.decoration! as BoxDecoration).color!;
+  }
+
+  double previewBlockRadius(WidgetTester tester) {
+    final box = tester.widget<Container>(
+      find.byKey(const Key('preview-block')),
+    );
+    final shape = (box.decoration! as ShapeDecoration).shape;
+    return (shape as RoundedSuperellipseBorder).borderRadius
+        .resolve(TextDirection.ltr)
+        .topLeft
+        .x;
+  }
+
+  testWidgets('the preview follows theme, done colour and corners picks', (
+    tester,
+  ) async {
+    await pumpAppearance(tester);
+    expect(find.text('Preview'), findsOneWidget);
+    expect(find.text('Morning Run'), findsOneWidget);
+    expect(previewBlockColor(tester), OrbitPalette.mono.surface2);
+    expect(previewTickColor(tester), orbitDoneColours['white']);
+
+    await tester.tap(find.byKey(const Key('theme-card-nord')));
+    await tester.pumpAndSettle();
+    expect(previewBlockColor(tester), OrbitPalette.nord.surface2);
+    expect(previewTickColor(tester), OrbitPalette.nord.done);
+
+    await tester.tap(find.byKey(const Key('done-colour-mint')));
+    await tester.pumpAndSettle();
+    expect(previewTickColor(tester), orbitDoneColours['mint']);
+
+    expect(previewBlockRadius(tester), OrbitRadius.standard.card);
+    await tester.tap(find.text('Soft'));
+    await tester.pumpAndSettle();
+    expect(previewBlockRadius(tester), OrbitRadius.soft.card);
+
+    await tester.tap(find.text('Tight'));
+    await tester.pumpAndSettle();
+    expect(previewBlockRadius(tester), OrbitRadius.standard.card);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('theme rows: Mono first, then presets, then Custom', (
+    tester,
+  ) async {
+    await pumpAppearance(tester);
+
+    const order = [
+      'mono',
+      'blocks',
+      'catppuccin',
+      'tokyo-night',
+      'nord',
+      'gruvbox',
+      'custom',
+    ];
+    final tops = [
+      for (final id in order)
+        tester.getTopLeft(find.byKey(Key('theme-card-$id'))).dy,
+    ];
+    for (var i = 1; i < tops.length; i++) {
+      expect(tops[i], greaterThan(tops[i - 1]));
+    }
+    expect(find.text('Catppuccin Mocha'), findsOneWidget);
+    expect(find.text('Soft pastels'), findsOneWidget);
+    expect(find.text('THEME'), findsOneWidget);
+    expect(find.text('DONE COLOUR'), findsOneWidget);
+    expect(find.text('CORNERS'), findsOneWidget);
 
     await disposeApp(tester);
   });
