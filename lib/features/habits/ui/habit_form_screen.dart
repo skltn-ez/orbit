@@ -8,13 +8,55 @@ import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/time/clock.dart';
+import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/orbit_sheet.dart';
+import '../../../core/widgets/segmented_selector.dart';
 import '../data/habit_repository.dart';
 import '../data/steps_repository.dart';
 import '../providers/habit_providers.dart';
+import 'habit_pause_sheet.dart';
 
-/// Add (`habitId == null && habit == null`) or edit a habit.
-/// See docs/phase2/SCREENS.md.
-class HabitFormScreen extends ConsumerWidget {
+/// The 12 habit icons offered by the sheet, stored in `habits.icon` as the
+/// lucide name. "run" maps to footprints (the running glyph).
+const List<({String name, IconData icon})> habitIconChoices = [
+  (name: 'footprints', icon: LucideIcons.footprints),
+  (name: 'book-open', icon: LucideIcons.bookOpen),
+  (name: 'droplet', icon: LucideIcons.droplet),
+  (name: 'code', icon: LucideIcons.code),
+  (name: 'dumbbell', icon: LucideIcons.dumbbell),
+  (name: 'moon', icon: LucideIcons.moon),
+  (name: 'pen-tool', icon: LucideIcons.penTool),
+  (name: 'heart', icon: LucideIcons.heart),
+  (name: 'leaf', icon: LucideIcons.leaf),
+  (name: 'music', icon: LucideIcons.music),
+  (name: 'target', icon: LucideIcons.target),
+  (name: 'check', icon: LucideIcons.check),
+];
+
+/// Lucide glyph for a stored `habits.icon` name; [LucideIcons.repeat] when
+/// the name is unknown or null.
+IconData habitIconFor(String? name) {
+  for (final choice in habitIconChoices) {
+    if (choice.name == name) return choice.icon;
+  }
+  return switch (name) {
+    'sun' => LucideIcons.sun,
+    'star' => LucideIcons.star,
+    'zap' => LucideIcons.zap,
+    'coffee' => LucideIcons.coffee,
+    'timer' => LucideIcons.timer,
+    'brain' => LucideIcons.brain,
+    'smile' => LucideIcons.smile,
+    'activity' => LucideIcons.activity,
+    _ => LucideIcons.repeat,
+  };
+}
+
+/// Route page for `/habit/new` and `/habit/:id/edit`: opens [HabitFormSheet]
+/// as a modal sheet over the current page and pops itself when it closes,
+/// so every existing `context.push` caller keeps working unchanged.
+class HabitFormScreen extends ConsumerStatefulWidget {
   const HabitFormScreen({this.habit, this.habitId, super.key});
 
   /// Pre-loaded habit for edit mode (skips the lookup).
@@ -24,49 +66,128 @@ class HabitFormScreen extends ConsumerWidget {
   final int? habitId;
 
   @override
+  ConsumerState<HabitFormScreen> createState() => _HabitFormScreenState();
+}
+
+class _HabitFormScreenState extends ConsumerState<HabitFormScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  Future<void> _open() async {
+    await HabitFormSheet.show(
+      context,
+      habit: widget.habit,
+      habitId: widget.habitId,
+    );
+    if (mounted) context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Blank page under the sheet; it is never really visible.
+    return const Scaffold(body: SizedBox.expand());
+  }
+}
+
+/// New/Edit habit bottom sheet (redesign spec section 3). Create mode shows
+/// "New habit" / "Create habit"; edit mode "Edit habit" / "Save" plus
+/// Pause and Archive (QUESTIONS #12). The "Done by Focus" toggle stays
+/// hidden until Focus ships (QUESTIONS #13).
+class HabitFormSheet extends ConsumerWidget {
+  const HabitFormSheet({this.habit, this.habitId, super.key});
+
+  /// Pre-loaded habit for edit mode (skips the lookup).
+  final Habit? habit;
+
+  /// Habit id for edit mode — resolved via [allHabitsProvider].
+  final int? habitId;
+
+  static Future<void> show(BuildContext context, {Habit? habit, int? habitId}) {
+    return showOrbitSheet<void>(
+      context,
+      builder: (_) => HabitFormSheet(habit: habit, habitId: habitId),
+    );
+  }
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final habit = this.habit;
     if (habit != null) return _HabitFormView(habit: habit);
     final id = habitId;
     if (id == null) return const _HabitFormView();
-    return ref.watch(allHabitsProvider).when(
-      loading: () => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      ),
-      error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
-      data: (habits) {
-        for (final h in habits) {
-          if (h.id == id) return _HabitFormView(habit: h);
-        }
-        return const Scaffold(
-          body: Center(child: Text('Habit not found')),
+    return ref
+        .watch(allHabitsProvider)
+        .when(
+          loading: () => _HabitFormView(habitId: id, loading: true),
+          error: (e, _) => _HabitFormView(habitId: id, loadError: '$e'),
+          data: (habits) {
+            for (final h in habits) {
+              if (h.id == id) return _HabitFormView(habit: h);
+            }
+            return const _HabitFormView(loadError: 'Habit not found');
+          },
         );
-      },
-    );
   }
 }
 
 class _HabitFormView extends ConsumerStatefulWidget {
-  const _HabitFormView({this.habit});
+  const _HabitFormView({
+    this.habit,
+    this.habitId,
+    this.loading = false,
+    this.loadError,
+  });
 
   /// Null = create mode; a [Habit] = edit mode.
   final Habit? habit;
+
+  /// Habit id for edit mode while the row is still being looked up.
+  final int? habitId;
+
+  /// True while an edit-mode habit is still being looked up.
+  final bool loading;
+
+  /// Lookup failure text (habit deleted meanwhile).
+  final String? loadError;
 
   @override
   ConsumerState<_HabitFormView> createState() => _HabitFormViewState();
 }
 
 class _HabitFormViewState extends ConsumerState<_HabitFormView> {
-  static const _dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   static const _everyDayMask = 127;
   static const _weekdaysMask = 1 | 2 | 4 | 8 | 16; // Mon..Fri = 31
+
+  /// Type segments in display order; 'steps' stores kind 'count' (DECISIONS
+  /// #33) and 'duration' stays reachable for habits that already use it.
+  static const _kindSegments = [
+    ('check', 'Yes / No'),
+    ('count', 'Count'),
+    ('steps', 'Steps'),
+    ('duration', 'Duration'),
+  ];
+
+  /// Schedule segments in display order.
+  static const _scheduleSegments = [
+    ('daily', 'Daily'),
+    ('weekdays', 'Weekdays'),
+    ('custom', 'Custom'),
+    ('weekly', 'Weekly'),
+  ];
 
   final _nameController = TextEditingController();
   final _targetController = TextEditingController();
   final _unitController = TextEditingController();
 
   String _kind = 'check';
+  String _schedule = 'custom';
   int _mask = _everyDayMask;
+  int _weeklyCount = 3;
+  String? _icon;
   bool _saving = false;
 
   /// The step checklist while the "Steps" kind is selected (2..10 rows).
@@ -74,7 +195,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
   bool _stepsLoaded = false;
 
   Habit? get _habit => widget.habit;
-  bool get _isEdit => _habit != null;
+  bool get _isEdit => _habit != null || widget.habitId != null;
 
   @override
   void initState() {
@@ -83,7 +204,10 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     if (habit != null) {
       _nameController.text = habit.name;
       _kind = habit.kind;
+      _schedule = _scheduleModeFor(habit.scheduleMask);
       _mask = habit.scheduleMask;
+      _weeklyCount = _popcount(habit.scheduleMask).clamp(1, 7);
+      _icon = habit.icon;
       if (habit.target != null) {
         _targetController.text = habit.target.toString();
       }
@@ -91,6 +215,10 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
       // A steps habit looks like a count habit in the DB; read its rows to
       // show the checklist editor.
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadSteps());
+    } else if (_isEdit) {
+      // Create sheet opened without a pre-loaded habit: every-day default.
+      _schedule = 'custom';
+      _mask = _everyDayMask;
     }
   }
 
@@ -164,10 +292,20 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
 
   bool get _isNumericKind => _kind == 'count' || _kind == 'duration';
 
+  /// The mask the current schedule selection stores. "Weekly N times" has
+  /// no column of its own, so it spreads N weekdays across the week —
+  /// the engine only understands weekday masks.
+  int get _effectiveMask => switch (_schedule) {
+    'daily' => _everyDayMask,
+    'weekdays' => _weekdaysMask,
+    'weekly' => _weeklyMask(_weeklyCount),
+    _ => _mask,
+  };
+
   bool get _isValid {
     if (_nameController.text.trim().isEmpty) return false;
     if (_nameController.text.trim().length > 40) return false;
-    if (_mask == 0) return false;
+    if (_effectiveMask == 0) return false;
     if (_isStepsKind && !_stepsValid) return false;
     if (_isNumericKind) {
       final target = int.tryParse(_targetController.text.trim());
@@ -176,12 +314,64 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     return true;
   }
 
-  void _setMask(int mask) => setState(() => _mask = mask);
+  void _selectSchedule(String mode) {
+    if (mode == _schedule) return;
+    setState(() {
+      final previous = _effectiveMask;
+      _schedule = mode;
+      if (mode == 'weekly') {
+        // Keep the weekly count sensible: the previous mask's width, capped.
+        // A full-week mask (Daily) starts back at the default of 3.
+        final count = _popcount(previous);
+        _weeklyCount = previous == _everyDayMask || count == 0
+            ? 3
+            : count.clamp(1, 7);
+      }
+      if (mode == 'custom') {
+        // Entering Custom keeps the days the other modes implied.
+        _mask = previous;
+      }
+    });
+  }
+
+  void _setWeeklyCount(int count) {
+    setState(() => _weeklyCount = count.clamp(1, 7));
+  }
 
   void _toggleDay(int bit) {
     setState(() {
       _mask = _mask & bit != 0 ? _mask & ~bit : _mask | bit;
     });
+  }
+
+  static int _popcount(int mask) {
+    var count = 0;
+    var m = mask;
+    while (m != 0) {
+      count += m & 1;
+      m >>= 1;
+    }
+    return count;
+  }
+
+  /// N evenly-spread weekdays starting Monday: N=3 -> Mon/Wed/Sat.
+  static int _weeklyMask(int n) {
+    var mask = 0;
+    for (var i = 0; i < n; i++) {
+      mask |= 1 << (i * 7 / n).round();
+    }
+    return mask;
+  }
+
+  /// Which schedule segment a stored mask maps back to. A mask that equals
+  /// its own evenly-spread weekly pattern reads as Weekly; anything else is
+  /// Custom.
+  static String _scheduleModeFor(int mask) {
+    if (mask == _everyDayMask) return 'daily';
+    if (mask == _weekdaysMask) return 'weekdays';
+    final count = _popcount(mask);
+    if (count > 0 && mask == _weeklyMask(count)) return 'weekly';
+    return 'custom';
   }
 
   Future<void> _save() async {
@@ -202,25 +392,27 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     final kind = isSteps ? 'count' : _kind;
     try {
       late final int habitId;
-      if (_isEdit) {
+      if (_habit != null) {
         habitId = _habit!.id;
         await repo.updateHabit(
           habitId,
           name: name,
+          icon: _icon,
           kind: kind,
           target: target,
           unit: unit,
-          scheduleMask: _mask,
+          scheduleMask: _effectiveMask,
           clearTarget: !isSteps && !_isNumericKind,
           clearUnit: isSteps || !_isNumericKind || unit.isEmpty,
         );
       } else {
         habitId = await repo.createHabit(
           name: name,
+          icon: _icon,
           kind: kind,
           target: target,
           unit: unit.isEmpty ? null : unit,
-          scheduleMask: _mask,
+          scheduleMask: _effectiveMask,
         );
         // createHabit appends to the end automatically.
       }
@@ -231,13 +423,13 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
           for (final step in _steps)
             (id: step.id, title: step.controller.text.trim()),
         ]);
-      } else if (_isEdit && _steps.isNotEmpty) {
+      } else if (_habit != null && _steps.isNotEmpty) {
         // Switching away from Steps archives the old checklist. archiveAllSteps
         // (not setSteps) so habits.target keeps the value updateHabit just
         // wrote for the new kind.
         await stepsRepo.archiveAllSteps(habitId);
       }
-      if (mounted) context.pop();
+      if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -251,7 +443,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
         final text = context.orbitText;
         return AlertDialog(
           backgroundColor: colors.surface,
-          title: Text('Archive habit?', style: text.rowTitle.copyWith(color: colors.ink)),
+          title: Text('Archive habit?', style: text.rowTitle),
           content: Text(
             '"${_habit!.name}" leaves Today but keeps its history.',
             style: text.body.copyWith(color: colors.muted),
@@ -259,7 +451,7 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: Text('Cancel', style: text.body.copyWith(color: colors.muted)),
+              child: Text('Cancel', style: text.body),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(true),
@@ -274,8 +466,15 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     );
     if (confirmed == true && mounted) {
       await ref.read(habitRepositoryProvider).archiveHabit(_habit!.id);
-      if (mounted) context.pop();
+      if (mounted) Navigator.of(context).pop();
     }
+  }
+
+  Future<void> _openPause() async {
+    final habit = _habit;
+    if (habit == null) return;
+    final today = KathmanduDay.dayKey(ref.read(clockProvider)());
+    await HabitPauseSheet.show(context, habit: habit, today: today);
   }
 
   @override
@@ -286,298 +485,332 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
     final radius = context.orbitRadius;
     final habit = _habit;
     final scheduleChanged =
-        _isEdit && habit != null && habit.scheduleMask != _mask;
+        _isEdit && habit != null && habit.scheduleMask != _effectiveMask;
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space5,
-            vertical: space.space4,
-          ),
+    // Cap the sheet at ~92% of the screen (mockup max-height 790 on 844);
+    // the body scrolls and the footer CTA stays pinned above the keyboard.
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header
-            Row(
-              children: [
-                IconButton(
-                  icon: Icon(LucideIcons.arrowLeft, color: colors.ink),
-                  onPressed: () => context.pop(),
+            // Drag handle.
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: EdgeInsets.only(
+                  top: space.space3,
+                  bottom: space.space1,
                 ),
-                Expanded(
-                  child: Text(
-                    _isEdit ? 'Edit habit' : 'New habit',
-                    style: text.screenTitle.copyWith(color: colors.ink),
-                  ),
+                decoration: BoxDecoration(
+                  color: colors.line,
+                  borderRadius: BorderRadius.circular(radius.chip),
                 ),
-              ],
+              ),
             ),
-            SizedBox(height: space.space4),
-
-            // Name
-            _FieldLabel('Name', text, colors),
-            SizedBox(height: space.space2),
-            TextField(
-              controller: _nameController,
-              maxLength: 40,
-              style: text.body.copyWith(color: colors.ink),
-              decoration: _inputDecoration('e.g. Morning run', colors, text, radius),
-              onChanged: (_) => setState(() {}),
-            ),
-            SizedBox(height: space.space4),
-
-            // Kind chips
-            _FieldLabel('Kind', text, colors),
-            SizedBox(height: space.space2),
-            Wrap(
-              spacing: space.space2,
-              children: [
-                for (final (value, label) in [
-                  ('check', 'Check'),
-                  ('count', 'Count'),
-                  ('duration', 'Duration'),
-                  ('steps', 'Steps'),
-                ])
-                  ChoiceChip(
-                    label: Text(label),
-                    selected: _kind == value,
-                    onSelected: (_) => setState(() {
-                      _kind = value;
-                      // A steps habit needs at least two rows to be valid.
-                      if (value == 'steps' && _steps.isEmpty) {
-                        _steps.addAll([
-                          _StepField(controller: TextEditingController()),
-                          _StepField(controller: TextEditingController()),
-                        ]);
-                      }
-                    }),
-                    selectedColor: colors.habit,
-                    backgroundColor: colors.surface,
-                    labelStyle: text.label.copyWith(
-                      color: _kind == value ? colors.onBlock : colors.muted,
-                    ),
-                    side: BorderSide.none,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(radius.radiusSm),
-                    ),
-                  ),
-              ],
-            ),
-            SizedBox(height: space.space4),
-
-            // Target + unit (count/duration only)
-            if (_isNumericKind) ...[
-              _FieldLabel('Target', text, colors),
-              SizedBox(height: space.space2),
-              Row(
+            // Header: title + close.
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: space.space5),
+              child: Row(
                 children: [
                   Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _targetController,
-                      keyboardType: TextInputType.number,
-                      style: text.body.copyWith(color: colors.ink),
-                      decoration: _inputDecoration('8', colors, text, radius),
-                      onChanged: (_) => setState(() {}),
+                    child: Text(
+                      _isEdit ? 'Edit habit' : 'New habit',
+                      style: text.sheetTitle.copyWith(color: colors.ink),
                     ),
                   ),
-                  SizedBox(width: space.space3),
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _unitController,
-                      style: text.body.copyWith(color: colors.ink),
-                      decoration: _inputDecoration(
-                        _kind == 'duration' ? 'min' : 'glasses',
-                        colors,
-                        text,
-                        radius,
-                      ),
-                    ),
+                  _SheetIconButton(
+                    key: const Key('habit-sheet-close'),
+                    icon: LucideIcons.x,
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
-              SizedBox(height: space.space4),
-            ],
+            ),
+            SizedBox(height: space.space3),
 
-            // Steps (only for the Steps kind)
-            if (_isStepsKind) ...[
-              _FieldLabel('Steps', text, colors),
-              SizedBox(height: space.space1),
-              Text(
-                '2 to 10 steps. Ticking them on Today fills the day.',
-                style: text.caption.copyWith(color: colors.muted),
-              ),
-              SizedBox(height: space.space2),
-              for (var i = 0; i < _steps.length; i++)
-                Padding(
-                  padding: EdgeInsets.only(bottom: space.space2),
-                  child: Row(
+            if (widget.loading)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (widget.loadError != null)
+              Padding(
+                padding: EdgeInsets.all(space.space5),
+                child: Center(
+                  child: Text(
+                    widget.loadError!,
+                    style: text.body.copyWith(color: colors.muted),
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(horizontal: space.space5),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: TextField(
-                          key: Key('step-field-$i'),
-                          controller: _steps[i].controller,
-                          maxLength: 60,
-                          style: text.body.copyWith(color: colors.ink),
-                          decoration: _inputDecoration(
-                            'Step ${i + 1}',
-                            colors,
-                            text,
-                            radius,
-                          ).copyWith(counterText: ''),
-                          onChanged: (_) => setState(() {}),
+                      // Name
+                      _FieldLabel('Name', text, colors),
+                      SizedBox(height: space.space2),
+                      TextField(
+                        controller: _nameController,
+                        maxLength: 40,
+                        style: text.bodyStrong.copyWith(color: colors.ink),
+                        decoration: _sheetInputDecoration(
+                          'e.g. Morning run',
+                          colors,
+                          text,
+                          radius,
                         ),
+                        onChanged: (_) => setState(() {}),
                       ),
-                      IconButton(
-                        tooltip: 'Move up',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          LucideIcons.arrowUp,
-                          size: 16,
-                          color: i == 0 ? colors.hairline : colors.muted,
+                      SizedBox(height: space.space4),
+
+                      // Icon grid
+                      _FieldLabel('Icon', text, colors),
+                      SizedBox(height: space.space2),
+                      GridView.count(
+                        crossAxisCount: 6,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: space.space2,
+                        crossAxisSpacing: space.space2,
+                        childAspectRatio: 1,
+                        children: [
+                          for (final choice in habitIconChoices)
+                            _IconTile(
+                              key: Key('habit-icon-${choice.name}'),
+                              icon: choice.icon,
+                              selected: _icon == choice.name,
+                              tooltip: choice.name,
+                              onTap: () => setState(() => _icon = choice.name),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: space.space4),
+
+                      // Type
+                      _FieldLabel('Type', text, colors),
+                      SizedBox(height: space.space2),
+                      SegmentedSelector(
+                        segments: [
+                          for (final segment in _kindSegments)
+                            OrbitSegment(label: segment.$2),
+                        ],
+                        selectedIndex: _kindSegments.indexWhere(
+                          (s) => s.$1 == _kind,
                         ),
-                        onPressed: i == 0 ? null : () => _moveStep(i, i - 1),
+                        accentColor: colors.habit,
+                        onSelected: (i) => setState(() {
+                          final value = _kindSegments[i].$1;
+                          _kind = value;
+                          // A steps habit needs at least two rows to be valid.
+                          if (value == 'steps' && _steps.isEmpty) {
+                            _steps.addAll([
+                              _StepField(controller: TextEditingController()),
+                              _StepField(controller: TextEditingController()),
+                            ]);
+                          }
+                        }),
                       ),
-                      IconButton(
-                        tooltip: 'Move down',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          LucideIcons.arrowDown,
-                          size: 16,
-                          color: i == _steps.length - 1
-                              ? colors.hairline
-                              : colors.muted,
+                      SizedBox(height: space.space4),
+
+                      // Daily target + unit (count/duration only)
+                      if (_isNumericKind) ...[
+                        _FieldLabel(
+                          _kind == 'duration'
+                              ? 'Target (minutes)'
+                              : 'Daily target',
+                          text,
+                          colors,
                         ),
-                        onPressed: i == _steps.length - 1
-                            ? null
-                            : () => _moveStep(i, i + 1),
-                      ),
-                      IconButton(
-                        tooltip: 'Remove step',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          LucideIcons.trash2,
-                          size: 16,
-                          color: colors.alert,
+                        SizedBox(height: space.space2),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: TextField(
+                                controller: _targetController,
+                                keyboardType: TextInputType.number,
+                                style: text.bodyStrong.copyWith(
+                                  color: colors.ink,
+                                ),
+                                decoration: _sheetInputDecoration(
+                                  'e.g. 8',
+                                  colors,
+                                  text,
+                                  radius,
+                                ),
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ),
+                            SizedBox(width: space.space3),
+                            Expanded(
+                              flex: 3,
+                              child: TextField(
+                                controller: _unitController,
+                                style: text.bodyStrong.copyWith(
+                                  color: colors.ink,
+                                ),
+                                decoration: _sheetInputDecoration(
+                                  _kind == 'duration'
+                                      ? 'min'
+                                      : 'Unit (optional)',
+                                  colors,
+                                  text,
+                                  radius,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        onPressed: () => _removeStep(i),
+                        SizedBox(height: space.space4),
+                      ],
+
+                      // Steps (only for the Steps kind)
+                      if (_isStepsKind) ...[
+                        _FieldLabel('Steps', text, colors),
+                        SizedBox(height: space.space1),
+                        Text(
+                          '2 to 10 steps. Ticking them on Today fills the day.',
+                          style: text.caption.copyWith(color: colors.text2),
+                        ),
+                        SizedBox(height: space.space2),
+                        for (var i = 0; i < _steps.length; i++)
+                          Padding(
+                            padding: EdgeInsets.only(bottom: space.space2),
+                            child: _StepRow(
+                              step: _steps[i],
+                              index: i,
+                              onChanged: (_) => setState(() {}),
+                              onMoveUp: i == 0
+                                  ? null
+                                  : () => _moveStep(i, i - 1),
+                              onMoveDown: i == _steps.length - 1
+                                  ? null
+                                  : () => _moveStep(i, i + 1),
+                              onRemove: () => _removeStep(i),
+                            ),
+                          ),
+                        _AddStepButton(
+                          key: const Key('add-step'),
+                          enabled: _steps.length < 10,
+                          onTap: _addStep,
+                        ),
+                        SizedBox(height: space.space4),
+                      ],
+
+                      // Schedule
+                      _FieldLabel('Schedule', text, colors),
+                      SizedBox(height: space.space2),
+                      SegmentedSelector(
+                        segments: [
+                          for (final segment in _scheduleSegments)
+                            OrbitSegment(label: segment.$2),
+                        ],
+                        selectedIndex: _scheduleSegments.indexWhere(
+                          (s) => s.$1 == _schedule,
+                        ),
+                        accentColor: colors.habit,
+                        onSelected: (i) =>
+                            _selectSchedule(_scheduleSegments[i].$1),
                       ),
+                      SizedBox(height: space.space3),
+                      if (_schedule == 'custom')
+                        Row(
+                          children: [
+                            for (var i = 0; i < 7; i++)
+                              Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    right: i == 6 ? 0 : space.space1,
+                                  ),
+                                  child: _DayCell(
+                                    key: Key('habit-day-$i'),
+                                    label: _dayLabels[i],
+                                    selected: _mask & (1 << i) != 0,
+                                    onTap: () => _toggleDay(1 << i),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        )
+                      else if (_schedule == 'weekly')
+                        _WeeklyStepper(
+                          count: _weeklyCount,
+                          onChanged: _setWeeklyCount,
+                        ),
+                      if (scheduleChanged) ...[
+                        SizedBox(height: space.space2),
+                        Text(
+                          'Past streaks are recalculated with the new schedule.',
+                          style: text.caption.copyWith(color: colors.text2),
+                        ),
+                      ],
+                      SizedBox(height: space.space4),
+
+                      // Edit-only actions.
+                      if (_isEdit && habit != null) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _SheetActionButton(
+                                key: const Key('habit-pause'),
+                                label: 'Pause habit…',
+                                color: colors.ink,
+                                onTap: _openPause,
+                              ),
+                            ),
+                            SizedBox(width: space.space2),
+                            Expanded(
+                              child: _SheetActionButton(
+                                key: const Key('habit-archive'),
+                                label: 'Archive',
+                                color: colors.alert,
+                                onTap: _confirmArchive,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: space.space4),
+                      ],
                     ],
                   ),
                 ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const Key('add-step'),
-                  onPressed: _steps.length >= 10 ? null : _addStep,
-                  icon: Icon(
-                    LucideIcons.plus,
-                    size: 16,
-                    color: _steps.length >= 10
-                        ? colors.hairline
-                        : colors.habit,
-                  ),
-                  label: Text(
-                    'Add step',
-                    style: text.caption.copyWith(
-                      color: _steps.length >= 10
-                          ? colors.muted
-                          : colors.habit,
-                    ),
-                  ),
-                ),
               ),
-              SizedBox(height: space.space4),
-            ],
 
-            // Schedule
-            _FieldLabel('Schedule', text, colors),
-            SizedBox(height: space.space2),
-            Wrap(
-              spacing: space.space2,
-              runSpacing: space.space2,
-              children: [
-                for (var i = 0; i < 7; i++)
-                  FilterChip(
-                    label: Text(_dayLabels[i]),
-                    selected: _mask & (1 << i) != 0,
-                    onSelected: (_) => _toggleDay(1 << i),
-                    selectedColor: colors.habit,
-                    backgroundColor: colors.surface,
-                    labelStyle: text.label.copyWith(
-                      color: _mask & (1 << i) != 0
-                          ? colors.onBlock
-                          : colors.muted,
-                    ),
-                    side: BorderSide.none,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(radius.radiusSm),
-                    ),
-                  ),
-              ],
-            ),
-            SizedBox(height: space.space2),
-            Row(
-              children: [
-                TextButton(
-                  onPressed: () => _setMask(_everyDayMask),
-                  child: Text(
-                    'Every day',
-                    style: text.caption.copyWith(color: colors.habit),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => _setMask(_weekdaysMask),
-                  child: Text(
-                    'Weekdays',
-                    style: text.caption.copyWith(color: colors.habit),
-                  ),
-                ),
-              ],
-            ),
-            if (scheduleChanged) ...[
-              SizedBox(height: space.space1),
-              Text(
-                'Past streaks are recalculated with the new schedule.',
-                style: text.caption.copyWith(color: colors.muted),
-              ),
-            ],
-            SizedBox(height: space.space6),
-
-            // Save
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _isValid && !_saving ? _save : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.habit,
-                  disabledBackgroundColor: colors.surface,
-                  padding: EdgeInsets.symmetric(vertical: space.space4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius.radiusMd),
-                  ),
-                ),
-                child: Text(
-                  _isEdit ? 'Save changes' : 'Add habit',
-                  style: text.label.copyWith(
-                    color: _isValid ? colors.onBlock : colors.muted,
-                  ),
+            // Footer CTA.
+            Container(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: colors.hairline, width: 1),
                 ),
               ),
-            ),
-            if (_isEdit) ...[
-              SizedBox(height: space.space3),
-              Center(
-                child: TextButton(
-                  onPressed: _confirmArchive,
-                  child: Text(
-                    'Archive habit',
-                    style: text.label.copyWith(color: colors.alert),
-                  ),
-                ),
+              padding: EdgeInsets.fromLTRB(
+                space.space5,
+                space.space3,
+                space.space5,
+                space.space5,
               ),
-            ],
+              child: _SheetCta(
+                key: const Key('habit-save'),
+                label: _isEdit ? 'Save' : 'Create habit',
+                enabled: _isValid && !_saving,
+                onTap: _save,
+              ),
+            ),
           ],
         ),
       ),
@@ -594,11 +827,11 @@ class _FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(label, style: text.label.copyWith(color: colors.muted));
+    return Text(label, style: text.labelS.copyWith(color: colors.text2));
   }
 }
 
-InputDecoration _inputDecoration(
+InputDecoration _sheetInputDecoration(
   String hint,
   OrbitColors colors,
   OrbitText text,
@@ -606,23 +839,483 @@ InputDecoration _inputDecoration(
 ) {
   return InputDecoration(
     hintText: hint,
-    hintStyle: text.body.copyWith(color: colors.muted),
+    hintStyle: text.body.copyWith(color: colors.text3),
     filled: true,
-    fillColor: colors.surface,
-    counterStyle: text.caption.copyWith(color: colors.muted),
+    fillColor: colors.surface2,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    counterStyle: text.caption.copyWith(color: colors.text3),
+    counterText: '',
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radius.radiusSm),
-      borderSide: BorderSide.none,
+      borderRadius: BorderRadius.circular(radius.card),
+      borderSide: BorderSide(color: colors.line, width: 1.5),
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radius.radiusSm),
-      borderSide: BorderSide.none,
+      borderRadius: BorderRadius.circular(radius.card),
+      borderSide: BorderSide(color: colors.line, width: 1.5),
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radius.radiusSm),
+      borderRadius: BorderRadius.circular(radius.card),
       borderSide: BorderSide(color: colors.habit, width: 1.5),
     ),
   );
+}
+
+/// One icon-grid tile: surface2 unselected, accent when picked.
+class _IconTile extends StatelessWidget {
+  const _IconTile({
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.tooltip,
+    super.key,
+  });
+
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+    final color = selected ? colors.onAccent : colors.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: tooltip,
+      child: Material(
+        color: selected ? colors.accent : colors.surface2,
+        shape: orbitShape(
+          radius.iconTile,
+          side: BorderSide(color: selected ? colors.accent : colors.surface2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Center(child: Icon(icon, size: 20, color: color)),
+        ),
+      ),
+    );
+  }
+}
+
+/// One weekday cell in the Custom schedule row.
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected ? colors.accent : Colors.transparent,
+        shape: orbitShape(
+          radius.chip,
+          side: BorderSide(color: selected ? colors.accent : colors.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: Text(
+                label,
+                style: text.label.copyWith(
+                  color: selected ? colors.onAccent : colors.text2,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Times per week" row with − / + steppers (Weekly schedule).
+class _WeeklyStepper extends StatelessWidget {
+  const _WeeklyStepper({required this.count, required this.onChanged});
+
+  final int count;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space2,
+        vertical: space.space2,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surface2,
+        shape: orbitShape(radius.card),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(left: space.space2),
+              child: Text(
+                'Times per week',
+                style: text.bodyStrong.copyWith(color: colors.ink),
+              ),
+            ),
+          ),
+          _StepperButton(
+            key: const Key('weekly-minus'),
+            icon: LucideIcons.minus,
+            tooltip: 'Fewer',
+            onTap: count <= 1 ? null : () => onChanged(count - 1),
+          ),
+          SizedBox(
+            width: 28,
+            child: Center(
+              child: Text(
+                '$count',
+                style: text.cardTitle.copyWith(color: colors.ink),
+              ),
+            ),
+          ),
+          _StepperButton(
+            key: const Key('weekly-plus'),
+            icon: LucideIcons.plus,
+            tooltip: 'More',
+            onTap: count >= 7 ? null : () => onChanged(count + 1),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepperButton extends StatelessWidget {
+  const _StepperButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Material(
+        color: colors.surface,
+        shape: orbitShape(radius.iconTile),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Icon(
+                icon,
+                size: 18,
+                color: onTap == null ? colors.disabled : colors.ink,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One editable step row: text field plus move/remove controls.
+class _StepRow extends StatelessWidget {
+  const _StepRow({
+    required this.step,
+    required this.index,
+    required this.onChanged,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onRemove,
+  });
+
+  final _StepField step;
+  final int index;
+  final ValueChanged<String> onChanged;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      decoration: ShapeDecoration(
+        color: colors.surface2,
+        shape: orbitShape(radius.card),
+      ),
+      padding: EdgeInsets.only(left: space.space4, right: space.space1),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              key: Key('step-field-$index'),
+              controller: step.controller,
+              maxLength: 60,
+              style: text.bodyStrong.copyWith(color: colors.ink),
+              decoration: InputDecoration(
+                hintText: 'Step ${index + 1}',
+                hintStyle: text.body.copyWith(color: colors.text3),
+                counterText: '',
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(vertical: space.space3),
+              ),
+              onChanged: onChanged,
+            ),
+          ),
+          _StepIcon(
+            tooltip: 'Move up',
+            icon: LucideIcons.arrowUp,
+            enabled: onMoveUp != null,
+            onTap: onMoveUp,
+          ),
+          _StepIcon(
+            tooltip: 'Move down',
+            icon: LucideIcons.arrowDown,
+            enabled: onMoveDown != null,
+            onTap: onMoveDown,
+          ),
+          _StepIcon(
+            tooltip: 'Remove step',
+            icon: LucideIcons.trash2,
+            color: colors.alert,
+            enabled: true,
+            onTap: onRemove,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepIcon extends StatelessWidget {
+  const _StepIcon({
+    required this.tooltip,
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+    this.color,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    return IconButton(
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(
+        icon,
+        size: 16,
+        color: !enabled ? colors.disabled : (color ?? colors.muted),
+      ),
+      onPressed: enabled ? onTap : null,
+    );
+  }
+}
+
+/// Dashed-looking "add step" row (solid `line` border — Flutter has no
+/// dashed border; nearest token).
+class _AddStepButton extends StatelessWidget {
+  const _AddStepButton({required this.enabled, required this.onTap, super.key});
+
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    return Semantics(
+      button: true,
+      label: 'Add step',
+      child: Material(
+        color: Colors.transparent,
+        shape: orbitShape(
+          radius.card,
+          side: BorderSide(color: colors.line, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          child: SizedBox(
+            height: 40,
+            child: Center(
+              child: Text(
+                '+ Add step',
+                style: text.labelS.copyWith(
+                  color: enabled ? colors.text2 : colors.disabled,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Edit-mode row button: Pause habit… / Archive.
+class _SheetActionButton extends StatelessWidget {
+  const _SheetActionButton({
+    required this.label,
+    required this.color,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    return Material(
+      color: colors.surface2,
+      shape: orbitShape(radius.card),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Center(
+            child: Text(label, style: text.label.copyWith(color: color)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 44px circular-ish icon button used by the sheet header.
+class _SheetIconButton extends StatelessWidget {
+  const _SheetIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    super.key,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Material(
+        color: colors.surface2,
+        shape: orbitShape(radius.iconTile),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(icon, size: 18, color: colors.ink),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-width white CTA (accent fill, onAccent text, 52dp).
+class _SheetCta extends StatelessWidget {
+  const _SheetCta({
+    required this.label,
+    required this.enabled,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: Material(
+        color: colors.accent,
+        shape: orbitShape(radius.fab),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          child: SizedBox(
+            height: 52,
+            child: Center(
+              child: Text(
+                label,
+                style: text.rowTitle.copyWith(color: colors.onAccent),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// One editable step row: an existing step id (null = new) plus its text.

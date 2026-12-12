@@ -5,237 +5,170 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_colors.dart';
-import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_space.dart';
+import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
+import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
-import '../../../core/widgets/animated_number.dart';
-import '../../../core/widgets/appear_on_mount.dart';
 import '../data/habit_repository.dart';
+import '../engine/habit_engine.dart';
 import '../providers/habit_providers.dart';
+import '../providers/habit_steps_providers.dart';
+import 'habit_form_screen.dart';
 import 'habit_log_sheet.dart';
 import 'habit_pause_sheet.dart';
+import 'steps_sheet.dart';
 
-/// Habit detail: streaks, completion rates and a 12-week heatmap.
-/// Tapping a past heatmap cell opens the log sheet for that day.
-class HabitDetailScreen extends ConsumerWidget {
+/// Habit detail: streak/strength tiles, a month calendar with tap-to-mark
+/// days, and Pause/Archive actions (redesign spec section 3). Notes on this
+/// habit arrive with Notes in v0.23 — not shown yet.
+class HabitDetailScreen extends ConsumerStatefulWidget {
   const HabitDetailScreen({required this.habitId, super.key});
 
   final int habitId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
+  ConsumerState<HabitDetailScreen> createState() => _HabitDetailScreenState();
+}
 
-    final habitAsync = ref.watch(allHabitsProvider);
-    final statsAsync = ref.watch(habitStatsProvider(habitId));
-    final heatmapAsync = ref.watch(
-      habitHeatmapProvider((habitId: habitId, weeks: 12)),
+class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
+  static const _monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  static const _monthShort = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  /// First of the month currently shown in the calendar.
+  late DateTime _month;
+
+  /// Tapped calendar day ('YYYY-MM-DD') — drives the selection strip.
+  String? _selectedDay;
+
+  @override
+  void initState() {
+    super.initState();
+    // The injected clock, never DateTime.now() (AGENTS.md data rules).
+    final today = KathmanduDay.fromDayKey(
+      KathmanduDay.dayKey(ref.read(clockProvider)()),
     );
-    final logsAsync = ref.watch(habitLogsProvider(habitId));
-
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: habitAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('$e')),
-          data: (habits) {
-            Habit? found;
-            for (final h in habits) {
-              if (h.id == habitId) found = h;
-            }
-            final habit = found;
-            if (habit == null) {
-              return Center(
-                child: Text(
-                  'Habit not found',
-                  style: text.body.copyWith(color: colors.muted),
-                ),
-              );
-            }
-            return ListView(
-              padding: EdgeInsets.symmetric(
-                horizontal: space.space5,
-                vertical: space.space4,
-              ),
-              children: [
-                // Header
-                Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(LucideIcons.arrowLeft, color: colors.ink),
-                      onPressed: () => context.pop(),
-                    ),
-                    Expanded(
-                      child: Text(
-                        habit.name,
-                        style: text.screenTitle.copyWith(color: colors.ink),
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      icon: Icon(LucideIcons.moreVertical, color: colors.muted),
-                      color: colors.surface,
-                      onSelected: (value) async {
-                        if (value == 'edit') {
-                          await context.push('/habit/$habitId/edit');
-                        } else if (value == 'pause') {
-                          final today = KathmanduDay.dayKey(
-                            ref.read(clockProvider)(),
-                          );
-                          await HabitPauseSheet.show(
-                            context,
-                            habit: habit,
-                            today: today,
-                          );
-                        } else if (value == 'archive') {
-                          await _confirmArchive(context, ref, habit);
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'edit',
-                          child: Text(
-                            'Edit',
-                            style: text.body.copyWith(color: colors.ink),
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'pause',
-                          child: Text(
-                            'Pause habit…',
-                            style: text.body.copyWith(color: colors.ink),
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'archive',
-                          child: Text(
-                            'Archive',
-                            style: text.body.copyWith(color: colors.alert),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                SizedBox(height: space.space4),
-                if (habit.pausedFrom != null || habit.pausedUntil != null) ...[
-                  Text(
-                    _pauseNote(habit),
-                    style: text.caption.copyWith(color: colors.muted),
-                  ),
-                  SizedBox(height: space.space3),
-                ],
-
-                // Stats row
-                statsAsync.when(
-                  loading: () => const SizedBox.shrink(),
-                  error: (e, _) => const SizedBox.shrink(),
-                  data: (stats) {
-                    if (stats == null) return const SizedBox.shrink();
-                    return Row(
-                      children: [
-                        _Stat(
-                          label: 'Current',
-                          value: '${stats.currentStreak}',
-                        ),
-                        _Stat(label: 'Best', value: '${stats.bestStreak}'),
-                        _Stat(
-                          label: 'Strength',
-                          value: stats.strength == null
-                              ? '-'
-                              : '${stats.strength}',
-                          number: stats.strength,
-                          color: colors.habit,
-                        ),
-                        _Stat(
-                          label: '7 days',
-                          value: _percent(stats.completion7d),
-                        ),
-                        _Stat(
-                          label: '30 days',
-                          value: _percent(stats.completion30d),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                SizedBox(height: space.space6),
-
-                // Heatmap
-                Text(
-                  'Last 12 weeks',
-                  style: text.label.copyWith(color: colors.muted),
-                ),
-                SizedBox(height: space.space3),
-                heatmapAsync.when(
-                  loading: () => Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(space.space4),
-                      child: const CircularProgressIndicator(),
-                    ),
-                  ),
-                  error: (e, _) => Text('$e'),
-                  data: (cells) => logsAsync.when(
-                    loading: () => const SizedBox.shrink(),
-                    error: (e, _) => const SizedBox.shrink(),
-                    data: (logs) {
-                      final logByDay = {for (final l in logs) l.day: l};
-                      final todayDay = KathmanduDay.dayKey(
-                        ref.watch(clockProvider)(),
-                      );
-                      // Fade only: the grid is the screen's body, not a row.
-                      return AppearOnMount(
-                        slidePixels: 0,
-                        child: _HeatmapGrid(
-                          habit: habit,
-                          cells: cells,
-                          logByDay: logByDay,
-                          todayDay: todayDay,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
+    _month = DateTime(today?.year ?? 1970, today?.month ?? 1);
   }
 
-  static String _percent(double? fraction) {
-    if (fraction == null) return '-';
-    return '${(fraction * 100).round()}%';
+  static String _dayLabel(String dayKey) {
+    final d = KathmanduDay.fromDayKey(dayKey);
+    if (d == null) return dayKey;
+    return '${d.day} ${_HabitDetailScreenState._monthShort[d.month - 1]}';
   }
 
-  static String _pauseNote(Habit habit) {
-    final from = habit.pausedFrom;
-    final until = habit.pausedUntil;
-    if (from != null && until != null) return 'Paused $from – $until';
-    if (from != null) return 'Paused from $from';
-    return until == null ? 'Paused' : 'Paused until $until';
+  void _shiftMonth(int delta) {
+    setState(() {
+      _month = DateTime(_month.year, _month.month + delta);
+      _selectedDay = null;
+    });
   }
 
-  Future<void> _confirmArchive(
-    BuildContext context,
-    WidgetRef ref,
+  HabitInfo _infoOf(Habit habit, {required bool hasSteps}) => HabitInfo(
+    id: habit.id,
+    kind: habit.kind,
+    target: habit.target,
+    scheduleMask: habit.scheduleMask,
+    createdAtMs: habit.createdAt,
+    archivedAtMs: habit.archivedAt,
+    hasSteps: hasSteps,
+    pausedFrom: habit.pausedFrom,
+    pausedUntil: habit.pausedUntil,
+  );
+
+  /// The "open past days" rule (QUESTIONS #14): not future, not paused,
+  /// scheduled, on/after the habit's start day.
+  bool _editableDay(
+    HabitInfo info,
+    Map<String, int> logsByDay,
+    String? startDay,
+    String day,
+    String today,
+  ) {
+    if (day.compareTo(today) > 0) return false;
+    if (startDay != null && day.compareTo(startDay) < 0) return false;
+    return isScheduledDay(info, day);
+  }
+
+  bool _doneOn(HabitInfo info, HabitLog? log, String day, String today) {
+    if (log == null) return false;
+    return day.compareTo(today) <= 0 && habitDayDone(info, log.value);
+  }
+
+  /// "Mark done" on a missed day: check habits write a 1 directly; count and
+  /// duration open the log sheet; steps habits open their checklist (both
+  /// keep `habit_logs` and the step rows in sync, DECISIONS #33).
+  Future<void> _markDone(
     Habit habit,
+    String day,
+    HabitLog? existingLog,
+    bool hasSteps,
   ) async {
+    if (habit.kind == 'check') {
+      await ref
+          .read(habitRepositoryProvider)
+          .upsertHabitLog(habitId: habit.id, day: day, value: 1);
+      return;
+    }
+    if (hasSteps) {
+      await StepsSheet.show(context, habit: habit, day: day);
+    } else {
+      await HabitLogSheet.show(
+        context,
+        habit: habit,
+        day: day,
+        existingLog: existingLog,
+      );
+    }
+  }
+
+  Future<void> _undo(Habit habit, HabitLog log) async {
+    await ref.read(habitRepositoryProvider).deleteHabitLog(log.id);
+  }
+
+  Future<void> _openEdit(Habit habit) =>
+      HabitFormSheet.show(context, habit: habit);
+
+  Future<void> _openPause(Habit habit) async {
+    final today = ref.read(dayKeyProvider);
+    await HabitPauseSheet.show(context, habit: habit, today: today);
+  }
+
+  Future<void> _confirmArchive(Habit habit) async {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: colors.surface,
-        title: Text(
-          'Archive habit?',
-          style: text.rowTitle.copyWith(color: colors.ink),
-        ),
+        title: Text('Archive habit?', style: text.rowTitle),
         content: Text(
           '"${habit.name}" leaves Today but keeps its history.',
           style: text.body.copyWith(color: colors.muted),
@@ -243,10 +176,7 @@ class HabitDetailScreen extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(
-              'Cancel',
-              style: text.body.copyWith(color: colors.muted),
-            ),
+            child: Text('Cancel', style: text.body),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -258,180 +188,686 @@ class HabitDetailScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed == true && context.mounted) {
+    if (confirmed == true && mounted) {
       await ref.read(habitRepositoryProvider).archiveHabit(habit.id);
-      if (context.mounted) context.pop();
+      if (mounted) context.pop();
     }
   }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.label,
-    required this.value,
-    this.number,
-    this.color,
-  });
-
-  final String label;
-  final String value;
-
-  /// When set, the value counts to this number instead of jumping.
-  final int? number;
-
-  /// Overrides the value colour (strength is lilac, `colors.habit`).
-  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
-    final style = text.blockNumber.copyWith(color: color ?? colors.ink);
-    final count = number;
+    final space = context.orbitSpace;
 
-    return Expanded(
-      child: Column(
-        children: [
-          // Five stats share the row: scale a wide value ("100%") down
-          // rather than overflow on a narrow phone.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: count == null
-                ? Text(value, style: style)
-                : AnimatedNumber(
-                    value: count,
-                    format: (v) => '${v.round()}',
-                    style: style,
-                  ),
+    final habitAsync = ref.watch(allHabitsProvider);
+    final statsAsync = ref.watch(habitStatsProvider(widget.habitId));
+    final logsAsync = ref.watch(habitLogsProvider(widget.habitId));
+    final stepsAsync = ref.watch(habitStepsProvider(widget.habitId));
+    final today = ref.watch(dayKeyProvider);
+
+    return Scaffold(
+      backgroundColor: colors.ground,
+      body: SafeArea(
+        child: habitAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text('$e')),
+          data: (habits) {
+            Habit? found;
+            for (final h in habits) {
+              if (h.id == widget.habitId) found = h;
+            }
+            final habit = found;
+            if (habit == null) {
+              return Center(
+                child: Text(
+                  'Habit not found',
+                  style: text.body.copyWith(color: colors.muted),
+                ),
+              );
+            }
+            final hasSteps =
+                (stepsAsync.value ?? const <HabitStep>[]).isNotEmpty;
+            return ListView(
+              padding: EdgeInsets.fromLTRB(
+                space.space4,
+                space.space5,
+                space.space4,
+                space.space6,
+              ),
+              children: [
+                _buildHeader(context, habit, colors, text, space),
+                SizedBox(height: space.space4),
+                _buildIdentity(context, habit, colors, text, space),
+                SizedBox(height: space.space4),
+                statsAsync.when(
+                  loading: () => const SizedBox.shrink(),
+                  error: (e, _) => const SizedBox.shrink(),
+                  data: (stats) {
+                    if (stats == null) return const SizedBox.shrink();
+                    return _StatTiles(stats: stats);
+                  },
+                ),
+                SizedBox(height: space.space3),
+                _buildCalendar(
+                  context,
+                  habit,
+                  logsAsync.value ?? const <HabitLog>[],
+                  hasSteps,
+                  today,
+                  colors,
+                  text,
+                  space,
+                ),
+                SizedBox(height: space.space4),
+                _buildActions(context, habit, colors, text, space),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    Habit habit,
+    OrbitColors colors,
+    OrbitText text,
+    OrbitSpace space,
+  ) {
+    return Row(
+      children: [
+        _HeaderButton(
+          key: const Key('habit-detail-back'),
+          icon: LucideIcons.chevronLeft,
+          tooltip: 'Back',
+          onTap: () => context.pop(),
+        ),
+        SizedBox(width: space.space1),
+        Expanded(
+          child: Text(
+            habit.name,
+            style: text.pageTitle.copyWith(color: colors.ink),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          Text(label, style: text.caption.copyWith(color: colors.muted)),
+        ),
+        _HeaderButton(
+          key: const Key('habit-detail-edit'),
+          icon: LucideIcons.pencil,
+          tooltip: 'Edit habit',
+          onTap: () => _openEdit(habit),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIdentity(
+    BuildContext context,
+    Habit habit,
+    OrbitColors colors,
+    OrbitText text,
+    OrbitSpace space,
+  ) {
+    final radius = context.orbitRadius;
+    final logs =
+        ref.watch(habitLogsProvider(widget.habitId)).value ??
+        const <HabitLog>[];
+    final steps =
+        ref.watch(habitStepsProvider(widget.habitId)).value ??
+        const <HabitStep>[];
+    final info = _infoOf(habit, hasSteps: steps.isNotEmpty);
+    final logsByDay = {for (final l in logs) l.day: l.value};
+    final startDay = habitStartDay(info, logsByDay);
+    final since = startDay == null ? null : _dayLabel(startDay);
+    final schedule = switch (habit.scheduleMask) {
+      127 => 'Daily',
+      31 => 'Weekdays',
+      _ => 'Custom',
+    };
+
+    return Row(
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          decoration: ShapeDecoration(
+            color: colors.surface2,
+            shape: orbitShape(radius.card),
+          ),
+          child: Center(
+            child: Icon(habitIconFor(habit.icon), size: 24, color: colors.ink),
+          ),
+        ),
+        SizedBox(width: space.space3),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                since == null ? schedule : '$schedule · since $since',
+                style: text.label.copyWith(color: colors.text2),
+              ),
+              SizedBox(height: space.space1),
+              Text(
+                'Done by Focus: ${habit.focusMinutes == null ? 'off' : 'on'}',
+                style: text.label.copyWith(color: colors.ink),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCalendar(
+    BuildContext context,
+    Habit habit,
+    List<HabitLog> logs,
+    bool hasSteps,
+    String today,
+    OrbitColors colors,
+    OrbitText text,
+    OrbitSpace space,
+  ) {
+    final radius = context.orbitRadius;
+    final info = _infoOf(habit, hasSteps: hasSteps);
+    final logsByDay = {for (final l in logs) l.day: l.value};
+    final logByDay = {for (final l in logs) l.day: l};
+    final startDay = habitStartDay(info, logsByDay);
+
+    final year = _month.year;
+    final month = _month.month;
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final leading = DateTime(year, month, 1).weekday - 1; // Mon = 0
+
+    // 35 cells, Mon-first; out-of-month cells stay blank.
+    final cells = <String?>[];
+    for (var i = 0; i < leading; i++) {
+      cells.add(null);
+    }
+    for (var d = 1; d <= daysInMonth; d++) {
+      cells.add(
+        '$year-${month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}',
+      );
+    }
+    // Whole Mon-first weeks: up to 6 rows for a 31-day month.
+    while (cells.length % 7 != 0) {
+      cells.add(null);
+    }
+
+    final selected = _selectedDay;
+    final selectedLog = selected == null ? null : logByDay[selected];
+    final selectedDone =
+        selected != null && _doneOn(info, selectedLog, selected, today);
+
+    return Container(
+      padding: EdgeInsets.all(space.space4),
+      decoration: ShapeDecoration(
+        color: colors.surface,
+        shape: orbitShape(radius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _monthNames[month - 1],
+                  style: text.cardTitle.copyWith(color: colors.ink),
+                ),
+              ),
+              _MonthNavButton(
+                key: const Key('cal-prev'),
+                icon: LucideIcons.chevronLeft,
+                tooltip: 'Previous month',
+                onTap: () => _shiftMonth(-1),
+              ),
+              _MonthNavButton(
+                key: const Key('cal-next'),
+                icon: LucideIcons.chevronRight,
+                tooltip: 'Next month',
+                onTap: () => _shiftMonth(1),
+              ),
+            ],
+          ),
+          SizedBox(height: space.space2),
+          Row(
+            children: [
+              for (final label in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: text.small.copyWith(color: colors.text3),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: space.space2),
+          GridView.count(
+            crossAxisCount: 7,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: space.space1,
+            crossAxisSpacing: space.space1,
+            childAspectRatio: 1,
+            children: [
+              for (final day in cells)
+                day == null
+                    ? const SizedBox.shrink()
+                    : _DayCell(
+                        key: ValueKey('cal-$day'),
+                        day: day,
+                        state: _dayState(info, logsByDay, startDay, day, today),
+                        isToday: day == today,
+                        isSelected: day == selected,
+                        onTap:
+                            _editableDay(info, logsByDay, startDay, day, today)
+                            ? () => setState(() => _selectedDay = day)
+                            : null,
+                      ),
+            ],
+          ),
+          if (selected != null &&
+              _editableDay(info, logsByDay, startDay, selected, today)) ...[
+            SizedBox(height: space.space2),
+            _SelectionStrip(
+              label:
+                  '${_dayLabel(selected)} · ${selectedDone ? 'Done' : 'Missed'}',
+              actionLabel: selectedDone ? 'Undo' : 'Mark done',
+              // Steps habits always go through the checklist so the step
+              // rows and habit_logs stay in sync.
+              onAction: hasSteps
+                  ? () => StepsSheet.show(context, habit: habit, day: selected)
+                  : selectedDone
+                  ? (selectedLog == null
+                        ? null
+                        : () => _undo(habit, selectedLog))
+                  : () => _markDone(habit, selected, selectedLog, false),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// done / missed / upcoming for one calendar day.
+  _DayVisual _dayState(
+    HabitInfo info,
+    Map<String, int> logsByDay,
+    String? startDay,
+    String day,
+    String today,
+  ) {
+    if (day.compareTo(today) > 0) return _DayVisual.upcoming;
+    if (startDay != null && day.compareTo(startDay) < 0) {
+      return _DayVisual.upcoming;
+    }
+    if (!isScheduledDay(info, day)) return _DayVisual.upcoming;
+    final value = logsByDay[day];
+    if (value != null && habitDayDone(info, value)) return _DayVisual.done;
+    return _DayVisual.missed;
+  }
+
+  Widget _buildActions(
+    BuildContext context,
+    Habit habit,
+    OrbitColors colors,
+    OrbitText text,
+    OrbitSpace space,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (habit.pausedFrom != null || habit.pausedUntil != null) ...[
+          Text(
+            _pauseNote(habit),
+            style: text.caption.copyWith(color: colors.text2),
+          ),
+          SizedBox(height: space.space3),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: _ActionButton(
+                key: const Key('habit-detail-pause'),
+                label: 'Pause habit…',
+                color: colors.ink,
+                onTap: () => _openPause(habit),
+              ),
+            ),
+            SizedBox(width: space.space2),
+            Expanded(
+              child: _ActionButton(
+                key: const Key('habit-detail-archive'),
+                label: 'Archive',
+                color: colors.alert,
+                onTap: () => _confirmArchive(habit),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static String _pauseNote(Habit habit) {
+    final from = habit.pausedFrom;
+    final until = habit.pausedUntil;
+    if (from != null && until != null) return 'Paused $from – $until';
+    if (from != null) return 'Paused from $from';
+    return until == null ? 'Paused' : 'Paused until $until';
+  }
+}
+
+enum _DayVisual { done, missed, upcoming }
+
+/// 2x2 stat tiles: current streak, best streak, last-30-days %, strength.
+class _StatTiles extends StatelessWidget {
+  const _StatTiles({required this.stats});
+
+  final HabitStats stats;
+
+  static String _percent(double? fraction) {
+    if (fraction == null) return '-';
+    return '${(fraction * 100).round()}%';
+  }
+
+  static String _days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    Widget tile(String value, String label) {
+      return Expanded(
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: space.space3,
+            vertical: space.space3,
+          ),
+          decoration: ShapeDecoration(
+            color: colors.surface,
+            shape: orbitShape(radius.card),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: text.blockNumber.copyWith(color: colors.ink),
+                ),
+              ),
+              Text(label, style: text.caption.copyWith(color: colors.text2)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            tile(_days(stats.currentStreak), 'Current streak'),
+            SizedBox(width: space.space2),
+            tile(_days(stats.bestStreak), 'Best streak'),
+          ],
+        ),
+        SizedBox(height: space.space2),
+        Row(
+          children: [
+            tile(_percent(stats.completion30d), 'Last 30 days'),
+            SizedBox(width: space.space2),
+            tile(stats.strength?.toString() ?? '-', 'Strength'),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Transparent 44px header button (back / edit).
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        shape: orbitShape(radius.iconTile),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(icon, size: 20, color: colors.ink),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 44px month-nav chevron.
+class _MonthNavButton extends StatelessWidget {
+  const _MonthNavButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final radius = context.orbitRadius;
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        shape: orbitShape(radius.iconTile),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(icon, size: 20, color: colors.ink),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One calendar day cell: done = accent, missed = surface2, upcoming = dim.
+class _DayCell extends StatelessWidget {
+  const _DayCell({
+    required this.day,
+    required this.state,
+    required this.isToday,
+    required this.isSelected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String day;
+  final _DayVisual state;
+  final bool isToday;
+  final bool isSelected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+
+    final (bg, fg) = switch (state) {
+      _DayVisual.done => (colors.accent, colors.onAccent),
+      _DayVisual.missed => (colors.surface2, colors.text2),
+      _DayVisual.upcoming => (Colors.transparent, colors.disabled),
+    };
+
+    final dayNumber = int.tryParse(day.substring(8)) ?? 0;
+
+    return Semantics(
+      button: onTap != null,
+      label:
+          '${_HabitDetailScreenState._dayLabel(day)}: ${switch (state) {
+            _DayVisual.done => 'Done',
+            _DayVisual.missed => 'Missed',
+            _DayVisual.upcoming => 'Upcoming',
+          }}',
+      child: Material(
+        color: bg,
+        shape: orbitShape(radius.chip),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              border: isSelected
+                  ? Border.all(color: colors.text2, width: 2)
+                  : isToday
+                  ? Border.all(color: colors.ink, width: 1.5)
+                  : null,
+            ),
+            child: Center(
+              child: Text('$dayNumber', style: text.label.copyWith(color: fg)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "10 Dec · Done" strip with the Mark done / Undo button.
+class _SelectionStrip extends StatelessWidget {
+  const _SelectionStrip({
+    required this.label,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final String label;
+  final String actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: space.space2,
+        vertical: space.space2,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surface2,
+        shape: orbitShape(radius.chip),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(left: space.space2),
+              child: Text(
+                label,
+                style: text.labelS.copyWith(color: colors.ink),
+              ),
+            ),
+          ),
+          Material(
+            color: colors.accent,
+            shape: orbitShape(radius.segment),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onAction,
+              child: SizedBox(
+                height: 30,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: space.space3),
+                  child: Center(
+                    child: Text(
+                      actionLabel,
+                      style: text.labelS.copyWith(color: colors.onAccent),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _HeatmapGrid extends StatelessWidget {
-  const _HeatmapGrid({
-    required this.habit,
-    required this.cells,
-    required this.logByDay,
-    required this.todayDay,
+/// 48px surface action button (Pause habit… / Archive).
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.color,
+    required this.onTap,
+    super.key,
   });
 
-  final Habit habit;
-  final List<HeatmapCell> cells;
-  final Map<String, HabitLog> logByDay;
-
-  /// Today's 'YYYY-MM-DD' key from the injected clock.
-  final String todayDay;
-
-  static const int _weeks = 12;
-
-  Color _cellColor(OrbitColors colors, int? intensity) {
-    return switch (intensity) {
-      3 => colors.habit,
-      2 => colors.habitMid,
-      1 => colors.habitLow,
-      0 => colors.hairline,
-      _ => colors.surface,
-    };
-  }
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
-    final space = context.orbitSpace;
+    final text = context.orbitText;
     final radius = context.orbitRadius;
-    final effectiveToday = todayDay;
-
-    // Chunk cells into weeks of 7 (last chunk may be partial).
-    final weeks = <List<HeatmapCell?>>[];
-    for (var i = 0; i < cells.length; i += 7) {
-      final chunk = cells.sublist(
-        i,
-        i + 7 < cells.length ? i + 7 : cells.length,
-      );
-      weeks.add(List<HeatmapCell?>.from(chunk));
-    }
-    // Pad last week to 7 with nulls for grid alignment.
-    if (weeks.isNotEmpty && weeks.last.length < 7) {
-      weeks.last.addAll(List.filled(7 - weeks.last.length, null));
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final gap = space.space1;
-        final cellSize = (constraints.maxWidth - gap * (_weeks - 1)) / _weeks;
-        return Column(
-          children: [
-            for (var weekday = 0; weekday < 7; weekday++)
-              Padding(
-                padding: EdgeInsets.only(bottom: gap),
-                child: Row(
-                  children: [
-                    for (var w = 0; w < _weeks; w++)
-                      Padding(
-                        padding: EdgeInsets.only(
-                          right: w == _weeks - 1 ? 0 : gap,
-                        ),
-                        child: _cell(
-                          context,
-                          colors,
-                          space,
-                          radius,
-                          cellSize,
-                          weeks,
-                          w,
-                          weekday,
-                          effectiveToday,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _cell(
-    BuildContext context,
-    OrbitColors colors,
-    OrbitSpace space,
-    OrbitRadius radius,
-    double size,
-    List<List<HeatmapCell?>> weeks,
-    int w,
-    int weekday,
-    String effectiveToday,
-  ) {
-    HeatmapCell? cell;
-    if (w < weeks.length && weekday < weeks[w].length) {
-      cell = weeks[w][weekday];
-    }
-    final day = cell?.day;
-    final intensity = cell?.intensity;
-    final isFuture = day != null && day.compareTo(effectiveToday) > 0;
-    final tappable = day != null && !isFuture;
-
-    return GestureDetector(
-      key: ValueKey('heat-${cell?.day}'),
-      onTap: tappable
-          ? () => HabitLogSheet.show(
-              context,
-              habit: habit,
-              day: day,
-              existingLog: logByDay[day],
-            )
-          : null,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: isFuture ? colors.ground : _cellColor(colors, intensity),
-          borderRadius: BorderRadius.circular(radius.radiusSm / 2),
+    return Material(
+      color: colors.surface,
+      shape: orbitShape(radius.card),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Text(label, style: text.label.copyWith(color: color)),
+          ),
         ),
       ),
     );

@@ -114,24 +114,36 @@ class _HabitPauseSheetState extends ConsumerState<HabitPauseSheet> {
     final radius = context.orbitRadius;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        space.space5,
-        space.space4,
-        space.space5,
-        space.space5,
+      padding: EdgeInsets.only(
+        left: space.space5,
+        right: space.space5,
+        top: space.space3,
+        bottom: MediaQuery.of(context).viewInsets.bottom + space.space5,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Drag handle, matching the other sheets.
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: EdgeInsets.only(bottom: space.space3),
+              decoration: BoxDecoration(
+                color: colors.line,
+                borderRadius: BorderRadius.circular(radius.chip),
+              ),
+            ),
+          ),
           Text(
             _isPaused ? 'Edit pause' : 'Pause habit',
-            style: text.rowTitle.copyWith(color: colors.ink),
+            style: text.sheetTitle.copyWith(color: colors.ink),
           ),
           SizedBox(height: space.space1),
           Text(
             'Paused days do not count. Your streak and history stay.',
-            style: text.caption.copyWith(color: colors.muted),
+            style: text.caption.copyWith(color: colors.text2),
           ),
           SizedBox(height: space.space4),
           _DateRow(
@@ -156,19 +168,20 @@ class _HabitPauseSheetState extends ConsumerState<HabitPauseSheet> {
             Text(_error!, style: text.caption.copyWith(color: colors.alert)),
           ],
           SizedBox(height: space.space4),
+          // White CTA, same as every Orbit sheet.
           Material(
-            color: colors.habit,
-            borderRadius: BorderRadius.circular(radius.radiusMd),
+            color: colors.accent,
+            shape: orbitShape(radius.fab),
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               key: const Key('pause-save'),
               onTap: _save,
-              borderRadius: BorderRadius.circular(radius.radiusMd),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: space.space3),
+              child: SizedBox(
+                height: 48,
                 child: Center(
                   child: Text(
                     'Save pause',
-                    style: text.label.copyWith(color: colors.onBlock),
+                    style: text.rowTitle.copyWith(color: colors.onAccent),
                   ),
                 ),
               ),
@@ -227,27 +240,33 @@ class _DateRow extends StatelessWidget {
       children: [
         SizedBox(
           width: 56,
-          child: Text(label, style: text.body.copyWith(color: colors.ink)),
+          child: Text(
+            label,
+            style: text.bodyStrong.copyWith(color: colors.ink),
+          ),
         ),
         Expanded(
           child: Semantics(
             button: true,
             label: '$label: $value',
             child: Material(
-              color: colors.ground,
-              borderRadius: BorderRadius.circular(radius.radiusMd),
+              color: colors.surface2,
+              shape: orbitShape(radius.card),
+              clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,
-                borderRadius: BorderRadius.circular(radius.radiusMd),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: space.space3,
-                    vertical: space.space3,
-                  ),
-                  child: Text(
-                    value,
-                    style: text.body.copyWith(
-                      color: value == 'No date' ? colors.muted : colors.ink,
+                child: SizedBox(
+                  height: 48,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: space.space4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        value,
+                        style: text.bodyStrong.copyWith(
+                          color: value == 'No date' ? colors.text3 : colors.ink,
+                        ),
+                      ),
                     ),
                   ),
                 ),

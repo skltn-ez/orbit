@@ -11,7 +11,6 @@ import 'package:orbit/features/habits/data/habit_repository.dart';
 import 'package:orbit/features/habits/data/steps_repository.dart';
 import 'package:orbit/features/today/ui/today_habit_card.dart';
 import 'package:orbit/features/habits/ui/steps_sheet.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../helpers/orbit_test_harness.dart';
 
@@ -153,11 +152,23 @@ void main() {
     await disposeApp(tester);
   });
 
+  /// The sheet CTA is enabled when its inner InkWell has an onTap.
+  bool saveEnabled(WidgetTester tester) =>
+      tester
+          .widget<InkWell>(
+            find.descendant(
+              of: find.byKey(const Key('habit-save')),
+              matching: find.byType(InkWell),
+            ),
+          )
+          .onTap !=
+      null;
+
   testWidgets('the habit editor offers Steps and saves a checklist', (
     tester,
   ) async {
     await pumpApp(tester);
-    // Empty state -> the new-habit form.
+    // Empty state -> the new-habit sheet.
     await tester.tap(find.text('Add your first habit'));
     await tester.pumpAndSettle();
     expect(find.text('New habit'), findsOneWidget);
@@ -176,43 +187,36 @@ void main() {
     expect(find.byKey(const Key('step-field-0')), findsOneWidget);
     expect(find.byKey(const Key('step-field-1')), findsOneWidget);
 
-    // The Save button lives at the bottom of the form: scroll it into the
-    // tree before reading it (ListView builds lazily).
-    Future<void> scrollToSave() async {
-      await tester.scrollUntilVisible(
-        find.widgetWithText(FilledButton, 'Add habit'),
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
+    Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
       await tester.pumpAndSettle();
     }
 
-    FilledButton saveButton() => tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Add habit'),
-    );
-
     // Save is disabled until both rows are named.
-    await scrollToSave();
-    expect(saveButton().onPressed, isNull);
+    await scrollTo(tester, find.byKey(const Key('habit-save')));
+    expect(saveEnabled(tester), isFalse);
 
+    await scrollTo(tester, find.byKey(const Key('step-field-0')));
     await tester.enterText(find.byKey(const Key('step-field-0')), 'Water');
+    await scrollTo(tester, find.byKey(const Key('step-field-1')));
     await tester.enterText(find.byKey(const Key('step-field-1')), 'Stretch');
     await tester.pump();
-    expect(saveButton().onPressed, isNotNull);
+    expect(saveEnabled(tester), isTrue);
 
     // A third step can be added (and must be named to save).
-    await tester.ensureVisible(find.byKey(const Key('add-step')));
-    await tester.pumpAndSettle();
+    await scrollTo(tester, find.byKey(const Key('add-step')));
     await tester.tap(find.byKey(const Key('add-step')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('step-field-2')), findsOneWidget);
-    await scrollToSave();
-    expect(saveButton().onPressed, isNull);
+    await scrollTo(tester, find.byKey(const Key('habit-save')));
+    expect(saveEnabled(tester), isFalse);
+    await scrollTo(tester, find.byKey(const Key('step-field-2')));
     await tester.enterText(find.byKey(const Key('step-field-2')), 'Meds');
     await tester.pump();
-    expect(saveButton().onPressed, isNotNull);
+    expect(saveEnabled(tester), isTrue);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Add habit'));
+    await scrollTo(tester, find.byKey(const Key('habit-save')));
+    await tester.tap(find.text('Create habit'));
     await tester.pumpAndSettle();
 
     // Back on Today: a steps habit with its checklist, target 3.
@@ -237,10 +241,8 @@ void main() {
     await scrollClearOfChrome(tester);
     await tester.tap(find.text('Morning routine'));
     await tester.pumpAndSettle();
-    // Detail screen -> overflow -> Edit.
-    await tester.tap(find.byIcon(LucideIcons.moreVertical).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit'));
+    // Detail screen -> pencil -> edit sheet.
+    await tester.tap(find.byKey(const Key('habit-detail-edit')));
     await tester.pumpAndSettle();
 
     expect(find.text('Edit habit'), findsOneWidget);
@@ -254,18 +256,20 @@ void main() {
       'Step 2',
     );
 
+    Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+    }
+
     // Renaming + removing one step and saving keeps target in sync.
+    await scrollTo(tester, find.byKey(const Key('step-field-1')));
     await tester.enterText(find.byKey(const Key('step-field-1')), 'Renamed');
     await tester.pump();
+    await scrollTo(tester, find.byTooltip('Remove step').last);
     await tester.tap(find.byTooltip('Remove step').last);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.widgetWithText(FilledButton, 'Save changes'),
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
+    await scrollTo(tester, find.byKey(const Key('habit-save')));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
     final rows = await steps.getSteps(habitId);
