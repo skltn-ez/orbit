@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator — ship/v0.27.5
+
+- Task: ship v0.27.5 — calendar sync reads Google event durations, in-sync count
+- Changed: pubspec 0.27.5+41, kAppVersion 0.27.5, update-test fixtures, STATUS, LOG.
+- Commits: this ship commit (ship.sh).
+- Checks: analyze ✅ · tests 1334 passed, 1 skipped · build ✅ (scripts/check.ps1) · installed — (GitHub prerelease only)
+- Notes / assumptions / left undone: none.
+
 ## 2026-12-12 — Orchestrator — ship/v0.27.4
 
 - Task: ship v0.27.4 — haptics on Focus, Plan, Notes editor and steppers
