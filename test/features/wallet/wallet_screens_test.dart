@@ -946,7 +946,10 @@ void main() {
         matching: find.byType(OrbitHeaderButton),
       );
       expect(button, findsOneWidget);
-      await tester.tap(button);
+      // The shared button sits under IgnorePointer on purpose: the tap
+      // falls through to the menu's own gesture, so the button itself is
+      // not in the hit path.
+      await tester.tap(button, warnIfMissed: false);
       await tester.pumpAndSettle();
 
       expect(find.text('Manage categories & budgets'), findsOneWidget);
