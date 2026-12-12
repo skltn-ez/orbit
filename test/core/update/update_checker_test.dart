@@ -162,9 +162,9 @@ void main() {
         },
       );
 
-      final info = await checker.check();
+      final result = await checker.check();
 
-      expect(info!.version, '0.16.0');
+      expect(result.info!.version, '0.16.0');
       expect(seenUrl.toString(), UpdateChecker.releasesUri.toString());
       expect(seenHeaders, {
         'Accept': 'application/vnd.github+json',
@@ -172,7 +172,7 @@ void main() {
       });
     });
 
-  test('falls back to atom feed on API failure', () async {
+    test('falls back to atom feed on API failure', () async {
       final checker = UpdateChecker(
         fetch: (url, _) async {
           if (url.toString().contains('api.github.com')) {
@@ -187,7 +187,7 @@ void main() {
             <entry>
               <link rel="alternate" type="text/html" href="/skltn-ez/orbit/releases/tag/v0.17.0"/>
             </entry>
-          '''
+          ''',
           );
         },
       );
@@ -200,6 +200,48 @@ void main() {
         'https://github.com/skltn-ez/orbit/releases/download/v0.18.0/app-arm64-v8a-release.apk',
       );
     });
+
+    test(
+      'reads the real feed format (absolute links, non-version tags)',
+      () async {
+        final checker = UpdateChecker(
+          fetch: (url, _) async {
+            if (url.toString().contains('api.github.com')) {
+              return (statusCode: 403, body: 'rate limit');
+            }
+            return (
+              statusCode: 200,
+              body: '''
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:github.com,2008:https://github.com/skltn-ez/orbit/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/skltn-ez/orbit/releases"/>
+  <entry>
+    <id>tag:github.com,2008:Repository/1487216875/v0.20.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/skltn-ez/orbit/releases/tag/v0.20.0"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1487216875/v0.7.0-phase5</id>
+    <link rel="alternate" type="text/html" href="https://github.com/skltn-ez/orbit/releases/tag/v0.7.0-phase5"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1487216875/v0.19.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/skltn-ez/orbit/releases/tag/v0.19.0"/>
+  </entry>
+</feed>
+''',
+            );
+          },
+        );
+
+        final result = await checker.check();
+        expect(result.failed, isFalse);
+        expect(result.info!.version, '0.20.0');
+        expect(
+          result.info!.releasePageUrl,
+          'https://github.com/skltn-ez/orbit/releases/tag/v0.20.0',
+        );
+      },
+    );
 
     test('fails if both API and Atom fail', () async {
       final checker = UpdateChecker(

@@ -197,7 +197,7 @@ class UpdateChecker {
 
     // 2. Try Atom
     try {
-      final result = await _fetch(atomUri, {});
+      final result = await _fetch(atomUri, const {'User-Agent': 'Orbit-app'});
       if (result.statusCode == 200) {
         final info = _pickLatestAtomRelease(result.body);
         return UpdateCheckResult(info: info, failed: false);
@@ -211,12 +211,13 @@ class UpdateChecker {
     // Each entry block roughly:
     // <entry>
     //   ...
-    //   <link rel="alternate" type="text/html" href="/skltn-ez/orbit/releases/tag/v0.16.0"/>
+    //   <link rel="alternate" type="text/html"
+    //     href="https://github.com/skltn-ez/orbit/releases/tag/v0.16.0"/>
     //   ...
     // </entry>
     final entryRegExp = RegExp(r'<entry>([\s\S]*?)<\/entry>');
     final linkRegExp = RegExp(
-      r'href="/skltn-ez/orbit/releases/tag/([^"]+)"',
+      r'href="(?:https://github\.com)?/skltn-ez/orbit/releases/tag/([^"]+)"',
     );
 
     UpdateInfo? best;
