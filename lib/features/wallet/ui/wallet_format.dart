@@ -35,6 +35,43 @@ String walletDayLabel(String day, String today) {
   return '${weekdays[d.weekday - 1]}, ${d.day} ${months[d.month - 1]} ${d.year}';
 }
 
+/// Short label for the sheet's date button: 'Today', 'Yesterday' or
+/// 'Thu 10'.
+String walletDayShortLabel(String day, String today) {
+  if (day == today) return 'Today';
+  if (day == walletAddDays(today, -1)) return 'Yesterday';
+  final d = KathmanduDay.fromDayKey(day)!;
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return '${weekdays[d.weekday - 1]} ${d.day}';
+}
+
+/// One line in the date wheel: 'Today', 'Yesterday', 'Thu 10 Dec', ...
+String walletDayWheelLabel(String day, String today) {
+  if (day == today) return 'Today';
+  if (day == walletAddDays(today, -1)) return 'Yesterday';
+  final d = KathmanduDay.fromDayKey(day)!;
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return '${weekdays[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
+}
+
+/// How many days the transaction sheet's date wheel offers: today and the
+/// 29 days before it. Never a future day.
+const int walletDateWheelDays = 30;
+
 /// 'YYYY-MM-DD' day key for [instant] in Kathmandu time.
 String walletDayKeyOf(DateTime instant) => KathmanduDay.dayKey(instant);
 

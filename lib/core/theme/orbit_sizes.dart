@@ -62,6 +62,12 @@ abstract final class OrbitSizes {
   /// mockup).
   static const double categoryChipHeight = 36;
 
+  /// Row height in the transaction sheet's vertical date wheel (36).
+  static const double dayWheelRow = 36;
+
+  /// Visible rows in the date wheel (5 + the selected band).
+  static const int dayWheelRows = 5;
+
   /// Width of the weekly-count number between its steppers (28).
   static const double stepperValueWidth = 28;
 

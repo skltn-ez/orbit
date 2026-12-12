@@ -10,6 +10,8 @@ import '../../../core/db/app_database.dart';
 import '../../../core/haptics.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/motion/orbit_motion.dart';
+import '../../../core/time/clock.dart';
+import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_sizes.dart';
@@ -21,6 +23,7 @@ import '../../../core/widgets/segmented_selector.dart';
 import '../amount_expr.dart';
 import '../data/wallet_repository.dart';
 import '../providers/wallet_providers.dart';
+import 'wallet_format.dart';
 
 /// Bottom sheet for adding or editing one transaction.
 ///
@@ -84,6 +87,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   int? _categoryId;
   late String _day;
   String? _error;
+  bool _dateOpen = false;
 
   bool get _isEdit => widget.existing != null;
 
@@ -116,6 +120,15 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     for (final c in all)
       if (c.kind == kind) c,
   ];
+
+  /// The current Kathmandu day; dates may go back but never into the
+  /// future.
+  String get _today => KathmanduDay.dayKey(ref.read(clockProvider)());
+
+  void _toggleDateWheel() {
+    setState(() => _dateOpen = !_dateOpen);
+    unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
+  }
 
   /// "Add expense" / "Add income" while adding; edit keeps its title.
   String get _title => _isEdit
@@ -253,7 +266,10 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Flexible(
-            child: SingleChildScrollView(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _dateOpen ? () => setState(() => _dateOpen = false) : null,
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -383,17 +399,30 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                   ),
                   SizedBox(height: space.space3),
 
-                  _field(
-                    key: const Key('txn-note'),
-                    controller: _note,
-                    focusNode: _noteFocus,
-                    hint: 'e.g. Momo at Thamel',
-                    semanticsLabel: 'Note',
-                    colors: colors,
-                    text: text,
-                    radius: radius,
-                    space: space,
-                    maxLength: 60,
+                  // Note on the left, the small date button on its right.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _field(
+                          key: const Key('txn-note'),
+                          controller: _note,
+                          focusNode: _noteFocus,
+                          hint: 'e.g. Momo at Thamel',
+                          semanticsLabel: 'Note',
+                          colors: colors,
+                          text: text,
+                          radius: radius,
+                          space: space,
+                          maxLength: 60,
+                        ),
+                      ),
+                      SizedBox(width: space.space2),
+                      _DateButton(
+                        label: walletDayShortLabel(_day, _today),
+                        open: _dateOpen,
+                        onTap: _toggleDateWheel,
+                      ),
+                    ],
                   ),
                   if (_error != null) ...[
                     SizedBox(height: space.space2),
@@ -412,8 +441,24 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                   ],
                 ],
               ),
+              ),
             ),
           ),
+
+          // The day wheel sits outside the scroll area (a vertical wheel
+          // inside a vertical scroll view would lose its drags) and drops
+          // in vertically below the header, above the pinned footer.
+          if (_dateOpen) ...[
+            SizedBox(height: space.space2),
+            _DayWheelPicker(
+              today: _today,
+              day: _day,
+              onPicked: (day) => setState(() {
+                _day = day;
+                _dateOpen = false;
+              }),
+            ),
+          ],
 
           // Footer pinned at the bottom: divider, then the CTA (Delete only
           // when editing).
@@ -773,6 +818,251 @@ class _CategoryRowsState extends State<_CategoryRows> {
 }
 
 /// Small outlined "Switch to income/expense" button in the header row.
+/// Compact date control in the header: calendar glyph + short label
+/// ("Today", "Yesterday", "Thu 10"). 44 px tall, opens the day wheel.
+class _DateButton extends StatelessWidget {
+  const _DateButton({
+    required this.label,
+    required this.open,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return Semantics(
+      button: true,
+      label: 'Date, $label',
+      child: SizedBox(
+        height: OrbitSizes.controlCompact,
+        child: Material(
+          color: colors.surface2,
+          shape: orbitShape(
+            radius.chip,
+            side: BorderSide(
+              color: open ? colors.ink : colors.line,
+              width: OrbitSizes.fieldBorder,
+            ),
+          ),
+          child: InkWell(
+            key: const Key('txn-date'),
+            onTap: onTap,
+            customBorder: orbitShape(radius.chip),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: space.space2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Icon(
+                      LucideIcons.calendar,
+                      size: OrbitSizes.iconSmall,
+                      color: colors.text2,
+                    ),
+                  ),
+                  SizedBox(width: space.space1),
+                  ExcludeSemantics(
+                    child: Text(
+                      label,
+                      style: text.label.copyWith(color: colors.ink),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Vertical day picker anchored under the date button: a [ListWheelScrollView]
+/// of days from [today] back to [walletDateWheelDays] ago, newest at the
+/// bottom. Scroll, then tap a day or Done to pick; it opens on the current
+/// [day] and gives a haptic tick per item (respecting the haptics pref).
+/// With reduced motion the wheel jumps instead of animating.
+class _DayWheelPicker extends ConsumerStatefulWidget {
+  const _DayWheelPicker({
+    required this.today,
+    required this.day,
+    required this.onPicked,
+  });
+
+  final String today;
+  final String day;
+  final ValueChanged<String> onPicked;
+
+  @override
+  ConsumerState<_DayWheelPicker> createState() => _DayWheelPickerState();
+}
+
+class _DayWheelPickerState extends ConsumerState<_DayWheelPicker> {
+  late final List<String> _days = [
+    for (var i = walletDateWheelDays - 1; i >= 0; i--)
+      walletAddDays(widget.today, -i),
+  ];
+  late int _index;
+  late FixedExtentScrollController _wheel;
+  String? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = _days.indexOf(widget.day).clamp(0, _days.length - 1);
+    _pending = _days[_index];
+    _wheel = FixedExtentScrollController(initialItem: _index);
+  }
+
+  @override
+  void dispose() {
+    _wheel.dispose();
+    super.dispose();
+  }
+
+  void _jumpTo(int index) {
+    _wheel.animateToItem(
+      index,
+      duration: OrbitMotion.of(context),
+      curve: OrbitMotion.curve,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+    final rowHeight = OrbitSizes.dayWheelRow;
+    // Show an odd number of rows so one sits exactly under the band.
+    final rows = OrbitSizes.dayWheelRows;
+
+    return Column(
+      key: const Key('txn-date-wheel'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          decoration: ShapeDecoration(
+            color: colors.surface,
+            shape: orbitShape(
+              radius.card,
+              side: BorderSide(
+                color: colors.line,
+                width: OrbitSizes.fieldBorder,
+              ),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: rowHeight * rows,
+                child: ListWheelScrollView.useDelegate(
+                  key: const Key('txn-date-list'),
+                  controller: _wheel,
+                  itemExtent: rowHeight,
+                  diameterRatio: 1,
+                  squeeze: 1,
+                  perspective: 0.002,
+                  useMagnifier: true,
+                  magnification: 1.08,
+                  physics: const FixedExtentScrollPhysics(),
+                  onSelectedItemChanged: (i) {
+                    setState(() {
+                      _index = i;
+                      _pending = _days[i];
+                    });
+                    unawaited(
+                      orbitHaptic(ref, HapticFeedback.selectionClick),
+                    );
+                  },
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    builder: (context, i) {
+                      if (i < 0 || i >= _days.length) return null;
+                      final selected = i == _index;
+                      return Center(
+                        child: Text(
+                          walletDayWheelLabel(_days[i], widget.today),
+                          style: (selected
+                                  ? text.rowTitle
+                                  : text.body)
+                              .copyWith(
+                            color: selected ? colors.ink : colors.text3,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Divider(
+                height: OrbitSizes.hairline,
+                thickness: OrbitSizes.hairline,
+                color: colors.hairline,
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: space.space2,
+                  vertical: space.space2,
+                ),
+                child: Row(
+                  children: [
+                    IconButton(
+                      key: const Key('txn-date-up'),
+                      tooltip: 'Newer day',
+                      icon: Icon(
+                        LucideIcons.chevronUp,
+                        color: _index < _days.length - 1
+                            ? colors.ink
+                            : colors.line,
+                      ),
+                      onPressed: _index < _days.length - 1
+                          ? () => _jumpTo(_index + 1)
+                          : null,
+                    ),
+                    IconButton(
+                      key: const Key('txn-date-down'),
+                      tooltip: 'Older day',
+                      icon: Icon(
+                        LucideIcons.chevronDown,
+                        color: _index > 0 ? colors.ink : colors.line,
+                      ),
+                      onPressed:
+                          _index > 0 ? () => _jumpTo(_index - 1) : null,
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      key: const Key('txn-date-done'),
+                      onPressed: () {
+                        final picked = _pending;
+                        if (picked != null) widget.onPicked(picked);
+                      },
+                      child: const Text('Done'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SwitchKindButton extends StatelessWidget {
   const _SwitchKindButton({required this.label, required this.onPressed});
 
