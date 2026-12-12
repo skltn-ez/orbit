@@ -13,6 +13,8 @@ const prefsShrinkNavKey = 'prefs.shrinkNav';
 const prefsShowPausedKey = 'prefs.showPaused';
 const prefsOnlyTodayKey = 'prefs.onlyToday';
 const prefsViewSwitcherKey = 'prefs.viewSwitcher';
+const prefsTickEffectKey = 'prefs.tickEffect';
+const prefsCompletedLastKey = 'prefs.completedLast';
 
 /// Every Preferences flag key, in screen order.
 const prefsFlagKeys = <String>[
@@ -21,6 +23,8 @@ const prefsFlagKeys = <String>[
   prefsShowPausedKey,
   prefsViewSwitcherKey,
   prefsShrinkNavKey,
+  prefsTickEffectKey,
+  prefsCompletedLastKey,
 ];
 
 /// Typed '1'/'0' access to the Preferences flags on top of the shared

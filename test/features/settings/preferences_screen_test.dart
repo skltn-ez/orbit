@@ -38,9 +38,11 @@ void main() {
     double textScale = 1,
   }) async {
     for (final entry in seeded.entries) {
-      await db.into(db.appSettings).insertOnConflictUpdate(
-        AppSettingsCompanion.insert(key: entry.key, value: entry.value),
-      );
+      await db
+          .into(db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(key: entry.key, value: entry.value),
+          );
     }
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -76,16 +78,20 @@ void main() {
   Color segmentLabelColor(WidgetTester tester, String key) {
     final element = tester.element(find.byKey(Key(key)));
     final colors = Theme.of(element).extension<OrbitColors>()!;
-    final text = tester.widget<Text>(find.descendant(
-      of: find.byKey(Key(key)),
-      matching: find.text(key.endsWith('-on') ? 'On' : 'Off'),
-    ));
+    final text = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(Key(key)),
+        matching: find.text(key.endsWith('-on') ? 'On' : 'Off'),
+      ),
+    );
     return text.style!.color! == colors.onAccent
         ? colors.onAccent
         : colors.text3;
   }
 
-  testWidgets('shows the three groups and the six built rows', (tester) async {
+  testWidgets('shows the three groups and the eight built rows', (
+    tester,
+  ) async {
     await pumpPreferences(tester);
 
     expect(find.text('Preferences'), findsWidgets);
@@ -94,7 +100,9 @@ void main() {
     expect(find.text('UPDATES'), findsOneWidget);
 
     for (final title in [
+      'Tick effect',
       'Haptics',
+      'Completed last',
       'Only today\u2019s habits',
       'Show paused group',
       'View switcher',
@@ -104,25 +112,23 @@ void main() {
       expect(find.text(title), findsOneWidget);
     }
     // Cut-line rows are not shown (QUESTIONS #15).
-    for (final cut in [
-      'Week starts',
-      'Day starts',
-      'Tick effect',
-      'Completed last',
-    ]) {
+    for (final cut in ['Week starts', 'Day starts']) {
       expect(find.text(cut), findsNothing);
     }
 
     await disposeApp(tester);
   });
 
-  testWidgets('defaults: every flag On except Only today', (tester) async {
+  testWidgets('defaults: every flag On except Only today and Completed last', (
+    tester,
+  ) async {
     await pumpPreferences(tester);
     final colors = Theme.of(
       tester.element(find.byType(PreferencesScreen)),
     ).extension<OrbitColors>()!;
 
     for (final id in [
+      'tick-effect',
       'haptics',
       'show-paused',
       'view-switcher',
@@ -132,8 +138,10 @@ void main() {
       expect(segmentLabelColor(tester, 'pref-$id-seg-on'), colors.onAccent);
       expect(segmentLabelColor(tester, 'pref-$id-seg-off'), colors.text3);
     }
-    expect(segmentLabelColor(tester, 'pref-only-today-seg-off'), colors.onAccent);
-    expect(segmentLabelColor(tester, 'pref-only-today-seg-on'), colors.text3);
+    for (final id in ['only-today', 'completed-last']) {
+      expect(segmentLabelColor(tester, 'pref-$id-seg-off'), colors.onAccent);
+      expect(segmentLabelColor(tester, 'pref-$id-seg-on'), colors.text3);
+    }
 
     await disposeApp(tester);
   });
@@ -148,6 +156,25 @@ void main() {
         .where((r) => r.key == prefsHapticsKey)
         .single;
     expect(row.value, '0');
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('toggling Tick effect and Completed last writes their keys', (
+    tester,
+  ) async {
+    await pumpPreferences(tester);
+
+    await tester.tap(find.byKey(const Key('pref-tick-effect-seg-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('pref-completed-last-seg-on')));
+    await tester.pumpAndSettle();
+
+    final values = {
+      for (final r in await db.select(db.appSettings).get()) r.key: r.value,
+    };
+    expect(values[prefsTickEffectKey], '0');
+    expect(values[prefsCompletedLastKey], '1');
 
     await disposeApp(tester);
   });
@@ -195,11 +222,7 @@ void main() {
   });
 
   testWidgets('fits 320dp at 1.3x text', (tester) async {
-    await pumpPreferences(
-      tester,
-      size: const Size(320, 1400),
-      textScale: 1.3,
-    );
+    await pumpPreferences(tester, size: const Size(320, 1400), textScale: 1.3);
 
     expect(tester.takeException(), isNull);
     expect(find.text('Shrink nav on scroll'), findsOneWidget);
@@ -209,8 +232,7 @@ void main() {
 }
 
 class _FakeChecker extends UpdateChecker {
-  _FakeChecker()
-    : super(fetch: (_, _) async => throw StateError('no network'));
+  _FakeChecker() : super(fetch: (_, _) async => throw StateError('no network'));
 
   @override
   Future<UpdateInfo?> check() async => null;

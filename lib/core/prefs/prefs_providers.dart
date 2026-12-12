@@ -12,6 +12,8 @@ class PrefsState {
     this.showPaused = true,
     this.onlyToday = false,
     this.viewSwitcher = true,
+    this.tickEffect = true,
+    this.completedLast = false,
   });
 
   /// `prefs.haptics` — a light buzz on tick and log.
@@ -29,6 +31,13 @@ class PrefsState {
   /// `prefs.viewSwitcher` — Week/Month/Year buttons on Today.
   final bool viewSwitcher;
 
+  /// `prefs.tickEffect` — the pop on the tick when a habit is finished.
+  final bool tickEffect;
+
+  /// `prefs.completedLast` — finished habits sink to the bottom of Today.
+  /// Off by default so existing users keep today's order.
+  final bool completedLast;
+
   static bool _flag(Map<String, String> values, String key, bool fallback) =>
       switch (values[key]) {
         '1' => true,
@@ -42,6 +51,8 @@ class PrefsState {
     showPaused: _flag(values, prefsShowPausedKey, true),
     onlyToday: _flag(values, prefsOnlyTodayKey, false),
     viewSwitcher: _flag(values, prefsViewSwitcherKey, true),
+    tickEffect: _flag(values, prefsTickEffectKey, true),
+    completedLast: _flag(values, prefsCompletedLastKey, false),
   );
 }
 
