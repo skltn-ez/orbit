@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:orbit/core/db/app_database.dart';
+import 'package:orbit/core/prefs/prefs_providers.dart';
 import 'package:orbit/core/time/clock.dart';
+import 'package:orbit/core/time/day_key.dart';
 import 'package:orbit/features/focus/data/focus_repository.dart';
 import 'package:orbit/features/focus/domain/focus_engine.dart';
+import 'package:orbit/features/focus/domain/focus_stats.dart';
 
 final focusEngineProvider = Provider<FocusEngine>(
   (ref) => FocusEngine(clock: ref.watch(clockProvider)),
@@ -18,6 +21,19 @@ final activeFocusSessionProvider = StreamProvider<ActiveFocusSession?>(
 final focusSessionsProvider = StreamProvider<List<FocusSession>>(
   (ref) => ref.watch(focusRepositoryProvider).watchFocusSessions(),
 );
+
+/// The Focus stats screen's numbers: tiles, streak, Week/Month/Year bars,
+/// minutes by habit and the 90-day heatmap. Null until the first sessions
+/// stream emission. Week bars follow the user's "Week starts" preference.
+final focusStatsProvider = Provider<FocusStatsSnapshot?>((ref) {
+  final sessions = ref.watch(focusSessionsProvider).value;
+  if (sessions == null) return null;
+  return FocusStatsEngine.snapshot(
+    sessions,
+    todayKey: ref.watch(dayKeyProvider),
+    firstWeekday: ref.watch(weekStartWeekdayProvider),
+  );
+});
 
 /// Drives the focus session lifecycle. All timing goes through
 /// [FocusEngine]'s clock; every mutation rewrites `focus.active` so a kill
