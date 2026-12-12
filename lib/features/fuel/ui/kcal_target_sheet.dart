@@ -6,6 +6,17 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../profile/data/profile_repository.dart';
 
+/// Close button size, same as the Log food and Log weight sheets.
+const double _closeSize = 44;
+
+/// Handle bar: 40x4, centred under the sheet edge (no token exists).
+const double _handleWidth = 40;
+const double _handleHeight = 4;
+
+/// kcal input height and CTA height from the Log food values file.
+const double _fieldHeight = 64;
+const double _ctaHeight = 52;
+
 /// Bottom sheet for setting/clearing the daily calorie target.
 ///
 /// Writes the single-row profile — existing fields (name, height,
@@ -76,79 +87,152 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: space.space5,
-        right: space.space5,
-        top: space.space4,
-        bottom: MediaQuery.of(context).viewInsets.bottom + space.space5,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Daily calorie target',
-            style: text.rowTitle.copyWith(color: colors.ink),
-          ),
-          SizedBox(height: space.space1),
-          Text(
-            'Leave empty for no target.',
-            style: text.caption.copyWith(color: colors.muted),
-          ),
-          SizedBox(height: space.space4),
-          TextField(
-            key: const Key('kcal-target'),
-            controller: _controller,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            autofocus: true,
-            style: text.body.copyWith(color: colors.ink),
-            decoration: InputDecoration(
-              hintText: '2000',
-              hintStyle: text.body.copyWith(color: colors.muted),
-              suffixText: 'kcal',
-              suffixStyle: text.body.copyWith(color: colors.muted),
-              errorText: _error,
-              filled: true,
-              fillColor: colors.ground,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(radius.radiusMd),
-                borderSide: BorderSide.none,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(
+          child: Padding(
+            padding: EdgeInsets.only(top: space.space3, bottom: space.space2),
+            child: Container(
+              width: _handleWidth,
+              height: _handleHeight,
+              decoration: BoxDecoration(
+                color: colors.line,
+                borderRadius: BorderRadius.circular(_handleHeight / 2),
               ),
             ),
-            onSubmitted: (_) => _save(),
           ),
-          SizedBox(height: space.space4),
-          Material(
-            color: colors.food,
-            borderRadius: BorderRadius.circular(radius.radiusMd),
+        ),
+        // Header: title and close.
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            space.space5,
+            space.space2,
+            space.space3,
+            space.space3,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Daily calorie target',
+                  style: text.sheetTitle.copyWith(color: colors.ink),
+                ),
+              ),
+              Material(
+                color: colors.surface2,
+                shape: orbitShape(radius.segTrack),
+                child: SizedBox(
+                  width: _closeSize,
+                  height: _closeSize,
+                  child: IconButton(
+                    tooltip: 'Close',
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.close, size: 18, color: colors.ink),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            space.space5,
+            0,
+            space.space5,
+            space.space3,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Calories',
+                style: text.labelS.copyWith(color: colors.text2),
+              ),
+              SizedBox(height: space.space2),
+              SizedBox(
+                height: _fieldHeight,
+                child: TextField(
+                  key: const Key('kcal-target'),
+                  controller: _controller,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  autofocus: true,
+                  textAlignVertical: TextAlignVertical.center,
+                  style: text.blockNumber.copyWith(color: colors.ink),
+                  decoration: InputDecoration(
+                    hintText: '2000',
+                    hintStyle: text.blockNumber.copyWith(color: colors.text2),
+                    suffixText: 'kcal',
+                    suffixStyle: text.label.copyWith(color: colors.text2),
+                    errorText: _error,
+                    isDense: true,
+                    filled: true,
+                    fillColor: colors.surface,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: space.space4,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(radius.card),
+                      borderSide: BorderSide(color: colors.line, width: 1.5),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(radius.card),
+                      borderSide: BorderSide(color: colors.line, width: 1.5),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(radius.card),
+                      borderSide: BorderSide(color: colors.text2, width: 1.5),
+                    ),
+                  ),
+                  onSubmitted: (_) => _save(),
+                ),
+              ),
+              SizedBox(height: space.space2),
+              Text(
+                'Leave empty for no target.',
+                textAlign: TextAlign.center,
+                style: text.caption.copyWith(color: colors.text3),
+              ),
+            ],
+          ),
+        ),
+
+        // Footer: divider and the white Save CTA.
+        Container(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.surface2)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            space.space5,
+            space.space3,
+            space.space5,
+            space.space5 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Material(
+            color: colors.accent,
+            shape: orbitShape(radius.hero),
             child: InkWell(
+              customBorder: orbitShape(radius.hero),
               onTap: _save,
-              borderRadius: BorderRadius.circular(radius.radiusMd),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: space.space3),
+              child: SizedBox(
+                width: double.infinity,
+                height: _ctaHeight,
                 child: Center(
                   child: Text(
                     'Save',
-                    style: text.label.copyWith(color: colors.onBlock),
+                    style: text.cardTitle.copyWith(
+                      color: colors.onAccent,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-          SizedBox(height: space.space2),
-          Center(
-            child: TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Cancel',
-                style: text.body.copyWith(color: colors.muted),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
