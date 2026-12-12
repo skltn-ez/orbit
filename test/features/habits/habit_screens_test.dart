@@ -680,6 +680,9 @@ void main() {
     ) async {
       await pumpApp(tester);
       await openAddForm(tester);
+      // The icon grid is taller than the sheet, so the Type segment is
+      // below the fold: scroll it into view before tapping.
+      await scrollTo(tester, find.text('Duration'));
       await tester.tap(find.text('Duration'));
       await tester.pump();
       expect(find.text('Target (minutes)'), findsOneWidget);

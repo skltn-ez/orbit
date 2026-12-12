@@ -40,9 +40,6 @@ const List<({String name, IconData icon})> habitIconChoices = [
   (name: 'check', icon: LucideIcons.check),
 ];
 
-/// Edge of one icon tile in the picker strip.
-const double _iconTileSize = 44;
-
 /// Lucide glyph for a stored `habits.icon` name; [LucideIcons.repeat] when
 /// the name is unknown or null.
 IconData habitIconFor(String? name) {
@@ -638,28 +635,24 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                       EmojiIconPicker(
                         selected: _icon,
                         onSelected: (value) => setState(() => _icon = value),
-                        iconBuilder: (context, selected) => SizedBox(
-                          height: _iconTileSize,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: habitIconChoices.length,
-                            separatorBuilder: (_, _) =>
-                                SizedBox(width: space.space2),
-                            itemBuilder: (context, i) {
-                              final choice = habitIconChoices[i];
-                              return SizedBox.square(
-                                dimension: _iconTileSize,
-                                child: _IconTile(
-                                  key: Key('habit-icon-${choice.name}'),
-                                  icon: choice.icon,
-                                  selected: selected == choice.name,
-                                  tooltip: choice.name,
-                                  onTap: () =>
-                                      setState(() => _icon = choice.name),
-                                ),
-                              );
-                            },
-                          ),
+                        iconBuilder: (context, selected) => GridView.count(
+                          crossAxisCount: 6,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: space.space2,
+                          crossAxisSpacing: space.space2,
+                          childAspectRatio: 1,
+                          children: [
+                            for (final choice in habitIconChoices)
+                              _IconTile(
+                                key: Key('habit-icon-${choice.name}'),
+                                icon: choice.icon,
+                                selected: selected == choice.name,
+                                tooltip: choice.name,
+                                onTap: () =>
+                                    setState(() => _icon = choice.name),
+                              ),
+                          ],
                         ),
                       ),
                       SizedBox(height: space.space4),

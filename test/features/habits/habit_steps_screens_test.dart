@@ -181,7 +181,10 @@ void main() {
     );
     await tester.pump();
 
-    // Switch to Steps: two empty rows appear.
+    // Switch to Steps: two empty rows appear. The icon grid pushes the Type
+    // segment below the fold, so the sheet has to be scrolled first.
+    await tester.ensureVisible(find.text('Steps'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Steps'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('step-field-0')), findsOneWidget);
