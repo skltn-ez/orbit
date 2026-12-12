@@ -52,5 +52,9 @@ void main() {
     expect(OrbitSizes.glanceValue, 17);
     expect(OrbitSizes.nextUpPadH, 12);
     expect(OrbitSizes.nextUpPadV, 10);
+    expect(OrbitSizes.sliderTrackHeight, 8);
+    expect(OrbitSizes.sliderThumb, 28);
+    expect(OrbitSizes.sliderNotchWidth, 3);
+    expect(OrbitSizes.sliderNotchHeight, 18);
   });
 }
