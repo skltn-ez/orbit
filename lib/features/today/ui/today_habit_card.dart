@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/haptics.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/pop_on_change.dart';
 import '../../../core/time/kathmandu_day.dart';
@@ -84,7 +85,7 @@ class TodayHabitCard extends ConsumerWidget {
     await ref
         .read(habitRepositoryProvider)
         .upsertHabitLog(habitId: habit.id, day: day, value: 1);
-    await HapticFeedback.lightImpact();
+    await orbitHaptic(ref, HapticFeedback.lightImpact);
   }
 
   /// What the tick does for this card right now.
@@ -370,7 +371,7 @@ class _DayRow extends ConsumerWidget {
       day: day.day,
       value: habit.kind == 'check' ? 1 : (habit.target ?? 1),
     );
-    await HapticFeedback.lightImpact();
+    await orbitHaptic(ref, HapticFeedback.lightImpact);
   }
 
   @override

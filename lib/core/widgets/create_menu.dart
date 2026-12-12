@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../haptics.dart';
 import '../motion/orbit_motion.dart';
 import '../theme/orbit_theme.dart';
 import 'add_fab.dart';
@@ -58,6 +59,7 @@ class CreateMenu extends StatefulWidget {
     this.right,
     this.menuLabelOpens = 0,
     this.onOpened,
+    this.hapticsEnabled = true,
     super.key,
   });
 
@@ -86,6 +88,10 @@ class CreateMenu extends StatefulWidget {
   /// persisted open count here.
   final VoidCallback? onOpened;
 
+  /// The `prefs.haptics` flag resolved by the caller; false silences the
+  /// open tick.
+  final bool hapticsEnabled;
+
   /// Opens that still show the floating labels.
   static const int labelledOpens = 3;
 
@@ -113,7 +119,7 @@ class _CreateMenuState extends State<CreateMenu> {
   Completer<void>? _closing;
 
   void _openMenu({bool forceLabels = false}) {
-    HapticFeedback.selectionClick();
+    orbitHapticIf(widget.hapticsEnabled, HapticFeedback.selectionClick);
     setState(() {
       _open = true;
       _labelsOn =

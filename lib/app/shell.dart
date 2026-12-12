@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/prefs/prefs_providers.dart';
 import '../core/theme/orbit_theme.dart';
 import '../core/widgets/nav_bar.dart';
 import 'shell_state.dart';
@@ -11,7 +13,7 @@ import 'shell_state.dart';
 /// While the nav bar is dragged, [orbitTabPreview] holds the highlighted
 /// slot so the branch container can show that tab live; the real
 /// `goBranch` navigation only happens on release (or tap).
-class OrbitShell extends StatefulWidget {
+class OrbitShell extends ConsumerStatefulWidget {
   const OrbitShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
@@ -19,7 +21,7 @@ class OrbitShell extends StatefulWidget {
   static const double _navInset = 16;
 
   @override
-  State<OrbitShell> createState() => _OrbitShellState();
+  ConsumerState<OrbitShell> createState() => _OrbitShellState();
 
   /// Container for the branch navigators. Uses the drag-preview index when
   /// one is active so the body previews the tab under the finger.
@@ -40,7 +42,7 @@ class OrbitShell extends StatefulWidget {
   }
 }
 
-class _OrbitShellState extends State<OrbitShell> {
+class _OrbitShellState extends ConsumerState<OrbitShell> {
   @override
   void initState() {
     super.initState();
@@ -56,6 +58,10 @@ class _OrbitShellState extends State<OrbitShell> {
     // resizeToAvoidBottomInset the body shrinks, and without this guard
     // the bar would ride up and sit on top of the keyboard.
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // `prefs.shrinkNav` off keeps the full pill; the Today header still
+    // collapses — only the nav bar opts out of `orbitCollapse`.
+    final prefs = ref.watch(prefsProvider).value;
+    final shrinkNav = prefs?.shrinkNav ?? true;
     return Scaffold(
       backgroundColor: context.orbitColors.ground,
       body: Stack(
@@ -70,7 +76,8 @@ class _OrbitShellState extends State<OrbitShell> {
                 // Always the committed index — the nav bar tracks the
                 // drag-preview slot internally and reports it via callbacks.
                 currentIndex: navigationShell.currentIndex,
-                collapse: orbitCollapse,
+                collapse: shrinkNav ? orbitCollapse : null,
+                hapticsEnabled: prefs?.haptics ?? true,
                 onSelected: (i) => _commitTab(navigationShell, i),
                 onPreviewChanged: (i) => orbitTabPreview.value = i,
                 onPreviewEnded: (i) {

@@ -17,6 +17,7 @@ import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/create_menu.dart';
 import '../../../core/widgets/orbit_header_button.dart';
 import '../../../app/shell_state.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../../appearance/providers/appearance_providers.dart';
 import '../../fuel/ui/food_entry_sheet.dart';
@@ -191,6 +192,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 OrbitNavBarReserve.gap,
             menuLabelOpens: menuLabelOpens,
             onOpened: _noteMenuOpened,
+            hapticsEnabled: ref.watch(prefsProvider).value?.haptics ?? true,
             rowItems: [
               CreateMenuItem(
                 icon: LucideIcons.utensils,

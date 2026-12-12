@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/widgets/segmented_selector.dart';
@@ -101,7 +102,22 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final today = ref.watch(dayKeyProvider);
+    final prefs = ref.watch(prefsProvider).value;
+    final viewSwitcherOn = prefs?.viewSwitcher ?? true;
+    final showPaused = prefs?.showPaused ?? true;
+    final onlyToday = prefs?.onlyToday ?? false;
     final view = ref.watch(habitStripViewProvider);
+    // With the switcher hidden the strip stays on Week: a stored Month/Year
+    // choice is reset the moment the flag goes off.
+    ref.listen(prefsProvider, (_, next) {
+      final p = next.value;
+      if (p != null &&
+          !p.viewSwitcher &&
+          ref.read(habitStripViewProvider) != HabitStripView.week) {
+        ref.read(habitStripViewProvider.notifier).state =
+            HabitStripView.week;
+      }
+    });
     final rows = ref.watch(habitStripDataProvider).value?.rows ?? const {};
     final boardAsync = ref.watch(todayHabitBoardProvider);
     // Archived habits keep the section (and its Manage button) reachable
@@ -114,10 +130,14 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
       loading: () => const SizedBox.shrink(),
       error: (e, _) => Text('$e'),
       data: (board) {
+        final unscheduled = onlyToday
+            ? const <Habit>[]
+            : board.unscheduled;
+        final paused = showPaused ? board.paused : const <Habit>[];
         final hasCards =
             board.scheduled.isNotEmpty ||
-            board.unscheduled.isNotEmpty ||
-            board.paused.isNotEmpty;
+            unscheduled.isNotEmpty ||
+            paused.isNotEmpty;
         if (!hasCards && !hasArchived) {
           return const SizedBox.shrink();
         }
@@ -162,7 +182,7 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
             ),
 
             // ---- one view switch for every card ----
-            if (hasCards) ...[
+            if (hasCards && viewSwitcherOn) ...[
               SegmentedSelector(
                 segments: _segments,
                 selectedIndex: view.index,
@@ -175,25 +195,25 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
             // ---- cards ----
             for (final habit in board.scheduled) card(habit),
 
-            if (board.unscheduled.isNotEmpty) ...[
+            if (unscheduled.isNotEmpty) ...[
               _GroupToggle(
-                label: 'Not scheduled today (${board.unscheduled.length})',
+                label: 'Not scheduled today (${unscheduled.length})',
                 expanded: _showUnscheduled,
                 onTap: () =>
                     setState(() => _showUnscheduled = !_showUnscheduled),
               ),
               if (_showUnscheduled)
-                for (final habit in board.unscheduled) card(habit),
+                for (final habit in unscheduled) card(habit),
             ],
 
-            if (board.paused.isNotEmpty) ...[
+            if (paused.isNotEmpty) ...[
               _GroupToggle(
-                label: 'Paused (${board.paused.length})',
+                label: 'Paused (${paused.length})',
                 expanded: _showPaused,
                 onTap: () => setState(() => _showPaused = !_showPaused),
               ),
               if (_showPaused)
-                for (final habit in board.paused) card(habit, paused: true),
+                for (final habit in paused) card(habit, paused: true),
             ],
           ],
         );

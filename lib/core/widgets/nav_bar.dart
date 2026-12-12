@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../haptics.dart';
 import '../motion/orbit_motion.dart';
 import '../theme/orbit_theme.dart';
 
@@ -52,6 +53,7 @@ class OrbitNavBar extends StatefulWidget {
     this.onPreviewChanged,
     this.onPreviewEnded,
     this.collapse,
+    this.hapticsEnabled = true,
     super.key,
   });
 
@@ -73,6 +75,10 @@ class OrbitNavBar extends StatefulWidget {
   /// normally `orbitCollapse` from `app/shell_state.dart`. Null means the
   /// bar never collapses.
   final ValueListenable<double>? collapse;
+
+  /// The `prefs.haptics` flag resolved by the caller; false silences the
+  /// drag-preview tick.
+  final bool hapticsEnabled;
 
   /// Visual height of the bar; the shell insets it 16px from the edges.
   static const double height = 68;
@@ -101,7 +107,7 @@ class _OrbitNavBarState extends State<OrbitNavBar> {
 
   void _highlight(int slot) {
     if (slot == _preview) return;
-    HapticFeedback.selectionClick();
+    orbitHapticIf(widget.hapticsEnabled, HapticFeedback.selectionClick);
     setState(() => _preview = slot);
     widget.onPreviewChanged?.call(slot);
   }

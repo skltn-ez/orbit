@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/haptics.dart';
 import '../../../core/motion/orbit_motion.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/theme/orbit_theme.dart';
@@ -68,7 +69,7 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
     final nowDone = await ref.read(todoRepositoryProvider).toggleTodo(todo.id);
     if (!mounted) return;
     if (nowDone) {
-      await HapticFeedback.lightImpact();
+      await orbitHaptic(ref, HapticFeedback.lightImpact);
       setState(() {
         _justDone[todo.id] = _JustDone(
           todo.copyWith(
