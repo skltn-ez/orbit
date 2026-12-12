@@ -310,14 +310,17 @@ object CalendarSync {
         }
     }
 
-    /// ISO-8601 duration ("PT1H30M") -> end instant, or null.
+    /// RFC 5545 duration -> end instant, or null. Google's sync adapter
+    /// rewrites durations as seconds without the T ("P5400S"), so accept
+    /// weeks, days and an optional time part, not only "PT1H30M".
     private fun parseDurationEnd(duration: String?, dtstart: Long): Long? {
         if (duration.isNullOrEmpty()) return null
-        val m = Regex("""^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$""").find(duration)
-            ?: return null
-        val hours = m.groupValues[1].toLongOrNull() ?: 0L
-        val minutes = m.groupValues[2].toLongOrNull() ?: 0L
-        val seconds = m.groupValues[3].toLongOrNull() ?: 0L
-        return dtstart + (hours * 3600 + minutes * 60 + seconds) * 1000L
+        val m = Regex(
+            """^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$"""
+        ).find(duration.trim()) ?: return null
+        fun g(i: Int) = m.groupValues[i].toLongOrNull() ?: 0L
+        val seconds = g(1) * 604800 + g(2) * 86400 + g(3) * 3600 + g(4) * 60 + g(5)
+        if (seconds <= 0L) return null
+        return dtstart + seconds * 1000L
     }
 }
