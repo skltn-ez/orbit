@@ -95,7 +95,7 @@ class SettingsScreen extends ConsumerWidget {
                   icon: LucideIcons.calendar,
                   title: 'Plan',
                   subtitle: 'Semester and archived items',
-                  onTap: () => context.go('/plan'),
+                  onTap: () => context.push('/plan/manage'),
                 ),
                 _SettingsRow(
                   icon: LucideIcons.fuel,
