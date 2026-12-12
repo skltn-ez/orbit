@@ -24,19 +24,33 @@ class TodayNextUpCard extends ConsumerWidget {
     final text = context.orbitText;
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
-    final up = ref.watch(planNowUpProvider).value;
-    if (up == null) return const SizedBox.shrink();
-    final next = up.occurrence;
+    final lookahead = ref.watch(planNextAheadProvider).value;
+    if (lookahead == null) return const SizedBox.shrink();
+    final next = lookahead.occurrence;
 
     final nowMinute = ref.watch(planNowMinuteProvider);
-    final minutesUntil = next.startMinute - nowMinute;
-    final left = next.endMinute - nowMinute;
-    final label = up.isRunning
-        ? 'Now · until ${formatMinutes(next.endMinute)}'
-        : 'Next up · ${formatMinutes(next.startMinute)}';
-    final right = up.isRunning
-        ? (left <= 1 ? '1 min left' : '$left min left')
-        : (minutesUntil <= 0 ? 'now' : 'in $minutesUntil min');
+    final daysAhead = lookahead.daysAhead;
+
+    final String label;
+    final String right;
+
+    if (daysAhead == 0) {
+      final left = next.endMinute - nowMinute;
+      final minutesUntil = next.startMinute - nowMinute;
+      label = lookahead.isRunning
+          ? 'Now · until ${formatMinutes(next.endMinute)}'
+          : 'Next up · ${formatMinutes(next.startMinute)}';
+      right = lookahead.isRunning
+          ? (left <= 1 ? '1 min left' : '$left min left')
+          : (minutesUntil <= 0 ? 'now' : 'in $minutesUntil min');
+    } else {
+      final dayString = switch (daysAhead) {
+        1 => 'Tomorrow',
+        _ => 'Next ${weekdayOf(next.day)}',
+      };
+      label = '$dayString · ${formatMinutes(next.startMinute)}';
+      right = '';
+    }
 
     return Padding(
       padding: EdgeInsets.only(top: space.space3),
@@ -79,15 +93,17 @@ class TodayNextUpCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                SizedBox(width: space.space2),
-                Text(
-                  right,
-                  style: text.caption.copyWith(
-                    color: colors.ink,
-                    fontWeight: FontWeight.w700,
+                if (right.isNotEmpty) ...[
+                  SizedBox(width: space.space2),
+                  Text(
+                    right,
+                    style: text.caption.copyWith(
+                      color: colors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
                   ),
-                  maxLines: 1,
-                ),
+                ],
               ],
             ),
           ),
