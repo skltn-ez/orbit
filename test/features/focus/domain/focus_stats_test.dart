@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:orbit/core/db/app_database.dart';
-import 'package:orbit/core/time/kathmandu_day.dart';
 import 'package:orbit/features/focus/domain/focus_stats.dart';
+import 'package:orbit/core/db/app_database.dart';
 
 void main() {
   final today = DateTime(2026, 1, 15);

@@ -4,7 +4,7 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/time/kathmandu_day.dart';
 import 'package:orbit/features/focus/domain/focus_engine.dart';
-import 'package:riverpod/riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:convert';
 
 class FocusRepository {
