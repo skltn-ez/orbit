@@ -8,7 +8,6 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/haptics.dart';
-import '../../../core/money/paisa.dart';
 import '../../../core/motion/orbit_motion.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
@@ -19,7 +18,6 @@ import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_sheet.dart';
-import '../../../core/widgets/segmented_selector.dart';
 import '../amount_expr.dart';
 import '../data/wallet_repository.dart';
 import '../providers/wallet_providers.dart';
@@ -90,6 +88,10 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   // The date overlay hangs off the date pill, right-aligned to the sheet.
   final _dateLink = LayerLink();
   final _datePortal = OverlayPortalController();
+  // Measure the pill and the sheet top so the overlay never grows past
+  // the space above the keypad.
+  final _datePillKey = GlobalKey();
+  final _sheetTopKey = GlobalKey();
   // Last bottom view inset seen, to spot the system keyboard closing.
   double _lastInset = 0;
 
@@ -208,15 +210,9 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     return '${result < 0 ? '-' : ''}Rs $digits';
   }
 
-  /// "Save expense · Rs 690" — the amount is the live result only; the
-  /// sum text is never stored.
-  String get _saveLabel {
-    final kind = _kind == 'income' ? 'income' : 'expense';
-    final result = _expr.resultPaisa;
-    return result == null
-        ? 'Save $kind'
-        : 'Save $kind · ${formatPaisa(result)}';
-  }
+  /// The footer CTA is just "Save" in both modes; only the result paisa
+  /// is stored, the sum text never is.
+  String get _saveLabel => 'Save';
 
   Future<void> _save() async {
     final paisa = _expr.resultPaisa;
@@ -293,6 +289,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     // The header never grows under the status bar (the sheet used to run
     // to full height); the middle scrolls and the footer stays pinned.
     return Padding(
+      key: _sheetTopKey,
       padding: EdgeInsets.only(
         left: space.space5,
         right: space.space5,
@@ -316,22 +313,20 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                     // right and close at the far right.
                     Row(
                       children: [
-                        if (!_isEdit) ...[
-                          Container(
-                            width: OrbitSizes.controlCompact,
-                            height: OrbitSizes.controlCompact,
-                            decoration: ShapeDecoration(
-                              color: colors.surface2,
-                              shape: orbitShape(radius.card),
-                            ),
-                            child: Icon(
-                              TransactionSheet.kindIcon(_kind),
-                              size: OrbitSizes.iconLarge,
-                              color: colors.ink,
-                            ),
+                        Container(
+                          width: OrbitSizes.controlCompact,
+                          height: OrbitSizes.controlCompact,
+                          decoration: ShapeDecoration(
+                            color: colors.surface2,
+                            shape: orbitShape(radius.card),
                           ),
-                          SizedBox(width: space.space3),
-                        ],
+                          child: Icon(
+                            TransactionSheet.kindIcon(_kind),
+                            size: OrbitSizes.iconLarge,
+                            color: colors.ink,
+                          ),
+                        ),
+                        SizedBox(width: space.space3),
                         // One line: shrinks to fit instead of wrapping.
                         Expanded(
                           child: FittedBox(
@@ -348,32 +343,15 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                           ),
                         ),
                         SizedBox(width: space.space2),
-                        // Expense / Income switch. Adding shows the small
-                        // "Switch to …" button; edit keeps the segmented
-                        // control.
-                        if (_isEdit)
-                          SizedBox(
-                            width: 168,
-                            child: SegmentedSelector(
-                              segments: const [
-                                OrbitSegment(label: 'Expense'),
-                                OrbitSegment(label: 'Income'),
-                              ],
-                              selectedIndex: _kind == 'expense' ? 0 : 1,
-                              accentColor: colors.accent,
-                              onSelected: (i) =>
-                                  _setKind(i == 0 ? 'expense' : 'income'),
-                            ),
-                          )
-                        else
-                          _SwitchKindButton(
-                            label: _kind == 'income'
-                                ? 'Switch to expense'
-                                : 'Switch to income',
-                            onPressed: () => _setKind(
-                              _kind == 'income' ? 'expense' : 'income',
-                            ),
+                        // Icon-only Expense / Income switch in both modes.
+                        _SwitchKindButton(
+                          label: _kind == 'income'
+                              ? 'Switch to expense'
+                              : 'Switch to income',
+                          onPressed: () => _setKind(
+                            _kind == 'income' ? 'expense' : 'income',
                           ),
+                        ),
                         SizedBox(width: space.space2),
                         SizedBox(
                           width: OrbitSizes.controlCompact,
@@ -466,6 +444,8 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                           controller: _datePortal,
                           overlayChildBuilder: (_) => _DayPicker(
                             link: _dateLink,
+                            pillKey: _datePillKey,
+                            sheetKey: _sheetTopKey,
                             today: _today,
                             day: _day,
                             onPicked: _pickDay,
@@ -474,6 +454,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                           child: CompositedTransformTarget(
                             link: _dateLink,
                             child: _DateButton(
+                              key: _datePillKey,
                               label: walletDayShortLabel(_day, _today),
                               open: _dateOpen,
                               onTap: _toggleDatePicker,
@@ -860,13 +841,15 @@ class _CategoryRowsState extends State<_CategoryRows> {
   }
 }
 
-/// Compact date control in the header: calendar glyph + short label
-/// ("Today", "Yesterday", "Thu 10"). 44 px tall, opens the date overlay.
+/// Compact date control beside the note field: calendar glyph + short
+/// label ("Today", "Yesterday", "Thu 10"). 36 px tall, opens the date
+/// overlay.
 class _DateButton extends StatelessWidget {
   const _DateButton({
     required this.label,
     required this.open,
     required this.onTap,
+    super.key,
   });
 
   final String label;
@@ -884,7 +867,7 @@ class _DateButton extends StatelessWidget {
       button: true,
       label: 'Date, $label',
       child: SizedBox(
-        height: OrbitSizes.controlCompact,
+        height: OrbitSizes.datePillHeight,
         child: Material(
           color: colors.surface2,
           shape: orbitShape(
@@ -929,14 +912,17 @@ class _DateButton extends StatelessWidget {
   }
 }
 
-/// Date overlay opened by the date pill: a narrow card hung off the pill's
-/// right edge, elevated above the sheet. It lists days only, newest first,
-/// from [today] back over [walletDateWheelDays] (plus the entry's own day
-/// when it is older than that), and picks on tap. A tap anywhere outside
-/// the card dismisses it.
+/// Date overlay opened by the date pill: a narrow card right-aligned to
+/// the pill's right edge, elevated above the sheet. It opens upward into
+/// the space above the keypad — never taller than that space — and lists
+/// days only, newest first, from [today] back over [walletDateWheelDays]
+/// (plus the entry's own day when it is older than that). A tap picks a
+/// day; a tap anywhere outside the card dismisses it.
 class _DayPicker extends ConsumerStatefulWidget {
   const _DayPicker({
     required this.link,
+    required this.pillKey,
+    required this.sheetKey,
     required this.today,
     required this.day,
     required this.onPicked,
@@ -944,6 +930,11 @@ class _DayPicker extends ConsumerStatefulWidget {
   });
 
   final LayerLink link;
+
+  /// The date pill and the sheet's top edge, used to cap the overlay's
+  /// height to the space above the keypad.
+  final GlobalKey pillKey;
+  final GlobalKey sheetKey;
   final String today;
   final String day;
   final ValueChanged<String> onPicked;
@@ -967,16 +958,42 @@ class _DayPickerState extends ConsumerState<_DayPicker> {
   ];
   late final int _index = _days.indexOf(widget.day);
   late final ScrollController _scroll;
+  bool _scrollReady = false;
+
+  /// The overlay's height: five rows at most, and never more than the
+  /// space between the pill's top and the sheet's top edge (the space
+  /// above the keypad the overlay opens into).
+  double _availableHeight() {
+    final pillBox = widget.pillKey.currentContext?.findRenderObject();
+    final sheetBox = widget.sheetKey.currentContext?.findRenderObject();
+    if (pillBox is! RenderBox ||
+        sheetBox is! RenderBox ||
+        !pillBox.attached ||
+        !sheetBox.attached) {
+      return OrbitSizes.dayPickerHeight;
+    }
+    final gap = context.orbitSpace.space2;
+    final avail =
+        pillBox.localToGlobal(Offset.zero).dy -
+        sheetBox.localToGlobal(Offset.zero).dy -
+        gap;
+    if (avail < 0) return 0;
+    return avail > OrbitSizes.dayPickerHeight
+        ? OrbitSizes.dayPickerHeight
+        : avail;
+  }
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_scrollReady) return;
+    _scrollReady = true;
     // Open with the selected day in the middle of the card (clamped by the
     // scroll view to its real extent).
     final rowHeight = OrbitSizes.dayPickerRow;
+    final height = _availableHeight();
     final offset =
-        (_index < 0 ? 0 : _index) * rowHeight -
-        (OrbitSizes.dayPickerHeight - rowHeight) / 2;
+        (_index < 0 ? 0 : _index) * rowHeight - (height - rowHeight) / 2;
     _scroll = ScrollController(initialScrollOffset: offset < 0 ? 0 : offset);
   }
 
@@ -1008,52 +1025,56 @@ class _DayPickerState extends ConsumerState<_DayPicker> {
             onTap: widget.onDismiss,
           ),
         ),
-        CompositedTransformFollower(
-          link: widget.link,
-          targetAnchor: Alignment.bottomRight,
-          followerAnchor: Alignment.topRight,
-          offset: Offset(0, space.space2),
-          child: Material(
-            key: const Key('txn-date-picker'),
-            color: colors.surface,
-            elevation: OrbitSizes.dayPickerElevation,
-            shape: orbitShape(
-              radius.card,
-              side: BorderSide(
-                color: colors.line,
-                width: OrbitSizes.fieldBorder,
+        // The stack expands to the screen for the dismiss layer; the
+        // follower must stay loose or the card is stretched to full width.
+        UnconstrainedBox(
+          child: CompositedTransformFollower(
+            link: widget.link,
+            targetAnchor: Alignment.topRight,
+            followerAnchor: Alignment.bottomRight,
+            offset: Offset(0, -space.space2),
+            child: Material(
+              key: const Key('txn-date-picker'),
+              color: colors.surface,
+              elevation: OrbitSizes.dayPickerElevation,
+              shape: orbitShape(
+                radius.card,
+                side: BorderSide(
+                  color: colors.line,
+                  width: OrbitSizes.fieldBorder,
+                ),
               ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox(
-              width: OrbitSizes.dayPickerWidth,
-              height: OrbitSizes.dayPickerHeight,
-              child: ListView.builder(
-                key: const Key('txn-date-list'),
-                controller: _scroll,
-                itemExtent: OrbitSizes.dayPickerRow,
-                itemCount: _days.length,
-                itemBuilder: (context, i) {
-                  final day = _days[i];
-                  final selected = day == widget.day;
-                  return InkWell(
-                    key: Key('txn-date-item-$day'),
-                    onTap: () => _pick(day),
-                    child: Container(
-                      color: selected ? colors.accent : null,
-                      alignment: Alignment.center,
-                      padding: EdgeInsets.symmetric(horizontal: space.space3),
-                      child: Text(
-                        walletDayWheelLabel(day, widget.today),
-                        style: text.label.copyWith(
-                          color: selected ? colors.onAccent : colors.ink,
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                width: OrbitSizes.dayPickerWidth,
+                height: _availableHeight(),
+                child: ListView.builder(
+                  key: const Key('txn-date-list'),
+                  controller: _scroll,
+                  itemExtent: OrbitSizes.dayPickerRow,
+                  itemCount: _days.length,
+                  itemBuilder: (context, i) {
+                    final day = _days[i];
+                    final selected = day == widget.day;
+                    return InkWell(
+                      key: Key('txn-date-item-$day'),
+                      onTap: () => _pick(day),
+                      child: Container(
+                        color: selected ? colors.accent : null,
+                        alignment: Alignment.center,
+                        padding: EdgeInsets.symmetric(horizontal: space.space3),
+                        child: Text(
+                          walletDayWheelLabel(day, widget.today),
+                          style: text.label.copyWith(
+                            color: selected ? colors.onAccent : colors.ink,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),
