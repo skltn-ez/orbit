@@ -16,11 +16,14 @@ const prefsViewSwitcherKey = 'prefs.viewSwitcher';
 const prefsTickEffectKey = 'prefs.tickEffect';
 const prefsCompletedLastKey = 'prefs.completedLast';
 
-/// `prefs.weekStart` — the first column of every week grid. Not a '1'/'0'
-/// flag: it stores 'mon' / 'sun' / 'sat' (default 'mon').
+/// `prefs.weekStart` — dropped preference (QUESTIONS #15): week grids are
+/// always Monday-start and a stored 'mon' / 'sun' / 'sat' value is ignored.
+/// The key stays so an old stored value is never deleted and still
+/// round-trips through backup.
 const prefsWeekStartKey = 'prefs.weekStart';
 
-/// Every Preferences key, in screen order.
+/// Every Preferences key the app has written, in screen order — including
+/// the dropped [prefsWeekStartKey].
 const prefsFlagKeys = <String>[
   prefsHapticsKey,
   prefsOnlyTodayKey,
@@ -54,6 +57,7 @@ class PrefsRepository {
   Future<void> set(String key, bool value) =>
       _settings.set(key, value ? '1' : '0');
 
-  /// Writes a non-flag value verbatim (e.g. `prefs.weekStart` = 'sun').
+  /// Writes a non-flag value verbatim (used by tests to seed legacy rows
+  /// such as `prefs.weekStart` = 'sun').
   Future<void> setValue(String key, String value) => _settings.set(key, value);
 }

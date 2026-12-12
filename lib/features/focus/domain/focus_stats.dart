@@ -136,9 +136,8 @@ abstract final class FocusStatsEngine {
   }
 
   /// Focused minutes inside the week containing [todayKey]. [firstWeekday]
-  /// is a `DateTime.weekday` value (Mon=1 … Sun=7) — pass
-  /// `weekStartWeekdayProvider`'s value so the user's "Week starts" choice
-  /// is honoured.
+  /// is a `DateTime.weekday` value (Mon=1 … Sun=7) — callers pass
+  /// `weekStartWeekdayProvider`'s value (always Monday).
   static int minutesInWeek(
     List<FocusSession> sessions,
     String todayKey,
@@ -222,8 +221,8 @@ abstract final class FocusStatsEngine {
     return streak;
   }
 
-  /// The seven bars of the week containing [todayKey], in the user's
-  /// "Week starts" order ([firstWeekday], Mon=1 … Sun=7). [FocusBar.key] is
+  /// The seven bars of the week containing [todayKey], in week order
+  /// ([firstWeekday], Mon=1 … Sun=7). [FocusBar.key] is
   /// the bar's day key so the UI can label weekdays itself.
   static List<FocusBar> weekBars(
     List<FocusSession> sessions,

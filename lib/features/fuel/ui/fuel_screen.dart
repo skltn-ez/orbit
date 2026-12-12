@@ -12,7 +12,6 @@ import '../../../core/utils/grouped_int.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/animated_number.dart';
-import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../data/fuel_repository.dart';
@@ -224,7 +223,6 @@ class _KcalCard extends StatelessWidget {
     final proteinG = _sumG(day.entries, (e) => e.proteinG);
     final carbsG = _sumG(day.entries, (e) => e.carbsG);
     final fatG = _sumG(day.entries, (e) => e.fatG);
-    final proteinTarget = day.proteinTargetG;
 
     return OrbitCard(
       borderRadius: radius.hero,
@@ -312,22 +310,10 @@ class _KcalCard extends StatelessWidget {
                 style: text.caption.copyWith(color: colors.text2),
               ),
             ),
-          if (target != null && proteinTarget != null) ...[
-            SizedBox(height: space.space2),
-            _LabelRow(
-              label: 'Protein',
-              value: '${fuelGramsLabel(proteinG)} / $proteinTarget g',
-            ),
-            SizedBox(height: space.space1),
-            AnimatedProgressBar(
-              value: proteinG / proteinTarget,
-              color: colors.ink,
-              trackColor: colors.line,
-            ),
-          ] else ...[
-            SizedBox(height: space.space2),
-            _LabelRow(label: 'Protein', value: '${fuelGramsLabel(proteinG)} g'),
-          ],
+          // Protein shows grams eaten only — a stored protein target never
+          // becomes a "/ N g" goal or a progress bar (QUESTIONS #16).
+          SizedBox(height: space.space2),
+          _LabelRow(label: 'Protein', value: '${fuelGramsLabel(proteinG)} g'),
           SizedBox(height: space.space3),
           Row(
             children: [

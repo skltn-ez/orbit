@@ -39,7 +39,6 @@ void main() {
     expect(state.showPaused, isTrue);
     expect(state.onlyToday, isFalse);
     expect(state.viewSwitcher, isTrue);
-    expect(state.weekStart, 'mon');
     expect(state.tickEffect, isTrue);
     expect(state.completedLast, isFalse);
   });
@@ -96,43 +95,18 @@ void main() {
     expect(state.viewSwitcher, isTrue);
   });
 
-  /// Waits for [prefsProvider] to emit a state matching [matches].
-  Future<PrefsState> waitForState(bool Function(PrefsState) matches) async {
-    for (var i = 0; i < 100; i++) {
-      final state = container.read(prefsProvider).value;
-      if (state != null && matches(state)) return state;
-      await pumpEventQueue();
-    }
-    fail('prefsProvider never emitted the expected state');
-  }
-
-  test('weekStart reads mon/sun/sat and rejects anything else', () async {
-    var state = await container.read(prefsProvider.future);
-    expect(state.weekStart, 'mon');
-
-    await seedRaw({prefsWeekStartKey: 'sun'});
-    state = await waitForState((s) => s.weekStart == 'sun');
-    expect(state.weekStart, 'sun');
-
-    await seedRaw({prefsWeekStartKey: 'sat'});
-    state = await waitForState((s) => s.weekStart == 'sat');
-    expect(state.weekStart, 'sat');
-
-    await seedRaw({prefsWeekStartKey: 'tue'});
-    state = await waitForState((s) => s.weekStart == 'mon');
-    expect(state.weekStart, 'mon');
-  });
-
-  test('weekStartWeekdayProvider maps the choice to a weekday int', () async {
+  test('weekStartWeekdayProvider is always Monday, stored value or not', () async {
     expect(container.read(weekStartWeekdayProvider), DateTime.monday);
 
+    // A value left behind by the dropped Week starts preference (or a
+    // backup restore) must not move any week grid.
     await seedRaw({prefsWeekStartKey: 'sun'});
-    await waitForState((s) => s.weekStart == 'sun');
-    expect(container.read(weekStartWeekdayProvider), DateTime.sunday);
+    await pumpEventQueue();
+    expect(container.read(weekStartWeekdayProvider), DateTime.monday);
 
     await seedRaw({prefsWeekStartKey: 'sat'});
-    await waitForState((s) => s.weekStart == 'sat');
-    expect(container.read(weekStartWeekdayProvider), DateTime.saturday);
+    await pumpEventQueue();
+    expect(container.read(weekStartWeekdayProvider), DateTime.monday);
   });
 
   test('PrefsRepository.get honours its fallback', () async {
