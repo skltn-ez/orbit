@@ -108,6 +108,7 @@ void main() {
       'Only today\u2019s habits',
       'Show paused group',
       'View switcher',
+      'Quotes',
       'Shrink nav on scroll',
       'Check for updates',
     ]) {
@@ -134,6 +135,7 @@ void main() {
       'haptics',
       'show-paused',
       'view-switcher',
+      'quotes',
       'shrink-nav',
       'check-updates',
     ]) {
@@ -237,5 +239,6 @@ class _FakeChecker extends UpdateChecker {
   _FakeChecker() : super(fetch: (_, _) async => throw StateError('no network'));
 
   @override
-  Future<UpdateCheckResult> check() async => const UpdateCheckResult(info: null, failed: false);
+  Future<UpdateCheckResult> check() async =>
+      const UpdateCheckResult(info: null, failed: false);
 }
