@@ -4,8 +4,11 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/time/week_start.dart'
+    show startOfWeekKey, weekRowOf;
 import '../../fuel/data/fuel_repository.dart';
 import '../../fuel/engine/fuel_engine.dart' show FoodEntryInfo, WeightEntryInfo;
 import '../../habits/data/habit_repository.dart';
@@ -16,9 +19,7 @@ import '../../habits/engine/habit_engine.dart'
         addDays,
         computeHabitStats,
         habitCompletionCounts,
-        habitHeatmap,
-        mondayOfWeek,
-        weekdayOf;
+        habitHeatmap;
 import '../../plan/data/plan_repository.dart';
 import '../../plan/providers/plan_providers.dart'
     show planEventInfoOf, planItemInfoOf;
@@ -164,6 +165,7 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
   final profile = ref.watch(profileRepositoryProvider);
 
   final today = ref.watch(insightsTodayProvider);
+  final firstWeekday = ref.watch(weekStartWeekdayProvider);
   final month = today.substring(0, 7);
 
   return _combineAll(
@@ -222,7 +224,7 @@ Stream<InsightsSnapshot> _snapshotStream(Ref ref, InsightsPeriod period) {
         planEvents: [for (final event in eventRows) planEventInfoOf(event)],
       );
 
-      return computeInsights(input, period);
+      return computeInsights(input, period, firstWeekday: firstWeekday);
     },
   );
 }
@@ -264,7 +266,7 @@ final coachContextForPeriodProvider = Provider.family<String?, InsightsPeriod>((
 /// Days the heatmap, stats and weekday bars look back over (today included).
 const int insightsWindowDays = 90;
 
-/// Monday-aligned weeks [habitHeatmap] needs so its first week reaches back
+/// Week-aligned weeks [habitHeatmap] needs so its first week reaches back
 /// past the first window day (90 days can start up to six days earlier).
 const int _insightsHeatWeeks = 15;
 
@@ -307,10 +309,10 @@ final insightsHabitRowsProvider = StreamProvider<InsightsHabitRows>((ref) {
   );
 });
 
-/// One heatmap day. [row] is Mon=0 .. Sun=6; [column] is the Monday-aligned
-/// week, 0 = the oldest. [level] is null for a blank cell (outside the window,
-/// before the habit started, or unscheduled), else 0 (scheduled, not done)
-/// to 3 (done).
+/// One heatmap day. [row] is the position inside a Week starts week
+/// (0 = first weekday); [column] is the week-aligned column, 0 = the oldest.
+/// [level] is null for a blank cell (outside the window, before the habit
+/// started, or unscheduled), else 0 (scheduled, not done) to 3 (done).
 typedef InsightsHeatCell = ({String day, int row, int column, int? level});
 
 /// The 90-day summary for one habit filter (or All).
@@ -328,7 +330,7 @@ class InsightsWindow {
   /// The habit name for one chip, or null for All.
   final String? name;
 
-  /// Oldest Monday-aligned cell first; column-major (7 rows per week).
+  /// Oldest week-start-aligned cell first; column-major (7 rows per week).
   final List<InsightsHeatCell> cells;
 
   final int completions;
@@ -338,8 +340,8 @@ class InsightsWindow {
   final int currentStreak;
   final int bestStreak;
 
-  /// Completion rate (0..1) per weekday, Mon..Sun. Null when nothing was
-  /// scheduled on that weekday inside the window.
+  /// Completion rate (0..1) per weekday in Week starts order. Null when
+  /// nothing was scheduled on that weekday inside the window.
   final List<double?> weekdayRates;
 
   /// Completion percent over the window; null when nothing was scheduled.
@@ -352,9 +354,14 @@ class _DayTally {
   double credit = 0;
 }
 
-InsightsWindow _windowFor(InsightsHabitRows rows, int? filter, String today) {
+InsightsWindow _windowFor(
+  InsightsHabitRows rows,
+  int? filter,
+  String today,
+  int firstWeekday,
+) {
   final from = addDays(today, -(insightsWindowDays - 1));
-  final firstMonday = mondayOfWeek(from);
+  final firstWeekStart = startOfWeekKey(from, firstWeekday);
   final selected = [
     for (final habit in rows.habits)
       if (filter == null || habit.id == filter) habit,
@@ -381,6 +388,7 @@ InsightsWindow _windowFor(InsightsHabitRows rows, int? filter, String today) {
       logs,
       today,
       weeks: _insightsHeatWeeks,
+      firstWeekday: firstWeekday,
     )) {
       final intensity = cell.intensity;
       if (intensity == null || cell.day.compareTo(from) < 0) continue;
@@ -398,12 +406,12 @@ InsightsWindow _windowFor(InsightsHabitRows rows, int? filter, String today) {
   final cells = <InsightsHeatCell>[];
   var index = 0;
   for (
-    var day = firstMonday;
+    var day = firstWeekStart;
     day.compareTo(today) <= 0;
     day = addDays(day, 1), index++
   ) {
     final tally = tallies[day];
-    final row = weekdayOf(day) - 1;
+    final row = weekRowOf(day, firstWeekday);
     int? level;
     if (tally != null && tally.scheduled > 0) {
       final ratio = tally.credit / tally.scheduled;
@@ -442,5 +450,10 @@ final insightsWindowProvider = Provider<InsightsWindow?>((ref) {
   if (rows == null) return null;
   final chosen = ref.watch(insightsHabitFilterProvider);
   final filter = rows.habits.any((habit) => habit.id == chosen) ? chosen : null;
-  return _windowFor(rows, filter, ref.watch(insightsTodayProvider));
+  return _windowFor(
+    rows,
+    filter,
+    ref.watch(insightsTodayProvider),
+    ref.watch(weekStartWeekdayProvider),
+  );
 });
