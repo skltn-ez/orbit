@@ -192,7 +192,7 @@ class _SettingsHeader extends StatelessWidget {
         IconButton(
           key: const Key('settings-back'),
           padding: EdgeInsets.zero,
-          iconSize: 20,
+          iconSize: OrbitSizes.iconLarge,
           icon: Icon(LucideIcons.chevronLeft, color: colors.ink),
           onPressed: onBack,
         ),
