@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/app_version.dart';
 import '../../../core/platform/open_url.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/update/update_installer.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/orbit_card.dart';
@@ -28,9 +29,12 @@ class UpdateBanner extends ConsumerWidget {
     final space = context.orbitSpace;
     final radius = context.orbitRadius;
     final opener = ref.read(urlOpenerProvider);
+    final installer = ref.read(updateInstallerProvider);
     final controller = ref.read(updateProvider.notifier);
 
     Future<void> openUpdate() async {
+      final tag = releaseTagFor(info);
+      if (tag != null && await installer.install(tag)) return;
       final url = info.apkUrl ?? info.releasePageUrl;
       if (url.isEmpty) return;
       await opener.open(url);

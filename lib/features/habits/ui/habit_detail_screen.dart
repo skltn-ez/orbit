@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
@@ -11,6 +12,9 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/time/week_start.dart';
+import '../../notes/providers/notes_providers.dart';
+import '../../notes/ui/note_sheet.dart';
 import '../data/habit_repository.dart';
 import '../engine/habit_engine.dart';
 import '../providers/habit_providers.dart';
@@ -21,8 +25,8 @@ import 'habit_pause_sheet.dart';
 import 'steps_sheet.dart';
 
 /// Habit detail: streak/strength tiles, a month calendar with tap-to-mark
-/// days, and Pause/Archive actions (redesign spec section 3). Notes on this
-/// habit arrive with Notes in v0.23 — not shown yet.
+/// days, Pause/Archive actions and the latest notes on this habit (redesign
+/// spec section 3, section 6).
 class HabitDetailScreen extends ConsumerStatefulWidget {
   const HabitDetailScreen({required this.habitId, super.key});
 
@@ -61,6 +65,9 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     'Nov',
     'Dec',
   ];
+
+  /// Single-letter column headers, indexed by `DateTime.weekday - 1`.
+  static const _weekdayInitials = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   /// First of the month currently shown in the calendar.
   late DateTime _month;
@@ -205,6 +212,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final logsAsync = ref.watch(habitLogsProvider(widget.habitId));
     final stepsAsync = ref.watch(habitStepsProvider(widget.habitId));
     final today = ref.watch(dayKeyProvider);
+    final firstWeekday = ref.watch(weekStartWeekdayProvider);
 
     return Scaffold(
       backgroundColor: colors.ground,
@@ -255,12 +263,15 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                   logsAsync.value ?? const <HabitLog>[],
                   hasSteps,
                   today,
+                  firstWeekday,
                   colors,
                   text,
                   space,
                 ),
                 SizedBox(height: space.space4),
                 _buildActions(context, habit, colors, text, space),
+                SizedBox(height: space.space4),
+                _buildNotes(context, today, colors, text, space),
               ],
             );
           },
@@ -367,6 +378,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     List<HabitLog> logs,
     bool hasSteps,
     String today,
+    int firstWeekday,
     OrbitColors colors,
     OrbitText text,
     OrbitSpace space,
@@ -380,9 +392,11 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final year = _month.year;
     final month = _month.month;
     final daysInMonth = DateTime(year, month + 1, 0).day;
-    final leading = DateTime(year, month, 1).weekday - 1; // Mon = 0
+    // Blank cells before the 1st so columns start on the Week starts day.
+    final leading =
+        (DateTime(year, month, 1).weekday - firstWeekday) % 7;
 
-    // 35 cells, Mon-first; out-of-month cells stay blank.
+    // Whole week-start-aligned weeks; out-of-month cells stay blank.
     final cells = <String?>[];
     for (var i = 0; i < leading; i++) {
       cells.add(null);
@@ -392,7 +406,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
         '$year-${month.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}',
       );
     }
-    // Whole Mon-first weeks: up to 6 rows for a 31-day month.
+    // Whole week-start-aligned weeks: up to 6 rows for a 31-day month.
     while (cells.length % 7 != 0) {
       cells.add(null);
     }
@@ -436,11 +450,11 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
           SizedBox(height: space.space2),
           Row(
             children: [
-              for (final label in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+              for (final weekday in weekWeekdays(firstWeekday))
                 Expanded(
                   child: Center(
                     child: Text(
-                      label,
+                      _weekdayInitials[weekday - 1],
                       style: text.small.copyWith(color: colors.text3),
                     ),
                   ),
@@ -561,6 +575,89 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     if (from != null && until != null) return 'Paused $from – $until';
     if (from != null) return 'Paused from $from';
     return until == null ? 'Paused' : 'Paused until $until';
+  }
+
+  /// The latest three notes tagged to this habit, plus "See all" into the
+  /// Notes screen scoped to it. Latest 3 only — the list lives in Notes.
+  Widget _buildNotes(
+    BuildContext context,
+    String today,
+    OrbitColors colors,
+    OrbitText text,
+    OrbitSpace space,
+  ) {
+    final radius = context.orbitRadius;
+    final notes = ref.watch(notesForHabitProvider(widget.habitId)).value ??
+        const <Note>[];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Notes on this habit',
+                style: text.section.copyWith(color: colors.ink),
+              ),
+            ),
+            TextButton(
+              key: const Key('habit-notes-see-all'),
+              onPressed: () => context.push('/notes?habit=${widget.habitId}'),
+              child: Text(
+                'See all',
+                style: text.label.copyWith(color: colors.text2),
+              ),
+            ),
+          ],
+        ),
+        if (notes.isEmpty)
+          Text(
+            'No notes yet.',
+            style: text.body.copyWith(color: colors.muted),
+          )
+        else
+          for (final note in notes.take(3)) ...[
+            Material(
+              color: colors.surface,
+              shape: orbitShape(radius.card),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: Key('habit-note-${note.id}'),
+                onTap: () =>
+                    NoteSheet.show(context, today: today, note: note),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: space.space4,
+                    vertical: space.space3,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          note.title.trim().isEmpty
+                              ? note.body
+                              : note.title,
+                          style: text.rowTitle.copyWith(color: colors.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(width: space.space2),
+                      Icon(
+                        LucideIcons.stickyNote,
+                        size: 16,
+                        color: colors.text3,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(height: space.space2),
+          ],
+      ],
+    );
   }
 }
 

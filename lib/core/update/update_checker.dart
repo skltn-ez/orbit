@@ -153,10 +153,19 @@ UpdateInfo? pickLatestRelease(String body) {
   return best;
 }
 
+/// The result of an update check.
+class UpdateCheckResult {
+  const UpdateCheckResult({this.info, required this.failed});
+
+  final UpdateInfo? info;
+  final bool failed;
+
+  bool get isNewer => info != null;
+}
+
 /// Checks GitHub Releases of skltn-ez/orbit for a newer Orbit version.
 ///
-/// Every failure — offline, rate limited, bad JSON — returns null.
-/// This class never throws.
+/// Uses the API as primary, and the Atom feed as a fallback on error or 403.
 class UpdateChecker {
   UpdateChecker({UpdateFetch? fetch}) : _fetch = fetch ?? _httpFetch;
 
@@ -164,6 +173,9 @@ class UpdateChecker {
 
   static final Uri releasesUri = Uri.parse(
     'https://api.github.com/repos/skltn-ez/orbit/releases?per_page=10',
+  );
+  static final Uri atomUri = Uri.parse(
+    'https://github.com/skltn-ez/orbit/releases.atom',
   );
 
   static const Map<String, String> requestHeaders = {
@@ -173,15 +185,69 @@ class UpdateChecker {
 
   static const Duration requestTimeout = Duration(seconds: 8);
 
-  /// The newest release, or null on any error or when no release parses.
-  Future<UpdateInfo?> check() async {
+  Future<UpdateCheckResult> check() async {
+    // 1. Try API
     try {
       final result = await _fetch(releasesUri, requestHeaders);
-      if (result.statusCode != 200) return null;
-      return pickLatestRelease(result.body);
-    } catch (_) {
-      return null;
+      if (result.statusCode == 200) {
+        final info = pickLatestRelease(result.body);
+        return UpdateCheckResult(info: info, failed: false);
+      }
+    } catch (_) {}
+
+    // 2. Try Atom
+    try {
+      final result = await _fetch(atomUri, const {'User-Agent': 'Orbit-app'});
+      if (result.statusCode == 200) {
+        final info = _pickLatestAtomRelease(result.body);
+        return UpdateCheckResult(info: info, failed: false);
+      }
+    } catch (_) {}
+
+    return const UpdateCheckResult(info: null, failed: true);
+  }
+
+  UpdateInfo? _pickLatestAtomRelease(String body) {
+    // Each entry block roughly:
+    // <entry>
+    //   ...
+    //   <link rel="alternate" type="text/html"
+    //     href="https://github.com/skltn-ez/orbit/releases/tag/v0.16.0"/>
+    //   ...
+    // </entry>
+    final entryRegExp = RegExp(r'<entry>([\s\S]*?)<\/entry>');
+    final linkRegExp = RegExp(
+      r'href="(?:https://github\.com)?/skltn-ez/orbit/releases/tag/([^"]+)"',
+    );
+
+    UpdateInfo? best;
+    AppVersion? bestVersion;
+
+    for (final match in entryRegExp.allMatches(body)) {
+      final entryContent = match.group(1);
+      if (entryContent == null) continue;
+
+      final linkMatch = linkRegExp.firstMatch(entryContent);
+      if (linkMatch == null) continue;
+
+      final tag = linkMatch.group(1);
+      if (tag == null) continue;
+
+      final version = parseVersionTag(tag);
+      if (version == null) continue;
+
+      if (bestVersion == null ||
+          compareVersions(version.text, bestVersion.text) > 0) {
+        bestVersion = version;
+        best = UpdateInfo(
+          version: version.text,
+          releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/$tag',
+          apkUrl:
+              'https://github.com/skltn-ez/orbit/releases/download/$tag/app-arm64-v8a-release.apk',
+        );
+      }
     }
+    return best;
   }
 
   static Future<({int statusCode, String body})> _httpFetch(

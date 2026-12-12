@@ -347,6 +347,39 @@ void main() {
       expect(weekDayKeys(sunday), weekDayKeys(monday));
     });
 
+    test('weekDayKeys follows firstWeekday', () {
+      // Wed 2026-03-11: Sun-start week is Mar 8..14, Sat-start Mar 7..13.
+      expect(weekDayKeys(wednesday, firstWeekday: DateTime.sunday), [
+        '2026-03-08',
+        '2026-03-09',
+        '2026-03-10',
+        '2026-03-11',
+        '2026-03-12',
+        '2026-03-13',
+        '2026-03-14',
+      ]);
+      expect(weekDayKeys(wednesday, firstWeekday: DateTime.saturday), [
+        '2026-03-07',
+        '2026-03-08',
+        '2026-03-09',
+        '2026-03-10',
+        '2026-03-11',
+        '2026-03-12',
+        '2026-03-13',
+      ]);
+      // Any day inside the week resolves to the same week — but the start
+      // weekday itself opens the NEXT week under that start (Mar 15 is a
+      // Sunday, so it begins Mar 15..21, not Mar 8..14).
+      expect(
+        weekDayKeys(friday, firstWeekday: DateTime.sunday),
+        weekDayKeys(wednesday, firstWeekday: DateTime.sunday),
+      );
+      expect(
+        weekDayKeys(sunday, firstWeekday: DateTime.sunday).first,
+        '2026-03-15',
+      );
+    });
+
     test('week spanning a month boundary', () {
       final items = [
         classItem(id: 1, name: 'March class', weekdayMask: maskTue),

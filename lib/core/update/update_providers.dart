@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/appearance/providers/appearance_providers.dart';
@@ -5,6 +7,7 @@ import '../../features/settings/data/settings_repository.dart';
 import '../app_version.dart';
 import '../time/clock.dart';
 import 'update_checker.dart';
+import 'update_installer.dart';
 
 /// The three update-check settings keys in `app_settings`.
 const updateEnabledKey = 'update.enabled';
@@ -61,9 +64,11 @@ class UpdateController extends StateNotifier<UpdateState> {
     required SettingsRepository repository,
     required UpdateChecker checker,
     required Clock clock,
+    required UpdateInstaller installer,
   }) : _repository = repository,
        _checker = checker,
        _clock = clock,
+       _installer = installer,
        super(const UpdateState()) {
     _load();
   }
@@ -71,11 +76,12 @@ class UpdateController extends StateNotifier<UpdateState> {
   final SettingsRepository _repository;
   final UpdateChecker _checker;
   final Clock _clock;
+  final UpdateInstaller _installer;
 
   /// The check currently in flight, so a manual "Check now" tapped during
   /// an automatic check waits for its real answer instead of reporting the
   /// stale state.
-  Future<UpdateInfo?>? _inFlight;
+  Future<UpdateCheckResult?>? _inFlight;
 
   Future<void> _load() async {
     try {
@@ -89,6 +95,10 @@ class UpdateController extends StateNotifier<UpdateState> {
         enabled: enabledRaw != 'false',
         dismissedVersion: dismissed,
       );
+      // Mirror the flag so the native background job matches even when
+      // the setting changed outside setEnabled (e.g. a restore). Not
+      // awaited: the first automatic check must not wait on the channel.
+      unawaited(_mirrorBackgroundChecks(state.enabled));
       await checkIfDue();
     } catch (_) {
       // No settings yet (or a closed database): stay silent, no banner.
@@ -113,8 +123,8 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// Manual check from Settings: ignores the 12 h throttle. Returns the
   /// newest release info (possibly null) so the caller can say what the
   /// user already has or what is available.
-  Future<UpdateInfo?> checkNow() async {
-    if (!mounted) return state.info;
+  Future<UpdateCheckResult?> checkNow() async {
+    if (!mounted) return null;
     final running = _inFlight;
     if (running != null) return running;
     return _runCheck();
@@ -127,7 +137,7 @@ class UpdateController extends StateNotifier<UpdateState> {
     return nowUtc.difference(last) >= updateCheckInterval;
   }
 
-  Future<UpdateInfo?> _runCheck() {
+  Future<UpdateCheckResult?> _runCheck() {
     final run = _performCheck();
     _inFlight = run;
     return run.whenComplete(() {
@@ -135,12 +145,12 @@ class UpdateController extends StateNotifier<UpdateState> {
     });
   }
 
-  Future<UpdateInfo?> _performCheck() async {
+  Future<UpdateCheckResult?> _performCheck() async {
     try {
-      final info = await _checker.check();
-      if (!mounted) return info;
-      if (info != null) {
-        state = state.copyWith(info: info);
+      final result = await _checker.check();
+      if (!mounted) return result;
+      if (result.info != null) {
+        state = state.copyWith(info: result.info);
       }
       // Record the attempt even on failure, so offline does not hammer
       // GitHub on every resume.
@@ -148,7 +158,7 @@ class UpdateController extends StateNotifier<UpdateState> {
         updateLastCheckKey,
         _clock().toUtc().millisecondsSinceEpoch.toString(),
       );
-      return info;
+      return result;
     } catch (_) {
       return null;
     }
@@ -157,9 +167,18 @@ class UpdateController extends StateNotifier<UpdateState> {
   /// Turns automatic checks on or off. Turning on checks at once.
   Future<void> setEnabled(bool enabled) async {
     await _repository.set(updateEnabledKey, enabled ? 'true' : 'false');
+    await _mirrorBackgroundChecks(enabled);
     if (!mounted) return;
     state = state.copyWith(enabled: enabled);
     if (enabled) await checkIfDue();
+  }
+
+  /// Mirrors `update.enabled` to the native JobScheduler job. Never
+  /// throws — a missing channel or platform refusal is not fatal.
+  Future<void> _mirrorBackgroundChecks(bool enabled) async {
+    try {
+      await _installer.setBackgroundChecks(enabled);
+    } catch (_) {}
   }
 
   /// "Later": hide this version until a newer one appears.
@@ -192,5 +211,6 @@ final updateProvider = StateNotifierProvider<UpdateController, UpdateState>((
     repository: ref.watch(settingsRepositoryProvider),
     checker: ref.watch(updateCheckerProvider),
     clock: ref.watch(clockProvider),
+    installer: ref.watch(updateInstallerProvider),
   );
 });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../providers/plan_providers.dart';
 import 'plan_format.dart';
@@ -9,19 +10,20 @@ const double _pastOpacity = 0.45;
 const double _todayBorder = 1.5;
 const double _timeColumnWidth = 42;
 
-/// Week view: Monday→Sunday cards for the week containing [monday], each
-/// listing that day's blocks. Tapping a card opens that day in Day view.
+/// Week view: seven day cards in Week starts order for the week containing
+/// [weekAnchor], each listing that day's blocks. Tapping a card opens that
+/// day in Day view.
 class PlanWeekView extends ConsumerWidget {
   const PlanWeekView({
-    required this.monday,
+    required this.weekAnchor,
     required this.today,
     required this.onSelectDay,
     required this.onEdit,
     super.key,
   });
 
-  /// Monday of the shown week.
-  final String monday;
+  /// Any day key of the shown week.
+  final String weekAnchor;
   final String today;
   final ValueChanged<String> onSelectDay;
   final ValueChanged<PlanOccurrence> onEdit;
@@ -31,8 +33,10 @@ class PlanWeekView extends ConsumerWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final weekAsync = ref.watch(weekPlanProvider(monday));
+    final firstWeekday = ref.watch(weekStartWeekdayProvider);
+    final weekAsync = ref.watch(weekPlanProvider(weekAnchor));
     final nowMinute = ref.watch(planNowMinuteProvider);
+    final days = weekDayKeys(weekAnchor, firstWeekday: firstWeekday);
 
     return weekAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -41,13 +45,12 @@ class PlanWeekView extends ConsumerWidget {
       ),
       data: (occurrences) {
         final byDay = <String, List<PlanOccurrence>>{};
-        for (final day in weekDayKeys(monday)) {
+        for (final day in days) {
           byDay[day] = [];
         }
         for (final occurrence in occurrences) {
           byDay[occurrence.day]?.add(occurrence);
         }
-        final days = weekDayKeys(monday);
 
         return ListView(
           padding: EdgeInsets.only(bottom: space.space4),

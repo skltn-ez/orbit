@@ -58,6 +58,7 @@ void main() {
     await repo.set(prefsShowPausedKey, false);
     await repo.set(prefsOnlyTodayKey, true);
     await repo.set(prefsViewSwitcherKey, false);
+    await repo.setValue(prefsWeekStartKey, 'sun');
     await repo.set(prefsTickEffectKey, false);
     await repo.set(prefsCompletedLastKey, true);
     await SettingsRepository(db).set('update.enabled', 'false');
@@ -98,6 +99,7 @@ void main() {
       await PrefsRepository(restored).get(prefsViewSwitcherKey, fallback: true),
       isFalse,
     );
+    expect(await restored.get(prefsWeekStartKey), 'sun');
     expect(
       await PrefsRepository(restored).get(prefsTickEffectKey, fallback: true),
       isFalse,

@@ -13,6 +13,69 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.23.0
+
+- Task: ship redesign phase 7 (Notes) plus owner-requested update work as v0.23.0 (0.23.0+32).
+- Merged: #61 Notes (OpenCode): screen with search, filters, groups (Pinned / Today / This week /
+  Earlier), note sheet (pin, habit or day tag), Today header button, speed-dial Note, habit detail
+  section; a test proves note text never reaches the Coach context or logs. #62 native Focus
+  alarm (Devin): `FocusAlarm.kt` exact alarm with inexact fallback, notification channel,
+  `lib/core/alarm/focus_alarm.dart` (unused until the Focus screens). #63 update notifications
+  and in-app install (Devin): periodic `JobScheduler` check of `releases.atom`, one notification per
+  version, `DownloadManager` + `FileProvider` install with the unknown-apps prompt, browser
+  fallback; Install on the Today banner, the Check now snackbar and the Orbit card.
+- Owner reports handled: Check now had no install option (Settings only showed a snackbar).
+- Builders: Pi task 31 stopped after 18 min without commits; its work went into #63.
+- Release fixes: update-check test fixtures bumped (next version 0.24.0).
+- Checks: analyze ✅ · tests 1015 passed, 1 skipped · release APK built by check.ps1.
+
+## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.22.0
+
+- Task: ship redesign phase 6 as v0.22.0 (0.22.0+31).
+- Merged: #59 Coach cards with parameters (Devin): `[[card:<id> key=value]]` parser (max 2 per
+  reply, old ids unchanged), registry validating ids/keys/types/ranges/habit names (invalid cards
+  dropped whole), local engines for `habit_whatif`, `weight_trend days=30|90`,
+  `budget_projection` (integer paisa); card controls recompute locally; the system-prompt card list
+  is generated from the registry. `focus_vs_goal` waits for Focus (v0.24). Coach screen restyle
+  shipped earlier in v0.21.0 (#55).
+- Release fixes: update-check test fixtures bumped (next version 0.23.0).
+- Checks: analyze ✅ · tests 972 passed, 1 skipped · release APK built by check.ps1.
+
+## 2026-12-12 — Orchestrator (Claude Code) — fix/update-fallback (v0.21.1)
+
+- Task: hotfix v0.21.1 (0.21.1+30). Owner report: Check now said "You're up to date" while
+  v0.20.0 was on GitHub.
+- Cause: the unauthenticated GitHub API allows 60 requests/hour per public IP; the owner's ISP
+  shares one IPv4 across customers (CGNAT), so the API answered 403 and `check()` turned every
+  failure into "no update".
+- Fix: `UpdateChecker.check()` returns `UpdateCheckResult` (info + failed). On a non-200 or error
+  from the API it falls back to `https://github.com/skltn-ez/orbit/releases.atom` (no API limit),
+  parsed with RegExp (absolute or relative tag links; non-version tags skipped), APK URL built
+  from the tag. The Orbit card says "Couldn't reach GitHub. Try again later." when both fail and
+  "You're up to date" only after a real check. Built by Pi; orchestrator fixed the link regex
+  (Pi assumed relative links; the real feed is absolute) and added a real-feed test.
+- Checks: analyze ✅ · tests 935 passed, 1 skipped · release APK built by check.ps1.
+
+## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.21.0
+
+- Task: ship redesign phase 5 as v0.21.0 (0.21.0+29).
+- Merged: #50 `OrbitSizes` sheet size tokens; #51 Appearance (live preview, theme list with
+  Mono first, Done colour, Corners); #52 Preferences + flags in `app_settings` (`prefs.*`,
+  carried by backups; every haptic goes through `orbitHaptic`); #53 Settings hub (Orbit card,
+  App / Areas / Coach / Data groups, backup and restore in a sheet; update switch now only in
+  Preferences); #54 Completed last (default Off) + Tick effect pop (default On); #55 Coach
+  screen restyle (header without the period chip, starters, Copy/Retry, inline errors);
+  #56 Week starts (default Mon; calendar-week grids follow it, rolling 7-day windows stay).
+- Owner decisions: QUESTIONS #8-10 answered; #15 defaults used (Day starts dropped); #16 Fuel
+  row shows the calorie target only.
+- Builders: OpenCode back on free models with freellmapi fallback (run-opencode.sh); Pi added
+  on freellmapi (run-pi.sh) and replaces Haiku subagents; scorecard in
+  `C:\dev\orbit-tasks\SCORECARD.md`.
+- Release fixes: update-check test fixtures bumped (next version 0.22.0).
+- Checks: analyze ✅ · tests 934 passed, 1 skipped · release APK built by check.ps1.
+- Left open: Coach cards (task 25, Devin), Notes (#27 branch waiting for v0.23), Focus engine
+  (task 28, Pi fix-up running).
+
 ## 2026-12-12 — Orchestrator (Claude Code) — ship/v0.20.0
 
 - Task: ship redesign phase 4 as v0.20.0 (0.20.0+28).

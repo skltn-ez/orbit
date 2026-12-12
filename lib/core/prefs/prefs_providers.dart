@@ -3,6 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/appearance/providers/appearance_providers.dart';
 import 'prefs_repository.dart';
 
+/// The stored `prefs.weekStart` values, in the order the Preferences row
+/// shows them (docs/design/redesign/values/prefs.md row 1).
+const weekStartOptions = <String>['sun', 'mon', 'sat'];
+
+/// The first weekday of the user's week as a `DateTime.weekday` int
+/// (Mon=1 … Sun=7): 'mon' -> 1, 'sat' -> 6, 'sun' -> 7. Every week grid
+/// reads this; the default 'mon' keeps today's behaviour.
+final weekStartWeekdayProvider = Provider<int>((ref) {
+  final raw = ref.watch(prefsProvider).value?.weekStart ?? 'mon';
+  return switch (raw) {
+    'sun' => DateTime.sunday,
+    'sat' => DateTime.saturday,
+    _ => DateTime.monday,
+  };
+});
+
 /// The Preferences flags as the app sees them right now. Every field
 /// defaults to the spec value when its `app_settings` key is absent.
 class PrefsState {
@@ -12,6 +28,7 @@ class PrefsState {
     this.showPaused = true,
     this.onlyToday = false,
     this.viewSwitcher = true,
+    this.weekStart = 'mon',
     this.tickEffect = true,
     this.completedLast = false,
   });
@@ -30,6 +47,9 @@ class PrefsState {
 
   /// `prefs.viewSwitcher` — Week/Month/Year buttons on Today.
   final bool viewSwitcher;
+
+  /// `prefs.weekStart` — 'mon' / 'sun' / 'sat'; anything else reads as 'mon'.
+  final String weekStart;
 
   /// `prefs.tickEffect` — the pop on the tick when a habit is finished.
   final bool tickEffect;
@@ -51,6 +71,9 @@ class PrefsState {
     showPaused: _flag(values, prefsShowPausedKey, true),
     onlyToday: _flag(values, prefsOnlyTodayKey, false),
     viewSwitcher: _flag(values, prefsViewSwitcherKey, true),
+    weekStart: weekStartOptions.contains(values[prefsWeekStartKey])
+        ? values[prefsWeekStartKey]!
+        : 'mon',
     tickEffect: _flag(values, prefsTickEffectKey, true),
     completedLast: _flag(values, prefsCompletedLastKey, false),
   );
@@ -73,6 +96,10 @@ class PrefsController {
   final PrefsRepository _repository;
 
   Future<void> set(String key, bool value) => _repository.set(key, value);
+
+  /// Writes a non-flag value (the Week starts choice).
+  Future<void> setValue(String key, String value) =>
+      _repository.setValue(key, value);
 }
 
 final prefsRepositoryProvider = Provider<PrefsRepository>(

@@ -11,6 +11,7 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/platform/open_url.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/update/update_checker.dart';
+import 'package:orbit/core/update/update_installer.dart';
 import 'package:orbit/core/update/update_providers.dart';
 
 import '../../helpers/orbit_test_harness.dart';
@@ -23,9 +24,9 @@ class FakeChecker extends UpdateChecker {
   var calls = 0;
 
   @override
-  Future<UpdateInfo?> check() async {
+  Future<UpdateCheckResult> check() async {
     calls++;
-    return info;
+    return UpdateCheckResult(info: info, failed: false);
   }
 }
 
@@ -40,10 +41,10 @@ class FakeOpener extends UrlOpener {
 }
 
 const apkUrl =
-    'https://github.com/skltn-ez/orbit/releases/download/v0.21.0/'
+    'https://github.com/skltn-ez/orbit/releases/download/v0.24.0/'
     'app-arm64-v8a-release.apk';
 const pageUrl =
-    'https://github.com/skltn-ez/orbit/releases/tag/v0.21.0';
+    'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0';
 
 void main() {
   setUp(useOrbitReducedMotion);
@@ -53,18 +54,20 @@ void main() {
   late AppDatabase db;
   late FakeChecker fake;
   late FakeOpener opener;
+  late FakeUpdateInstaller installer;
   late GoRouter router;
 
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());
     fake = FakeChecker(
       const UpdateInfo(
-        version: '0.21.0',
+        version: '0.24.0',
         releasePageUrl: pageUrl,
         apkUrl: apkUrl,
       ),
     );
     opener = FakeOpener();
+    installer = FakeUpdateInstaller();
   });
 
   Future<void> pumpApp(
@@ -83,6 +86,7 @@ void main() {
           clockProvider.overrideWithValue(() => fixedInstant),
           nowTickProvider.overrideWith((ref) => Stream.value(fixedInstant)),
           updateCheckerProvider.overrideWithValue(fake),
+          updateInstallerProvider.overrideWithValue(installer),
           urlOpenerProvider.overrideWithValue(opener),
         ],
         child: OrbitApp(router: router),
@@ -113,7 +117,7 @@ void main() {
     await pumpApp(tester);
 
     expect(find.byKey(const Key('update-banner-title')), findsOneWidget);
-    expect(find.text('Orbit 0.21.0 is available'), findsOneWidget);
+    expect(find.text('Orbit 0.24.0 is available'), findsOneWidget);
     expect(find.text('You have $kAppVersion'), findsOneWidget);
     expect(find.text('Later'), findsOneWidget);
     expect(find.text('Update'), findsOneWidget);
@@ -147,7 +151,7 @@ void main() {
     // Dismissed version.
     db = AppDatabase.test(NativeDatabase.memory());
     fake.info = const UpdateInfo(
-      version: '0.21.0',
+      version: '0.24.0',
       releasePageUrl: pageUrl,
       apkUrl: apkUrl,
     );
@@ -156,7 +160,7 @@ void main() {
         .insertOnConflictUpdate(
           AppSettingsCompanion.insert(
             key: updateDismissedKey,
-            value: '0.21.0',
+            value: '0.24.0',
           ),
         );
     await pumpApp(tester);
@@ -190,7 +194,7 @@ void main() {
     final rows = await db.select(db.appSettings).get();
     expect(
       rows.where((r) => r.key == updateDismissedKey).single.value,
-      '0.21.0',
+      '0.24.0',
     );
 
     await disposeApp(tester);
@@ -206,10 +210,24 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('Update installs natively and skips the browser', (
+    tester,
+  ) async {
+    installer.installResult = true;
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('update-banner-update')));
+    await tester.pumpAndSettle();
+
+    expect(installer.installedTags, ['v0.24.0']);
+    expect(opener.opened, isEmpty);
+
+    await disposeApp(tester);
+  });
+
   testWidgets('Update falls back to the release page without an APK', (
     tester,
   ) async {
-    fake.info = const UpdateInfo(version: '0.21.0', releasePageUrl: pageUrl);
+    fake.info = const UpdateInfo(version: '0.24.0', releasePageUrl: pageUrl);
     await pumpApp(tester);
     await tester.tap(find.byKey(const Key('update-banner-update')));
     await tester.pumpAndSettle();
@@ -235,7 +253,7 @@ void main() {
     const openerUnderTest = UrlOpener();
     expect(
       UrlOpener.isAllowed(
-        'https://github.com/skltn-ez/orbit/releases/download/v0.21.0/app-arm64-v8a-release.apk',
+        'https://github.com/skltn-ez/orbit/releases/download/v0.24.0/app-arm64-v8a-release.apk',
       ),
       isTrue,
     );

@@ -27,7 +27,7 @@ class FakeChecker extends UpdateChecker {
   UpdateInfo? info;
 
   @override
-  Future<UpdateInfo?> check() async => info;
+  Future<UpdateCheckResult> check() async => UpdateCheckResult(info: info, failed: false);
 }
 
 class FakeKeyStore implements CoachKeyStore {

@@ -12,6 +12,7 @@ import '../features/insights/engine/insights_engine.dart'
     show InsightsPeriod;
 import '../features/insights/ui/coach_context_screen.dart';
 import '../features/insights/ui/insights_screen.dart';
+import '../features/notes/ui/notes_screen.dart';
 import '../features/appearance/ui/appearance_screen.dart';
 import '../features/plan/ui/plan_screen.dart';
 import '../features/settings/ui/about_screen.dart';
@@ -82,6 +83,17 @@ GoRouter buildOrbitRouter() => GoRouter(
           ],
         ),
       ],
+    ),
+    GoRoute(
+      path: '/notes',
+      pageBuilder: (context, state) {
+        final habit = state.uri.queryParameters['habit'];
+        return orbitPage(
+          key: state.pageKey,
+          name: state.name,
+          child: NotesScreen(habitId: habit == null ? null : int.tryParse(habit)),
+        );
+      },
     ),
     GoRoute(
       path: '/habit/new',

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../domain/coach_card_registry.dart';
+
 /// One chat turn sent to the model. [role] is `user` or `assistant`.
 class CoachTurn {
   const CoachTurn({required this.role, required this.text});
@@ -237,8 +239,10 @@ class DartIoCoachTransport implements CoachTransport {
 
 /// The fixed system prompt sent with every coach request. It pins the
 /// coach's role, tone and data rules — the model may only use the context
-/// block Orbit provides.
-const coachSystemPrompt =
+/// block Orbit provides. The card lines are generated from
+/// [coachCardRegistry] so the prompt can never drift from what the parser
+/// actually accepts.
+final String coachSystemPrompt =
     'You are Orbit Coach, a warm, practical coach for one person in '
     'Kathmandu, Nepal. Money is in Nepalese rupees (Rs). You are not a '
     'doctor, therapist or financial advisor — never give medical or '
@@ -257,14 +261,7 @@ const coachSystemPrompt =
     'You may also drop Orbit cards into a reply: Orbit draws them from the '
     'phone, so they are always correct and need no numbers from you. To '
     'request one, write a line containing only its tag:\n'
-    '[[card:habits_week]] — habit completion, best and weakest habit for the '
-    'period.\n'
-    '[[card:fuel_today]] — kcal average, days on target, weight change.\n'
-    '[[card:weight_trend]] — the last 30 days of weigh-ins as a chart.\n'
-    '[[card:wallet_month]] — this month\'s income, spending and net.\n'
-    '[[card:budget_status]] — how the month\'s budgets are being used.\n'
-    '[[card:plan_today]] — the next block still to start today.\n'
-    '[[card:next_exam]] — the soonest exam in the next 30 days.\n'
+    '${coachCardRegistry.map((entry) => '${coachCardTagSyntax(entry)} — ${entry.prompt}').join('\n')}\n'
     'Use at most 2 cards, only when a card directly answers the question, '
     'and never write numbers that the card already shows.';
 

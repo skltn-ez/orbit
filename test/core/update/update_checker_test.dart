@@ -67,7 +67,7 @@ void main() {
     });
 
     test('isNewerVersion matches the banner rule', () {
-      expect(isNewerVersion('0.21.0', kAppVersion), isTrue);
+      expect(isNewerVersion('0.24.0', kAppVersion), isTrue);
       expect(isNewerVersion(kAppVersion, kAppVersion), isFalse);
       expect(isNewerVersion('0.15.0', kAppVersion), isFalse);
     });
@@ -162,9 +162,9 @@ void main() {
         },
       );
 
-      final info = await checker.check();
+      final result = await checker.check();
 
-      expect(info!.version, '0.16.0');
+      expect(result.info!.version, '0.16.0');
       expect(seenUrl.toString(), UpdateChecker.releasesUri.toString());
       expect(seenHeaders, {
         'Accept': 'application/vnd.github+json',
@@ -172,25 +172,84 @@ void main() {
       });
     });
 
-    test('a fetch error gives null and never throws', () async {
+    test('falls back to atom feed on API failure', () async {
       final checker = UpdateChecker(
-        fetch: (_, _) async => throw const FormatException('offline'),
+        fetch: (url, _) async {
+          if (url.toString().contains('api.github.com')) {
+            return (statusCode: 403, body: 'rate limit');
+          }
+          return (
+            statusCode: 200,
+            body: '''
+            <entry>
+              <link rel="alternate" type="text/html" href="/skltn-ez/orbit/releases/tag/v0.18.0"/>
+            </entry>
+            <entry>
+              <link rel="alternate" type="text/html" href="/skltn-ez/orbit/releases/tag/v0.17.0"/>
+            </entry>
+          ''',
+          );
+        },
       );
-      expect(await checker.check(), isNull);
+
+      final result = await checker.check();
+      expect(result.failed, isFalse);
+      expect(result.info!.version, '0.18.0');
+      expect(
+        result.info!.apkUrl,
+        'https://github.com/skltn-ez/orbit/releases/download/v0.18.0/app-arm64-v8a-release.apk',
+      );
     });
 
-    test('a non-200 status gives null', () async {
-      final checker = UpdateChecker(
-        fetch: (_, _) async => (statusCode: 403, body: '{"message":"rate"}'),
-      );
-      expect(await checker.check(), isNull);
-    });
+    test(
+      'reads the real feed format (absolute links, non-version tags)',
+      () async {
+        final checker = UpdateChecker(
+          fetch: (url, _) async {
+            if (url.toString().contains('api.github.com')) {
+              return (statusCode: 403, body: 'rate limit');
+            }
+            return (
+              statusCode: 200,
+              body: '''
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:github.com,2008:https://github.com/skltn-ez/orbit/releases</id>
+  <link type="text/html" rel="alternate" href="https://github.com/skltn-ez/orbit/releases"/>
+  <entry>
+    <id>tag:github.com,2008:Repository/1487216875/v0.20.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/skltn-ez/orbit/releases/tag/v0.20.0"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1487216875/v0.7.0-phase5</id>
+    <link rel="alternate" type="text/html" href="https://github.com/skltn-ez/orbit/releases/tag/v0.7.0-phase5"/>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1487216875/v0.19.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/skltn-ez/orbit/releases/tag/v0.19.0"/>
+  </entry>
+</feed>
+''',
+            );
+          },
+        );
 
-    test('bad JSON on a 200 gives null', () async {
+        final result = await checker.check();
+        expect(result.failed, isFalse);
+        expect(result.info!.version, '0.20.0');
+        expect(
+          result.info!.releasePageUrl,
+          'https://github.com/skltn-ez/orbit/releases/tag/v0.20.0',
+        );
+      },
+    );
+
+    test('fails if both API and Atom fail', () async {
       final checker = UpdateChecker(
-        fetch: (_, _) async => (statusCode: 200, body: 'oops'),
+        fetch: (_, _) async => (statusCode: 404, body: 'not found'),
       );
-      expect(await checker.check(), isNull);
+      final result = await checker.check();
+      expect(result.failed, isTrue);
+      expect(result.info, isNull);
     });
   });
 

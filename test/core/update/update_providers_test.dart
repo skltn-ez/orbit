@@ -6,6 +6,7 @@ import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/update/update_checker.dart';
+import 'package:orbit/core/update/update_installer.dart';
 import 'package:orbit/core/update/update_providers.dart';
 import 'package:orbit/features/settings/data/settings_repository.dart';
 
@@ -16,9 +17,9 @@ class FakeChecker extends UpdateChecker {
   var calls = 0;
 
   @override
-  Future<UpdateInfo?> check() async {
+  Future<UpdateCheckResult> check() async {
     calls++;
-    return info;
+    return UpdateCheckResult(info: info, failed: false);
   }
 }
 
@@ -28,6 +29,7 @@ void main() {
   late AppDatabase db;
   late SettingsRepository repo;
   late FakeChecker fake;
+  late FakeUpdateInstaller installer;
   late ProviderContainer container;
 
   Future<void> pumpLoad() async {
@@ -51,12 +53,13 @@ void main() {
     repo = SettingsRepository(db);
     fake = FakeChecker(
       const UpdateInfo(
-        version: '0.21.0',
-        releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.21.0',
+        version: '0.24.0',
+        releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.24.0',
         apkUrl:
-            'https://github.com/skltn-ez/orbit/releases/download/v0.21.0/app-arm64-v8a-release.apk',
+            'https://github.com/skltn-ez/orbit/releases/download/v0.24.0/app-arm64-v8a-release.apk',
       ),
     );
+    installer = FakeUpdateInstaller();
   });
 
   tearDown(() async {
@@ -70,6 +73,7 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(() => instant ?? fixedInstant),
         updateCheckerProvider.overrideWithValue(fake),
+        updateInstallerProvider.overrideWithValue(installer),
       ],
     );
     return container;
@@ -82,7 +86,7 @@ void main() {
     final state = container.read(updateProvider);
     expect(fake.calls, 1);
     expect(state.enabled, isTrue);
-    expect(state.info?.version, '0.21.0');
+    expect(state.info?.version, '0.24.0');
     expect(state.showBanner, isTrue);
     expect(
       await repo.get(updateLastCheckKey),
@@ -109,15 +113,15 @@ void main() {
   });
 
   test('dismissed is hidden until a newer one appears', () async {
-    await repo.set(updateDismissedKey, '0.21.0');
+    await repo.set(updateDismissedKey, '0.24.0');
     makeContainer();
     container.listen(updateProvider, (_, _) {});
     await pumpUntil(() => fake.calls > 0);
     expect(container.read(updateProvider).showBanner, isFalse);
 
     fake.info = const UpdateInfo(
-      version: '0.22.0',
-      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.22.0',
+      version: '0.25.0',
+      releasePageUrl: 'https://github.com/skltn-ez/orbit/releases/tag/v0.25.0',
     );
     await container.read(updateProvider.notifier).checkNow();
     expect(container.read(updateProvider).showBanner, isTrue);
@@ -134,11 +138,12 @@ void main() {
     expect(container.read(updateProvider).enabled, isFalse);
     expect(container.read(updateProvider).showBanner, isFalse);
 
-    // Re-enabling checks at once.
+    // Re-enabling checks at once, and the native job is told both ways.
     await container.read(updateProvider.notifier).setEnabled(true);
     expect(fake.calls, 1);
     expect(await repo.get(updateEnabledKey), 'true');
     expect(container.read(updateProvider).showBanner, isTrue);
+    expect(installer.backgroundCalls, containsAllInOrder([false, true]));
   });
 
   test('the 12-hour throttle blocks a second automatic check', () async {
@@ -158,9 +163,9 @@ void main() {
     expect(fake.calls, 0);
 
     // Manual check ignores the throttle.
-    final info = await container.read(updateProvider.notifier).checkNow();
+    final result = await container.read(updateProvider.notifier).checkNow();
     expect(fake.calls, 1);
-    expect(info?.version, '0.21.0');
+    expect(result?.info?.version, '0.24.0');
 
     // Past 12 hours, the automatic check runs again.
     final later = fixedInstant.add(const Duration(hours: 13));
@@ -169,6 +174,7 @@ void main() {
         appDatabaseProvider.overrideWithValue(db),
         clockProvider.overrideWithValue(() => later),
         updateCheckerProvider.overrideWithValue(fake),
+        updateInstallerProvider.overrideWithValue(installer),
       ],
     );
     addTearDown(laterContainer.dispose);
@@ -180,8 +186,8 @@ void main() {
   test('Later writes the dismissed version', () async {
     makeContainer();
     await pumpLoad();
-    await container.read(updateProvider.notifier).dismiss('0.21.0');
-    expect(await repo.get(updateDismissedKey), '0.21.0');
+    await container.read(updateProvider.notifier).dismiss('0.24.0');
+    expect(await repo.get(updateDismissedKey), '0.24.0');
     expect(container.read(updateProvider).showBanner, isFalse);
   });
 

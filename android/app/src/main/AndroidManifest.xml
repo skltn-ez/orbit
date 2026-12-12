@@ -3,6 +3,17 @@
          it for development only, so without it here every Coach/OpenRouter
          request fails with a socket permission error. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Focus background alarm: posts "Focus done"/"Break over" even when
+         the app is killed. SCHEDULE_EXACT_ALARM falls back to inexact
+         alarms when the user has not granted exact alarms on Android 12+. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Background update check: the persisted JobScheduler job survives
+         reboot, so the permission is required for setPersisted(true). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- In-app install: DownloadManager fetches the release APK and the
+         system installer opens it through a FileProvider content URI. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -31,6 +42,34 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".FocusAlarmReceiver"
+            android:exported="false"/>
+        <service
+            android:name=".UpdateCheckJobService"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"/>
+        <!-- Notification tap -> start the APK download+install flow. -->
+        <receiver
+            android:name=".UpdateInstallReceiver"
+            android:exported="false"/>
+        <!-- DownloadManager finished -> hand the APK to the installer. -->
+        <receiver
+            android:name=".UpdateDownloadReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE"/>
+            </intent-filter>
+        </receiver>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.sira.orbit.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"/>
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

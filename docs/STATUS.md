@@ -5,12 +5,14 @@ Update this file at the end of every session. Newest state on top.
 ## Current phase & branch
 
 - Redesign (spec `docs/redesign/REDESIGN-SPEC.md`, mockups `docs/design/redesign/`) — phases
-  0-4 **done**. v0.19.0 (`0.19.0+27`): Orbit Dev debug app id, attribution guard, schema v8
-  (tables unused until Notes/Focus), Mono theme + tokens, redesigned Today. v0.20.0
-  (`0.20.0+28`): Plan, Fuel (+ weight history), Wallet and Insights restyles; every add/edit
-  sheet, habit sheet, Pause sheet and habit detail; Today Next up as a Mono card. Next: phase
-  5 (Settings hub, Appearance, Preferences) for v0.21.0. Task files and owner questions live
-  in `C:\dev\orbit-tasks\` (outside the repo).
+  0-5 **done**. v0.19.0: Orbit Dev app id, attribution guard, schema v8, Mono theme, Today.
+  v0.20.0: Plan, Fuel, Wallet, Insights restyles, all sheets, habit sheet and detail.
+  v0.21.0 (`0.21.0+29`): Settings hub, Appearance, Preferences (Haptics, Only today's, Show
+  paused, View switcher, Shrink nav, Updates, Week starts, Tick effect, Completed last; Day
+  starts dropped), sheet size tokens (`OrbitSizes`), Coach screen restyle; v0.21.1 update-check
+  hotfix. v0.22.0 (`0.22.0+31`): Coach cards with parameters (habit what-if, weight trend 30/90,
+  budget projection). v0.23.0 (`0.23.0+32`): Notes; update notifications (JobScheduler,
+  release feed) and in-app install; native Focus alarm groundwork. Next: Focus engine + screens (v0.24.0). Task files and owner questions live in `C:\dev\orbit-tasks\`.
 
 - Habit pause — **done**, shipped as v0.18.0 (`0.18.0+26`) via
   `ship/habit-pause` (merges `feat/habit-pause`): schema v7 adds nullable
@@ -144,7 +146,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.20.0`.
+- Last tag `v0.23.0`.
 
 ## Done
 

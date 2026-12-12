@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/money/paisa.dart';
+import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/time/week_start.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../providers/insights_providers.dart';
@@ -242,15 +244,16 @@ class _StatTile extends StatelessWidget {
 
 /// Consistency gauge (completion rate over the window) beside the weekday
 /// bars. Both cards stretch to the same height.
-class _ConsistencyAndBestDays extends StatelessWidget {
+class _ConsistencyAndBestDays extends ConsumerWidget {
   const _ConsistencyAndBestDays({required this.window});
 
   final InsightsWindow? window;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final space = context.orbitSpace;
     final pct = window?.completionPct;
+    final firstWeekday = ref.watch(weekStartWeekdayProvider);
 
     return IntrinsicHeight(
       child: Row(
@@ -264,7 +267,10 @@ class _ConsistencyAndBestDays extends StatelessWidget {
           ),
           SizedBox(width: space.space3),
           Expanded(
-            child: _BestDaysCard(rates: window?.weekdayRates ?? const []),
+            child: _BestDaysCard(
+              rates: window?.weekdayRates ?? const [],
+              firstWeekday: firstWeekday,
+            ),
           ),
         ],
       ),
@@ -364,14 +370,17 @@ class _GaugePainter extends CustomPainter {
       old.stroke != stroke;
 }
 
-/// Mon..Sun completion bars. The best weekday takes the text colour, the
-/// rest the nearest grey token; a bar is 0 when that weekday had nothing due.
+/// Weekday completion bars in Week starts order ([rates] arrives in that
+/// order). The best weekday takes the text colour, the rest the nearest grey
+/// token; a bar is 0 when that weekday had nothing due.
 class _BestDaysCard extends StatelessWidget {
-  const _BestDaysCard({required this.rates});
+  const _BestDaysCard({required this.rates, required this.firstWeekday});
 
   final List<double?> rates;
+  final int firstWeekday;
 
-  static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  /// Single letters indexed by `DateTime.weekday - 1` (Mon..Sun).
+  static const _weekdayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   @override
   Widget build(BuildContext context) {
@@ -386,6 +395,10 @@ class _BestDaysCard extends StatelessWidget {
     }
     final bestDay = best > 0 ? rates.indexOf(best) : -1;
     final barMax = space.space6 * 2 + space.space2;
+    final letters = [
+      for (final weekday in weekWeekdays(firstWeekday))
+        _weekdayLetters[weekday - 1],
+    ];
 
     return OrbitCard(
       child: Column(
@@ -423,7 +436,7 @@ class _BestDaysCard extends StatelessWidget {
                       ),
                       SizedBox(height: space.space2),
                       Text(
-                        _letters[day],
+                        letters[day],
                         style: text.small.copyWith(color: colors.muted),
                       ),
                     ],
@@ -722,9 +735,9 @@ Color _heatFill(OrbitColors colors, int? level) => switch (level) {
   _ => colors.done,
 };
 
-/// "Last 90 days" heatmap for the chosen chip: Mon-Sun rows, one column per
-/// week, oldest on the left. Blank cells sit outside the window or are
-/// unscheduled.
+/// "Last 90 days" heatmap for the chosen chip: Week starts..+6 rows, one
+/// column per week, oldest on the left. Blank cells sit outside the window
+/// or are unscheduled.
 class _HeatmapCard extends ConsumerWidget {
   const _HeatmapCard();
 
