@@ -1,0 +1,67 @@
+import 'package:flutter/material.dart';
+
+/// Orbit component-size tokens for the redesigned sheets.
+///
+/// These are raw logical-pixel sizes that no colour/spacing/radius/type
+/// token covers. `test/core/theme/orbit_sizes_test.dart` pins every value
+/// so a change has to be deliberate.
+abstract final class OrbitSizes {
+  /// Width of the bottom-sheet drag handle (40).
+  static const double sheetHandleWidth = 40;
+
+  /// Height of the bottom-sheet drag handle (4); its radius is half of this.
+  static const double sheetHandleHeight = 4;
+
+  /// Standard control and tap-target height: Flutter's minimum interactive
+  /// dimension (48). Also the height of standard sheet text fields.
+  static const double controlHeight = kMinInteractiveDimension;
+
+  /// Tall full-width controls: CTAs and the weight stepper (52).
+  static const double controlTall = 52;
+
+  /// Compact square controls: sheet close buttons, weekday cells and row
+  /// action buttons (44).
+  static const double controlCompact = 44;
+
+  /// Small square controls: weekly stepper buttons and the add-step row (40).
+  static const double controlSmall = 40;
+
+  /// Height of the recent-food chip strip (52).
+  static const double chipHeight = 52;
+
+  /// Meal segmented-control segment height (36).
+  static const double segmentHeight = 36;
+
+  /// Height of the large kcal number fields (64).
+  static const double bigFieldHeight = 64;
+
+  /// Width of the transaction amount field (180).
+  static const double amountFieldWidth = 180;
+
+  /// Width of the weekly-count number between its steppers (28).
+  static const double stepperValueWidth = 28;
+
+  /// Width of the label column in the pause sheet's date rows (56).
+  static const double rowLabelWidth = 56;
+
+  /// Padding around the habit-sheet loading spinner (32).
+  static const double loadingInset = 32;
+
+  /// Resting border width of sheet text fields and bordered rows (1.5).
+  static const double fieldBorder = 1.5;
+
+  /// Vertical content padding inside the habit-sheet text fields (14).
+  static const double fieldPaddingVertical = 14;
+
+  /// Hairline dividers and top borders (1).
+  static const double hairline = 1;
+
+  /// Small icon glyph size in sheet controls (16).
+  static const double iconSmall = 16;
+
+  /// Medium icon glyph size: sheet close buttons (18).
+  static const double iconMedium = 18;
+
+  /// Large icon glyph size: habit icon tiles (20).
+  static const double iconLarge = 20;
+}
