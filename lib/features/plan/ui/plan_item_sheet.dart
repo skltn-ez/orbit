@@ -63,7 +63,20 @@ class PlanItemSheet extends ConsumerStatefulWidget {
   }) {
     return showOrbitSheet<PlanSheetResult>(
       context,
-      builder: (_) => PlanItemSheet(day: day, item: item, event: event),
+      // Fixed height (owner, 12 Dec): the Plan header and day strip stay
+      // visible behind the sheet, and switching Weekly / One-off does not
+      // change its size; the form scrolls inside.
+      builder: (sheetContext) {
+        final media = MediaQuery.of(sheetContext);
+        final height = (media.size.height -
+                media.viewPadding.top -
+                OrbitSizes.planSheetTopGap)
+            .clamp(0.0, media.size.height);
+        return SizedBox(
+          height: height,
+          child: PlanItemSheet(day: day, item: item, event: event),
+        );
+      },
     );
   }
 
