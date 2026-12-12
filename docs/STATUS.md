@@ -5,11 +5,11 @@ Update this file at the end of every session. Newest state on top.
 ## Current phase & branch
 
 - Redesign (spec `docs/redesign/REDESIGN-SPEC.md`, mockups `docs/design/redesign/`) — phases
-  0-3 **done**, shipped as v0.19.0 (`0.19.0+27`): Orbit Dev debug app id, attribution guard,
-  schema v8 (tables unused until Notes/Focus), Mono theme + tokens, redesigned Today.
-  Phase 4a (Plan, Fuel, Wallet, Insights restyles) is in progress on
-  `feat/plan-restyle`, `feat/fuel-restyle`, `feat/wallet-restyle`, `feat/insights-restyle`;
-  phase 4b (sheets + habit detail) next, then v0.20.0. Task files and owner questions live
+  0-4 **done**. v0.19.0 (`0.19.0+27`): Orbit Dev debug app id, attribution guard, schema v8
+  (tables unused until Notes/Focus), Mono theme + tokens, redesigned Today. v0.20.0
+  (`0.20.0+28`): Plan, Fuel (+ weight history), Wallet and Insights restyles; every add/edit
+  sheet, habit sheet, Pause sheet and habit detail; Today Next up as a Mono card. Next: phase
+  5 (Settings hub, Appearance, Preferences) for v0.21.0. Task files and owner questions live
   in `C:\dev\orbit-tasks\` (outside the repo).
 
 - Habit pause — **done**, shipped as v0.18.0 (`0.18.0+26`) via
@@ -144,7 +144,7 @@ Update this file at the end of every session. Newest state on top.
   restore validates then safety-copies (last 3 in `documents/safety/`),
   swaps `orbit.sqlite`, reopens via provider invalidation (migrations
   run), rolls back on failure → `v0.8.0-backup`.
-- Last tag `v0.19.0`.
+- Last tag `v0.20.0`.
 
 ## Done
 
