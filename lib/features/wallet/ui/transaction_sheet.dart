@@ -341,13 +341,6 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
             ),
             SizedBox(height: space.space3),
 
-            // In-sheet keypad for the amount — hidden while the note has
-            // the system keyboard.
-            if (!_noteFocus.hasFocus) ...[
-              _CalcKeypad(onKey: _onCalcKey),
-              SizedBox(height: space.space3),
-            ],
-
             // Category chips.
             Text('Category', style: text.caption.copyWith(color: colors.text2)),
             SizedBox(height: space.space2),
@@ -468,6 +461,13 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
               Text(_error!, style: text.caption.copyWith(color: colors.alert)),
             ],
             SizedBox(height: space.space3),
+
+            // In-sheet keypad for the amount, directly above Save — hidden
+            // while the note has the system keyboard.
+            if (!_noteFocus.hasFocus) ...[
+              _CalcKeypad(onKey: _onCalcKey),
+              SizedBox(height: space.space3),
+            ],
 
             // Footer: divider, then the white CTA (Delete only when editing).
             Divider(

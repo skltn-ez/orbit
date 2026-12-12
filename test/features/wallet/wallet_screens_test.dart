@@ -110,7 +110,8 @@ void main() {
 
   /// Taps the in-sheet keypad for each character of [text]: digits and
   /// '.', operators '+', '-', '×', '÷' (ASCII '*', '/' also work) and
-  /// 'backspace' for ⌫.
+  /// 'backspace' for ⌫. The keypad sits at the bottom of the scrolling
+  /// sheet, so each key is scrolled into view first.
   Future<void> typeAmount(WidgetTester tester, String text) async {
     for (final ch in text.split('')) {
       final key = switch (ch) {
@@ -122,14 +123,20 @@ void main() {
         'backspace' => 'calc-back',
         _ => 'calc-$ch',
       };
-      await tester.tap(find.byKey(Key(key)));
+      final f = find.byKey(Key(key));
+      await tester.ensureVisible(f);
+      await tester.pump();
+      await tester.tap(f);
       await tester.pump();
     }
   }
 
   /// Long-press ⌫ clears the whole expression.
   Future<void> clearAmount(WidgetTester tester) async {
-    await tester.longPress(find.byKey(const Key('calc-back')));
+    final f = find.byKey(const Key('calc-back'));
+    await tester.ensureVisible(f);
+    await tester.pump();
+    await tester.longPress(f);
     await tester.pump();
   }
 
@@ -1330,6 +1337,8 @@ void main() {
 
       await typeAmount(tester, '500');
       await tester.pump();
+      await tester.ensureVisible(find.text('Switch to income'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Switch to income'));
       await tester.pumpAndSettle();
 
