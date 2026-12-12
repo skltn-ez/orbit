@@ -35,6 +35,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     required this.text2,
     required this.text3,
     required this.disabled,
+    required this.keypad,
     required this.accent,
     required this.onAccent,
     required this.done,
@@ -69,6 +70,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
         text2: palette.text2,
         text3: palette.text3,
         disabled: palette.disabled,
+        keypad: palette.keypad,
         accent: palette.accent,
         onAccent: palette.onAccent,
         done: done ?? palette.done,
@@ -144,6 +146,9 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
   /// Disabled controls and placeholder text.
   final Color disabled;
 
+  /// Calculator keypad operator keys (Wallet add-transaction sheet).
+  final Color keypad;
+
   /// Accent fill (FAB, selected segments, primary buttons).
   final Color accent;
 
@@ -187,6 +192,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     'text-2': Color(0xFFA1A1AA),
     'text-3': Color(0xFF8B8B93),
     'disabled': Color(0xFF52525B),
+    'keypad': Color(0xFF2E2E34),
     'on-block': Color(0xFF141416),
     'habit': Color(0xFFF4F4F5),
     'habit-mid': Color(0xFFA5A5A6),
@@ -237,6 +243,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
           other.text2 == text2 &&
           other.text3 == text3 &&
           other.disabled == disabled &&
+          other.keypad == keypad &&
           other.accent == accent &&
           other.onAccent == onAccent &&
           other.done == done &&
@@ -267,6 +274,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     text2,
     text3,
     disabled,
+    keypad,
     accent,
     onAccent,
     done,
@@ -298,6 +306,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
     Color? text2,
     Color? text3,
     Color? disabled,
+    Color? keypad,
     Color? accent,
     Color? onAccent,
     Color? done,
@@ -328,6 +337,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       text2: text2 ?? this.text2,
       text3: text3 ?? this.text3,
       disabled: disabled ?? this.disabled,
+      keypad: keypad ?? this.keypad,
       accent: accent ?? this.accent,
       onAccent: onAccent ?? this.onAccent,
       done: done ?? this.done,
@@ -361,6 +371,7 @@ class OrbitColors extends ThemeExtension<OrbitColors> {
       text2: Color.lerp(text2, other.text2, t)!,
       text3: Color.lerp(text3, other.text3, t)!,
       disabled: Color.lerp(disabled, other.disabled, t)!,
+      keypad: Color.lerp(keypad, other.keypad, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       done: Color.lerp(done, other.done, t)!,

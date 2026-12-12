@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/haptics.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
@@ -16,6 +19,7 @@ import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../../core/widgets/segmented_selector.dart';
+import '../amount_expr.dart';
 import '../data/wallet_repository.dart';
 import '../providers/wallet_providers.dart';
 import 'wallet_format.dart';
@@ -61,8 +65,9 @@ class TransactionSheet extends ConsumerStatefulWidget {
 }
 
 class _TransactionSheetState extends ConsumerState<TransactionSheet> {
-  final _amount = TextEditingController();
   final _note = TextEditingController();
+  final _noteFocus = FocusNode();
+  late final AmountExpr _expr;
   String _kind = 'expense';
   int? _categoryId;
   late String _day;
@@ -76,25 +81,22 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     final e = widget.existing;
     _day = e?.day ?? widget.day;
     _kind = e?.kind ?? widget.kind ?? 'expense';
+    _expr = e != null
+        ? AmountExpr.seedPaisa(e.amountPaisa)
+        : AmountExpr();
     if (e != null) {
       _kind = e.kind;
       _categoryId = e.categoryId;
-      // amountPaisa -> rupee text for the field (grouped like typing).
-      final rupees = e.amountPaisa ~/ 100;
-      final frac = e.amountPaisa % 100;
-      _amount.text = groupAmountText(
-        frac == 0
-            ? rupees.toString()
-            : '$rupees.${frac.toString().padLeft(2, '0')}',
-      );
       _note.text = e.note ?? '';
     }
+    // The in-sheet keypad hides while the note has the system keyboard.
+    _noteFocus.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
-    _amount.dispose();
     _note.dispose();
+    _noteFocus.dispose();
     super.dispose();
   }
 
@@ -119,9 +121,44 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     });
   }
 
+  /// One keypad press: update the expression and give the haptic tick.
+  void _onCalcKey(String key) {
+    setState(() {
+      if (key == 'clear') {
+        _expr.clear();
+      } else {
+        _expr.press(key);
+      }
+      _error = null;
+    });
+    unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
+  }
+
+  /// The big number's digits: the live result en-IN grouped, '0' when
+  /// there is nothing to evaluate. Sign sits before 'Rs' like formatPaisa.
+  String get _bigAmount {
+    final result = _expr.resultPaisa;
+    if (result == null) return 'Rs 0';
+    final digits = formatCalcPaisa(
+      result.abs(),
+      decimals: _expr.hasDecimal,
+    );
+    return '${result < 0 ? '-' : ''}Rs $digits';
+  }
+
+  /// "Save expense · Rs 690" — the amount is the live result only; the
+  /// sum text is never stored.
+  String get _saveLabel {
+    final kind = _kind == 'income' ? 'income' : 'expense';
+    final result = _expr.resultPaisa;
+    return result == null
+        ? 'Save $kind'
+        : 'Save $kind · ${formatPaisa(result)}';
+  }
+
   Future<void> _save() async {
-    final paisa = parsePaisa(_amount.text);
-    if (paisa == null) {
+    final paisa = _expr.resultPaisa;
+    if (paisa == null || !_expr.isValid) {
       setState(
         () => _error =
             'Enter an amount above Rs 0 (max 2 decimals, up to Rs 1 crore).',
@@ -269,47 +306,36 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
               ),
             SizedBox(height: space.space3),
 
-            // Big amount, centred: "Amount" label, "Rs" prefix, number.
+            // Big amount, centred: the live result (or the typed number),
+            // en-IN grouped. Invalid input shows in text3 and disables
+            // Save. With an operator the expression sits above it.
             Column(
               children: [
                 Text(
                   'Amount',
                   style: text.caption.copyWith(color: colors.text2),
                 ),
+                if (_expr.hasOperator) ...[
+                  SizedBox(height: space.space1),
+                  Text(
+                    _expr.exprText,
+                    key: const Key('txn-expr'),
+                    style: text.rowTitle.copyWith(color: colors.text3),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
                 SizedBox(height: space.space1),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      'Rs',
-                      style: text.sheetTitle.copyWith(color: colors.text2),
-                    ),
-                    SizedBox(width: space.space2),
-                    SizedBox(
-                      width: OrbitSizes.amountFieldWidth,
-                      child: TextField(
-                        key: const Key('txn-amount'),
-                        controller: _amount,
-                        textAlign: TextAlign.center,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        inputFormatters: [_AmountFormatter()],
-                        style: text.heroNumber.copyWith(color: colors.ink),
-                        decoration: InputDecoration(
-                          hintText: '0',
-                          hintStyle: text.heroNumber.copyWith(
-                            color: colors.text2,
-                          ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          counterText: '',
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  _bigAmount,
+                  key: const Key('txn-amount'),
+                  style: text.heroNumber.copyWith(
+                    color: _expr.isValid ? colors.ink : colors.text3,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -359,6 +385,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
             _field(
               key: const Key('txn-note'),
               controller: _note,
+              focusNode: _noteFocus,
               hint: 'e.g. Momo at Thamel',
               colors: colors,
               text: text,
@@ -435,6 +462,13 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
             ],
             SizedBox(height: space.space3),
 
+            // In-sheet keypad for the amount, directly above Save — hidden
+            // while the note has the system keyboard.
+            if (!_noteFocus.hasFocus) ...[
+              _CalcKeypad(onKey: _onCalcKey),
+              SizedBox(height: space.space3),
+            ],
+
             // Footer: divider, then the white CTA (Delete only when editing).
             Divider(
               height: OrbitSizes.hairline,
@@ -457,10 +491,14 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                 ],
                 Expanded(
                   child: _SheetButton(
-                    label: 'Save',
-                    background: colors.accent,
-                    foreground: colors.onAccent,
-                    onPressed: _save,
+                    label: _saveLabel,
+                    background: _expr.isValid
+                        ? colors.accent
+                        : colors.surface2,
+                    foreground: _expr.isValid
+                        ? colors.onAccent
+                        : colors.disabled,
+                    onPressed: _expr.isValid ? _save : null,
                   ),
                 ),
               ],
@@ -475,6 +513,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   Widget _field({
     Key? key,
     required TextEditingController controller,
+    FocusNode? focusNode,
     required String hint,
     required OrbitColors colors,
     required OrbitText text,
@@ -485,6 +524,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     return TextField(
       key: key,
       controller: controller,
+      focusNode: focusNode,
       inputFormatters: [
         if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
       ],
@@ -526,39 +566,100 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   }
 }
 
-/// Indian (lakh) grouping of a typed amount, as the user types:
-/// '125000' -> '1,25,000', '125000.5' -> '1,25,000.5'. Decimals are kept
-/// as typed. Commas are display-only: parsePaisa() strips them.
-String groupAmountText(String raw) {
-  final dot = raw.indexOf('.');
-  final head = dot == -1 ? raw : raw.substring(0, dot);
-  final tail = dot == -1 ? '' : raw.substring(dot);
-  final digits = head.replaceFirst(RegExp(r'^0+(?=\d)'), '');
-  final buffer = StringBuffer();
-  for (var i = 0; i < digits.length; i++) {
-    final fromEnd = digits.length - i;
-    if (i > 0 && fromEnd >= 3 && (fromEnd - 3) % 2 == 0) buffer.write(',');
-    buffer.write(digits[i]);
-  }
-  return '$buffer$tail';
-}
+/// The 4x4 calculator keypad under the amount: digits on `surface`,
+/// operators on `keypad`, 46px keys at card radius.
+class _CalcKeypad extends StatelessWidget {
+  const _CalcKeypad({required this.onKey});
 
-/// Keeps the amount field to digits, one dot and at most 2 decimals, and
-/// groups the integer part live. Anything else is rejected.
-class _AmountFormatter extends TextInputFormatter {
-  static final _shape = RegExp(r'^\d*\.?\d{0,2}$');
+  /// Receives the key to feed to [AmountExpr.press] ('clear' wipes it).
+  final void Function(String key) onKey;
+
+  static const _rows = [
+    ['7', '8', '9', '÷'],
+    ['4', '5', '6', '×'],
+    ['1', '2', '3', '−'],
+    ['.', '0', '⌫', '+'],
+  ];
 
   @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final raw = newValue.text.replaceAll(',', '');
-    if (!_shape.hasMatch(raw)) return oldValue;
-    final text = groupAmountText(raw);
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
+  Widget build(BuildContext context) {
+    final space = context.orbitSpace;
+    return Column(
+      spacing: space.space2,
+      children: [
+        for (final row in _rows)
+          Row(
+            spacing: space.space2,
+            children: [
+              for (final key in row)
+                Expanded(child: _CalcKey(label: key, onKey: onKey)),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _CalcKey extends StatelessWidget {
+  const _CalcKey({required this.label, required this.onKey});
+
+  final String label;
+  final void Function(String key) onKey;
+
+  static const _operators = {'÷', '×', '−', '+'};
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final radius = context.orbitRadius;
+
+    final isOperator = _operators.contains(label);
+    final isBack = label == '⌫';
+    final (press, semanticsLabel, keyName) = switch (label) {
+      '÷' => ('÷', 'divide', 'calc-div'),
+      '×' => ('×', 'times', 'calc-mul'),
+      '−' => ('−', 'minus', 'calc-sub'),
+      '+' => ('+', 'plus', 'calc-add'),
+      '.' => ('.', 'point', 'calc-dot'),
+      '⌫' => ('backspace', 'delete', 'calc-back'),
+      _ => (label, label, 'calc-$label'),
+    };
+
+    Widget visual;
+    if (isBack) {
+      visual = Icon(
+        LucideIcons.delete,
+        size: OrbitSizes.iconMedium,
+        color: colors.ink,
+      );
+    } else {
+      visual = Text(
+        label,
+        style: text.bodyStrong.copyWith(color: colors.ink),
+      );
+    }
+
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      onTap: () => onKey(press),
+      child: Material(
+        key: Key(keyName),
+        color: isOperator ? colors.keypad : colors.surface,
+        shape: orbitShape(radius.card),
+        child: InkWell(
+          onTap: () => onKey(press),
+          onLongPress: isBack ? () => onKey('clear') : null,
+          customBorder: orbitShape(radius.card),
+          child: SizedBox(
+            height: OrbitSizes.keypadKey,
+            child: Center(
+              child: ExcludeSemantics(child: visual),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -628,7 +729,7 @@ class _SheetButton extends StatelessWidget {
   final String label;
   final Color background;
   final Color foreground;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
