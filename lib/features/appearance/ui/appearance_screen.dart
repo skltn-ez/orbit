@@ -4,7 +4,9 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_palette.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/dash_strip.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../providers/appearance_providers.dart';
@@ -73,6 +75,8 @@ class AppearanceScreen extends ConsumerWidget {
             vertical: space.space4,
           ),
           children: [
+            const _LivePreview(),
+            SizedBox(height: space.space5),
             Text(
               'Colour theme',
               style: text.label.copyWith(color: colors.muted),
@@ -158,6 +162,99 @@ class AppearanceScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Mini Today drawn with the theme in effect: a surface card with a habit
+/// block (sun tile, title, dash strip) and the done tick disc. Reads the app
+/// theme, so it changes with every pick (theme, done colour, corners).
+class _LivePreview extends StatelessWidget {
+  const _LivePreview();
+
+  /// Fixed demo pattern from the Appearance mock.
+  static const List<DashState> _states = [
+    DashState.done,
+    DashState.done,
+    DashState.empty,
+    DashState.done,
+    DashState.partial,
+    DashState.done,
+    DashState.done,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.orbitColors;
+    final text = context.orbitText;
+    final space = context.orbitSpace;
+    final radius = context.orbitRadius;
+
+    return OrbitCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Preview',
+            style: text.labelS.copyWith(color: colors.text2),
+          ),
+          SizedBox(height: space.space3),
+          Container(
+            padding: EdgeInsets.all(space.space3),
+            decoration: ShapeDecoration(
+              color: colors.surface2,
+              shape: orbitShape(radius.card),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: OrbitSizes.controlCompact,
+                  height: OrbitSizes.controlCompact,
+                  alignment: Alignment.center,
+                  decoration: ShapeDecoration(
+                    color: colors.surface,
+                    shape: orbitShape(radius.iconTile),
+                  ),
+                  child: Icon(
+                    LucideIcons.sun,
+                    color: colors.ink,
+                    size: OrbitSizes.iconLarge,
+                  ),
+                ),
+                SizedBox(width: space.space3),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Morning Run',
+                        style: text.rowTitle.copyWith(color: colors.ink),
+                      ),
+                      SizedBox(height: space.space2),
+                      const DashStrip(states: _states, todayIndex: -1),
+                    ],
+                  ),
+                ),
+                SizedBox(width: space.space3),
+                Container(
+                  width: OrbitSizes.controlCompact,
+                  height: OrbitSizes.controlCompact,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: colors.done,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    LucideIcons.check,
+                    color: colors.onAccent,
+                    size: OrbitSizes.iconLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
