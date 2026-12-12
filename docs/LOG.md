@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-12 — Orchestrator — ship/v0.27.3
+
+- Task: ship v0.27.3 — calendar sync: weekly plans visible, skip reasons, direction setting
+- Changed: pubspec 0.27.3+39, kAppVersion 0.27.3, update-test fixtures, STATUS, LOG.
+- Commits: this ship commit (ship.sh).
+- Checks: analyze ✅ · tests 1325 passed, 1 skipped · build ✅ (scripts/check.ps1) · installed — (GitHub prerelease only)
+- Notes / assumptions / left undone: none.
+
 ## 2026-12-12 — Orchestrator — ship/v0.27.2
 
 - Task: ship v0.27.2 — wallet sheet matches the mockup, compact date list, archived category in edit
