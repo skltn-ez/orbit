@@ -142,7 +142,7 @@ void main() {
     await tapTick(tester, id);
     expect(find.text('Save'), findsOneWidget);
 
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.byKey(const Key('log-sheet-close')));
     await tester.pumpAndSettle();
     await disposeApp(tester);
   });
