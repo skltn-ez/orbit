@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -26,6 +27,8 @@ void main() {
 
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
@@ -35,6 +38,10 @@ void main() {
     plan = container.read(planRepositoryProvider);
     addTearDown(container.dispose);
   });
+  tearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null),
+  );
 
   /// [at] moves the fixed clock (default: [fixedInstant]).
   List<Override> overrides([DateTime? at]) => [
@@ -908,6 +915,30 @@ void main() {
   });
 
   group('day strip and month calendar', () {
+    List<MethodCall> mockHaptics() {
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            calls.add(call);
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return calls;
+    }
+
+    Future<void> tapSelectionControls(WidgetTester tester) async {
+      await tapStripDay(tester, '2026-03-12');
+      await tester.tap(find.byKey(const Key('plan-month')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-cal-prev')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('plan-cal-day-2026-02-01')));
+      await tester.pumpAndSettle();
+    }
+
     /// The strip viewport is 860 px wide (900 - 2 x 20 padding), so a
     /// centred chip sits at screen x = 450.
     void expectStripCentred(WidgetTester tester, String day) {
@@ -936,6 +967,39 @@ void main() {
     String calTitle(WidgetTester tester) => tester
         .widget<Text>(find.byKey(const Key('plan-cal-title')))
         .data!;
+
+    testWidgets('day, month and calendar selections fire haptics', (
+      tester,
+    ) async {
+      final calls = mockHaptics();
+      await pumpPlan(tester);
+      await tapSelectionControls(tester);
+
+      expect(
+        calls.where((call) => call.method == 'HapticFeedback.vibrate'),
+        hasLength(3),
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('Haptics Off silences day, month and date selections', (
+      tester,
+    ) async {
+      final calls = mockHaptics();
+      await db
+          .into(db.appSettings)
+          .insert(
+            AppSettingsCompanion.insert(key: prefsHapticsKey, value: '0'),
+          );
+      await pumpPlan(tester);
+      await tapSelectionControls(tester);
+
+      expect(
+        calls.where((call) => call.method == 'HapticFeedback.vibrate'),
+        isEmpty,
+      );
+      await disposeApp(tester);
+    });
 
     testWidgets('busy dots follow the items on each day', (tester) async {
       await plan.addEvent(

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/haptics.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
@@ -205,6 +209,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
   /// Save pill: persist, snackbar "Note saved", pop.
   Future<void> _onSave() async {
     if (_saving) return;
+    await orbitHaptic(ref, HapticFeedback.selectionClick);
     setState(() => _saving = true);
     bool saved;
     try {
@@ -485,7 +490,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
                       label: 'Pin note',
                       filled: true,
                       iconColor: _pinned ? colors.ink : colors.text3,
-                      onTap: () => setState(() => _pinned = !_pinned),
+                      onTap: () {
+                        unawaited(
+                          orbitHaptic(ref, HapticFeedback.selectionClick),
+                        );
+                        setState(() => _pinned = !_pinned);
+                      },
                     ),
                     SizedBox(width: space.space2),
                     _SavePill(onTap: _onSave, saving: _saving),
@@ -595,7 +605,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
       children: [
         _ChecklistToggle(
           checked: line.checked,
-          onTap: () => setState(() => line.checked = !line.checked),
+          onTap: () {
+            unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
+            setState(() => line.checked = !line.checked);
+          },
         ),
         SizedBox(width: space.space2),
         Expanded(child: field),

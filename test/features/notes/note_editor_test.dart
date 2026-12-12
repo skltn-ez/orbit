@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import 'package:orbit/app/orbit_app.dart';
 import 'package:orbit/app/router.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/notes/ui/note_editor_screen.dart';
 import '../../helpers/orbit_test_harness.dart';
@@ -25,7 +27,13 @@ void main() {
 
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
   });
+  tearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null),
+  );
 
   Future<void> disposeApp(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -110,6 +118,36 @@ void main() {
 
   Future<List<Note>> allNotes() => db.select(db.notes).get();
 
+  List<MethodCall> mockHaptics() {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          calls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    return calls;
+  }
+
+  Future<void> tapNoteHapticControls(
+    GoRouter router,
+    WidgetTester tester,
+  ) async {
+    await openNew(router, tester);
+    await tester.enterText(find.byKey(const Key('note-title')), 'Haptic test');
+    await tester.tap(find.byKey(const Key('note-pin')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-add-item')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(LucideIcons.square));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('note-save')));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('new note -> type -> back autosaves', (tester) async {
     final router = await pumpApp(tester);
     await openNew(router, tester);
@@ -154,6 +192,33 @@ void main() {
 
     expect(find.text('Note saved'), findsOneWidget);
     expect((await allNotes()).single.title, 'Saved');
+    await disposeApp(tester);
+  });
+
+  testWidgets('pin, checkbox and Save fire selection haptics', (tester) async {
+    final calls = mockHaptics();
+    final router = await pumpApp(tester);
+    await tapNoteHapticControls(router, tester);
+
+    expect(
+      calls.where((call) => call.method == 'HapticFeedback.vibrate'),
+      hasLength(3),
+    );
+    await disposeApp(tester);
+  });
+
+  testWidgets('Haptics Off silences pin, checkbox and Save', (tester) async {
+    final calls = mockHaptics();
+    await db
+        .into(db.appSettings)
+        .insert(AppSettingsCompanion.insert(key: prefsHapticsKey, value: '0'));
+    final router = await pumpApp(tester);
+    await tapNoteHapticControls(router, tester);
+
+    expect(
+      calls.where((call) => call.method == 'HapticFeedback.vibrate'),
+      isEmpty,
+    );
     await disposeApp(tester);
   });
 

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/alarm/focus_alarm.dart';
 import '../../../core/db/app_database.dart' show Habit;
+import '../../../core/haptics.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
@@ -162,7 +164,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {});
-      unawaited(_syncIfNeeded());
+      unawaited(_syncIfNeeded(hapticWhenComplete: true));
     });
   }
 
@@ -171,11 +173,14 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     _ticker = null;
   }
 
-  Future<void> _syncIfNeeded() async {
+  Future<void> _syncIfNeeded({bool hapticWhenComplete = false}) async {
     if (_syncing) return;
     final session = ref.read(activeFocusSessionProvider).value;
     if (session == null || session.pausedAt != null) return;
     if (!ref.read(focusEngineProvider).isBlockComplete(session)) return;
+    if (hapticWhenComplete) {
+      unawaited(orbitHaptic(ref, HapticFeedback.heavyImpact));
+    }
     _syncing = true;
     try {
       await ref.read(focusControllerProvider).sync();
@@ -508,6 +513,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       selectedIndex: _mode.index,
       accentColor: colors.accent,
       onSelected: (index) {
+        unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
         setState(() => _mode = FocusMode.values[index]);
       },
     );
@@ -525,7 +531,10 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         child: GestureDetector(
           key: Key('focus-preset-$minutes'),
           behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _plannedMin = minutes),
+          onTap: () {
+            unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
+            setState(() => _plannedMin = minutes);
+          },
           child: Container(
             height: 40,
             alignment: Alignment.center,
@@ -854,6 +863,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   // ---------------------------------------------------------------------
 
   Future<void> _start() async {
+    await orbitHaptic(ref, HapticFeedback.mediumImpact);
     await _askPermissionOnce();
     await ref
         .read(focusControllerProvider)
@@ -865,10 +875,12 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   }
 
   Future<void> _pause() async {
+    await orbitHaptic(ref, HapticFeedback.mediumImpact);
     await ref.read(focusControllerProvider).pause();
   }
 
   Future<void> _resume() async {
+    await orbitHaptic(ref, HapticFeedback.mediumImpact);
     await ref.read(focusControllerProvider).resume();
   }
 
@@ -910,6 +922,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       if (confirmed != true) return;
     }
 
+    await orbitHaptic(ref, HapticFeedback.mediumImpact);
     await ref.read(focusControllerProvider).stop();
   }
 

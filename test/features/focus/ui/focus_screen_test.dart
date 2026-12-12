@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/alarm/focus_alarm.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/core/db/providers.dart';
+import 'package:orbit/core/prefs/prefs_repository.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/focus/domain/focus_engine.dart';
@@ -27,7 +29,13 @@ void main() {
     db = AppDatabase.test(NativeDatabase.memory());
     now = DateTime.utc(2026, 3, 11, 2, 15);
     alarm = FakeFocusAlarm();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
   });
+  tearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null),
+  );
 
   Future<void> disposeFocus(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -89,6 +97,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  List<MethodCall> mockHaptics() {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          calls.add(call);
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    return calls;
+  }
+
   Future<void> tick(WidgetTester tester, Duration elapsed) async {
     now = now.add(elapsed);
     await tester.pump(elapsed);
@@ -136,6 +158,87 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Start session · 25 min'), findsOneWidget);
 
+    await disposeFocus(tester);
+  });
+
+  testWidgets('focus selections and controls use the expected haptics', (
+    tester,
+  ) async {
+    final calls = mockHaptics();
+    await pumpFocus(tester);
+
+    await tester.tap(find.text('Timer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('focus-preset-45')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('focus-start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('focus-pause')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('focus-pause')));
+    await tester.pumpAndSettle();
+    await tick(tester, const Duration(minutes: 2));
+    await tester.tap(find.byKey(const Key('focus-stop')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+
+    final haptics = calls
+        .where((call) => call.method == 'HapticFeedback.vibrate')
+        .map((call) => call.arguments as String)
+        .toList();
+    expect(
+      haptics.where((type) => type == 'HapticFeedbackType.selectionClick'),
+      hasLength(2),
+    );
+    expect(
+      haptics.where((type) => type == 'HapticFeedbackType.mediumImpact'),
+      hasLength(4),
+    );
+
+    await disposeFocus(tester);
+  });
+
+  testWidgets('Haptics Off silences Focus Start and block completion', (
+    tester,
+  ) async {
+    final calls = mockHaptics();
+    await db
+        .into(db.appSettings)
+        .insert(AppSettingsCompanion.insert(key: prefsHapticsKey, value: '0'));
+    await pumpFocus(tester);
+
+    await tester.tap(find.byKey(const Key('focus-start')));
+    await tester.pumpAndSettle();
+    now = now.add(const Duration(minutes: 25));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(
+      calls.where((call) => call.method == 'HapticFeedback.vibrate'),
+      isEmpty,
+    );
+    await disposeFocus(tester);
+  });
+
+  testWidgets('a completed focus block uses a heavy impact', (tester) async {
+    final calls = mockHaptics();
+    await pumpFocus(tester);
+    await startSession(tester);
+
+    now = now.add(const Duration(minutes: 25));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(
+      calls
+          .where((call) => call.method == 'HapticFeedback.vibrate')
+          .where(
+            (call) =>
+                call.arguments == 'HapticFeedbackType.heavyImpact',
+          ),
+      hasLength(1),
+    );
     await disposeFocus(tester);
   });
 

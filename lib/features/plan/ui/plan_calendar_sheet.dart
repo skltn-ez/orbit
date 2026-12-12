@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/haptics.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/theme/orbit_sizes.dart';
@@ -52,7 +56,13 @@ class _PlanCalendarSheetState extends ConsumerState<PlanCalendarSheet> {
   String? _picked;
 
   void _shiftMonth(int delta) {
+    unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
     setState(() => _month = planShiftMonthKey(_month, delta));
+  }
+
+  void _pickDate(String day) {
+    unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
+    setState(() => _picked = day);
   }
 
   @override
@@ -151,9 +161,7 @@ class _PlanCalendarSheetState extends ConsumerState<PlanCalendarSheet> {
                               .isNotEmpty,
                       onTap: cells[row * 7 + col] == null
                           ? null
-                          : () => setState(
-                              () => _picked = cells[row * 7 + col],
-                            ),
+                          : () => _pickDate(cells[row * 7 + col]!),
                     ),
                   ),
               ],
