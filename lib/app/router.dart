@@ -15,6 +15,7 @@ import '../features/insights/ui/insights_screen.dart';
 import '../features/appearance/ui/appearance_screen.dart';
 import '../features/plan/ui/plan_screen.dart';
 import '../features/settings/ui/about_screen.dart';
+import '../features/settings/ui/preferences_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/today/ui/today_screen.dart';
 import '../features/wallet/ui/wallet_manage_screen.dart';
@@ -168,6 +169,14 @@ GoRouter buildOrbitRouter() => GoRouter(
         key: state.pageKey,
         name: state.name,
         child: const AppearanceScreen(),
+      ),
+    ),
+    GoRoute(
+      path: '/settings/preferences',
+      pageBuilder: (context, state) => orbitPage(
+        key: state.pageKey,
+        name: state.name,
+        child: const PreferencesScreen(),
       ),
     ),
     GoRoute(
