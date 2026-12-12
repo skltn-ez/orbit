@@ -2,20 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../profile/data/profile_repository.dart';
-
-/// Close button size, same as the Log food and Log weight sheets.
-const double _closeSize = 44;
-
-/// Handle bar: 40x4, centred under the sheet edge (no token exists).
-const double _handleWidth = 40;
-const double _handleHeight = 4;
-
-/// kcal input height and CTA height from the Log food values file.
-const double _fieldHeight = 64;
-const double _ctaHeight = 52;
 
 /// Bottom sheet for setting/clearing the daily calorie target.
 ///
@@ -94,11 +84,13 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
           child: Padding(
             padding: EdgeInsets.only(top: space.space3, bottom: space.space2),
             child: Container(
-              width: _handleWidth,
-              height: _handleHeight,
+              width: OrbitSizes.sheetHandleWidth,
+              height: OrbitSizes.sheetHandleHeight,
               decoration: BoxDecoration(
                 color: colors.line,
-                borderRadius: BorderRadius.circular(_handleHeight / 2),
+                borderRadius: BorderRadius.circular(
+                  OrbitSizes.sheetHandleHeight / 2,
+                ),
               ),
             ),
           ),
@@ -123,12 +115,16 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
                 color: colors.surface2,
                 shape: orbitShape(radius.segTrack),
                 child: SizedBox(
-                  width: _closeSize,
-                  height: _closeSize,
+                  width: OrbitSizes.controlCompact,
+                  height: OrbitSizes.controlCompact,
                   child: IconButton(
                     tooltip: 'Close',
                     padding: EdgeInsets.zero,
-                    icon: Icon(Icons.close, size: 18, color: colors.ink),
+                    icon: Icon(
+                      Icons.close,
+                      size: OrbitSizes.iconMedium,
+                      color: colors.ink,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
@@ -153,7 +149,7 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
                 ),
                 SizedBox(height: space.space2),
                 SizedBox(
-                  height: _fieldHeight,
+                  height: OrbitSizes.bigFieldHeight,
                   child: TextField(
                     key: const Key('kcal-target'),
                     controller: _controller,
@@ -176,15 +172,24 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(radius.card),
-                        borderSide: BorderSide(color: colors.line, width: 1.5),
+                        borderSide: BorderSide(
+                          color: colors.line,
+                          width: OrbitSizes.fieldBorder,
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(radius.card),
-                        borderSide: BorderSide(color: colors.line, width: 1.5),
+                        borderSide: BorderSide(
+                          color: colors.line,
+                          width: OrbitSizes.fieldBorder,
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(radius.card),
-                        borderSide: BorderSide(color: colors.text2, width: 1.5),
+                        borderSide: BorderSide(
+                          color: colors.text2,
+                          width: OrbitSizes.fieldBorder,
+                        ),
                       ),
                     ),
                     onSubmitted: (_) => _save(),
@@ -220,7 +225,7 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
               onTap: _save,
               child: SizedBox(
                 width: double.infinity,
-                height: _ctaHeight,
+                height: OrbitSizes.controlTall,
                 child: Center(
                   child: Text(
                     'Save',

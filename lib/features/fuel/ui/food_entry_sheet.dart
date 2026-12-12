@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_sheet.dart';
@@ -16,18 +17,6 @@ const _meals = ['breakfast', 'lunch', 'snack', 'dinner'];
 
 /// Meal preselected when the sheet opens without one (values file: Dinner).
 const _defaultMeal = 'dinner';
-
-/// Handle bar: 40x4, centred under the sheet edge (no token exists).
-const double _handleWidth = 40;
-const double _handleHeight = 4;
-
-/// Close button and recent chip sizes from the Log food values file.
-const double _closeSize = 44;
-const double _chipHeight = 52;
-const double _fieldHeight = 48;
-const double _kcalFieldHeight = 64;
-const double _segmentHeight = 36;
-const double _ctaHeight = 52;
 
 String _mealLabel(String meal) => meal[0].toUpperCase() + meal.substring(1);
 
@@ -192,11 +181,13 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
           child: Padding(
             padding: EdgeInsets.only(top: space.space3, bottom: space.space2),
             child: Container(
-              width: _handleWidth,
-              height: _handleHeight,
+              width: OrbitSizes.sheetHandleWidth,
+              height: OrbitSizes.sheetHandleHeight,
               decoration: BoxDecoration(
                 color: colors.line,
-                borderRadius: BorderRadius.circular(_handleHeight / 2),
+                borderRadius: BorderRadius.circular(
+                  OrbitSizes.sheetHandleHeight / 2,
+                ),
               ),
             ),
           ),
@@ -221,12 +212,16 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                 color: colors.surface2,
                 shape: orbitShape(radius.segTrack),
                 child: SizedBox(
-                  width: _closeSize,
-                  height: _closeSize,
+                  width: OrbitSizes.controlCompact,
+                  height: OrbitSizes.controlCompact,
                   child: IconButton(
                     tooltip: 'Close',
                     padding: EdgeInsets.zero,
-                    icon: Icon(Icons.close, size: 18, color: colors.ink),
+                    icon: Icon(
+                      Icons.close,
+                      size: OrbitSizes.iconMedium,
+                      color: colors.ink,
+                    ),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
@@ -258,7 +253,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                         _SectionLabel(label: 'Recent'),
                         SizedBox(height: space.space2),
                         SizedBox(
-                          height: _chipHeight,
+                          height: OrbitSizes.chipHeight,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: recent.length,
@@ -285,7 +280,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                   colors: colors,
                   text: text,
                   radius: radius,
-                  height: _fieldHeight,
+                  height: OrbitSizes.controlHeight,
                 ),
                 SizedBox(height: space.space4),
 
@@ -322,7 +317,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                   colors: colors,
                   text: text,
                   radius: radius,
-                  height: _kcalFieldHeight,
+                  height: OrbitSizes.bigFieldHeight,
                   number: true,
                   bigNumber: true,
                   suffix: 'kcal',
@@ -343,7 +338,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                           _macrosOpen
                               ? Icons.keyboard_arrow_up
                               : Icons.keyboard_arrow_down,
-                          size: 18,
+                          size: OrbitSizes.iconMedium,
                           color: colors.text3,
                         ),
                       ],
@@ -362,7 +357,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                           colors: colors,
                           text: text,
                           radius: radius,
-                          height: _fieldHeight,
+                          height: OrbitSizes.controlHeight,
                           number: true,
                           suffix: 'g',
                         ),
@@ -376,7 +371,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                           colors: colors,
                           text: text,
                           radius: radius,
-                          height: _fieldHeight,
+                          height: OrbitSizes.controlHeight,
                           number: true,
                           suffix: 'g',
                         ),
@@ -390,7 +385,7 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
                           colors: colors,
                           text: text,
                           radius: radius,
-                          height: _fieldHeight,
+                          height: OrbitSizes.controlHeight,
                           number: true,
                           suffix: 'g',
                         ),
@@ -486,15 +481,24 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(radius.card),
-            borderSide: BorderSide(color: colors.line, width: 1.5),
+            borderSide: BorderSide(
+              color: colors.line,
+              width: OrbitSizes.fieldBorder,
+            ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(radius.card),
-            borderSide: BorderSide(color: colors.line, width: 1.5),
+            borderSide: BorderSide(
+              color: colors.line,
+              width: OrbitSizes.fieldBorder,
+            ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(radius.card),
-            borderSide: BorderSide(color: colors.text2, width: 1.5),
+            borderSide: BorderSide(
+              color: colors.text2,
+              width: OrbitSizes.fieldBorder,
+            ),
           ),
         ),
       ),
@@ -536,7 +540,7 @@ class _RecentChip extends StatelessWidget {
       color: colors.surface,
       shape: orbitShape(
         radius.card,
-        side: BorderSide(color: colors.line, width: 1.5),
+        side: BorderSide(color: colors.line, width: OrbitSizes.fieldBorder),
       ),
       child: InkWell(
         customBorder: orbitShape(radius.card),
@@ -588,7 +592,7 @@ class _MealSegment extends StatelessWidget {
           customBorder: orbitShape(radius.segment),
           onTap: onTap,
           child: SizedBox(
-            height: _segmentHeight,
+            height: OrbitSizes.segmentHeight,
             child: Center(
               child: Text(
                 label,
@@ -625,7 +629,7 @@ class _CtaButton extends StatelessWidget {
         onTap: onPressed,
         child: SizedBox(
           width: double.infinity,
-          height: _ctaHeight,
+          height: OrbitSizes.controlTall,
           child: Center(
             child: Text(
               label,
