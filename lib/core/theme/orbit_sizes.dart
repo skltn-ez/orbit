@@ -158,4 +158,15 @@ abstract final class OrbitSizes {
   /// (15) — together with the 18px line they make the 48dp tap target.
   static const double quoteRuleHeight = 18;
   static const double quotePadV = 15;
+
+  /// Log-sheet count slider: track height (8).
+  static const double sliderTrackHeight = 8;
+
+  /// Log-sheet count slider: thumb diameter (28); the hit area is
+  /// [controlHeight] (48).
+  static const double sliderThumb = 28;
+
+  /// Log-sheet count slider: target notch, 3 x 18.
+  static const double sliderNotchWidth = 3;
+  static const double sliderNotchHeight = 18;
 }

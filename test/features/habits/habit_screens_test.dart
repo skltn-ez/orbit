@@ -93,9 +93,7 @@ void main() {
     (w) => w is TextField && w.decoration?.hintText == 'e.g. Morning run',
   );
 
-  Finder targetField() => find.byWidgetPredicate(
-    (w) => w is TextField && w.decoration?.hintText == 'e.g. 8',
-  );
+  Finder targetValue() => find.byKey(const Key('habit-target-value'));
 
   Finder saveCta() => find.byKey(const Key('habit-save'));
 
@@ -243,10 +241,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('glyph-tab-emoji')));
       await tester.pump();
-      await tester.enterText(
-        find.byKey(const Key('glyph-type-emoji')),
-        '🍎',
-      );
+      await tester.enterText(find.byKey(const Key('glyph-type-emoji')), '🍎');
       await tester.pump();
 
       await scrollTo(tester, nameField());
@@ -265,8 +260,10 @@ void main() {
       await pumpApp(tester);
       await openAddForm(tester);
       expect(find.text('Done by Focus'), findsOneWidget);
-      expect(find.text('Ticks itself after 25 min of Focus on it'),
-          findsOneWidget);
+      expect(
+        find.text('Ticks itself after 25 min of Focus on it'),
+        findsOneWidget,
+      );
       // The minutes stepper only appears while the toggle is On.
       expect(find.byKey(const Key('focus-minutes-plus')), findsNothing);
 
@@ -371,24 +368,17 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('form validation: count needs a target, days required', (
-      tester,
-    ) async {
+    testWidgets('form validation: name and days required', (tester) async {
       await pumpApp(tester);
       await openAddForm(tester);
 
-      // Switch Type to Count.
+      // Switch Type to Count: the target stepper always holds a valid
+      // value, so only the name gates Save.
       await scrollTo(tester, find.text('Count'));
       await tester.tap(find.text('Count'));
       await tester.pump();
       await scrollTo(tester, nameField());
       await tester.enterText(nameField(), 'Water');
-      await tester.pump();
-      // Target missing -> still disabled.
-      expect(saveEnabled(tester), isFalse);
-
-      await scrollTo(tester, targetField());
-      await tester.enterText(targetField(), '8');
       await tester.pump();
       expect(saveEnabled(tester), isTrue);
 
@@ -399,6 +389,62 @@ void main() {
         await tester.pump();
       }
       expect(saveEnabled(tester), isFalse);
+      await disposeApp(tester);
+    });
+
+    testWidgets('target stepper clamps count 1..999 and duration 5..600', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openAddForm(tester);
+
+      String targetText() => tester.widget<Text>(targetValue()).data ?? '';
+
+      await scrollTo(tester, find.text('Count'));
+      await tester.tap(find.text('Count'));
+      await tester.pump();
+      expect(targetText(), '10');
+
+      // Down to the floor: 10 -> 1, then it sticks.
+      for (var i = 0; i < 12; i++) {
+        await scrollTo(tester, find.byKey(const Key('habit-target-minus')));
+        await tester.tap(find.byKey(const Key('habit-target-minus')));
+        await tester.pump();
+      }
+      expect(targetText(), '1');
+
+      // Switching to Duration re-clamps into 5..600 step 5: 1 -> 5.
+      await scrollTo(tester, find.text('Duration'));
+      await tester.tap(find.text('Duration'));
+      await tester.pump();
+      expect(targetText(), '5');
+      await scrollTo(tester, find.byKey(const Key('habit-target-minus')));
+      await tester.tap(find.byKey(const Key('habit-target-minus')));
+      await tester.pump();
+      expect(targetText(), '5');
+
+      // One tap is one duration step (5 min).
+      await tester.tap(find.byKey(const Key('habit-target-plus')));
+      await tester.pump();
+      expect(targetText(), '10');
+      await disposeApp(tester);
+    });
+
+    testWidgets('target stepper clamps at 999 in edit mode', (tester) async {
+      await seedHabit(name: 'Big', kind: 'count', target: 999);
+      await pumpApp(tester);
+
+      await scrollClearOfChrome(tester);
+      await tester.tap(find.text('Manage'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(LucideIcons.pencil).first);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Text>(targetValue()).data, '999');
+      await scrollTo(tester, find.byKey(const Key('habit-target-plus')));
+      await tester.tap(find.byKey(const Key('habit-target-plus')));
+      await tester.pump();
+      expect(tester.widget<Text>(targetValue()).data, '999');
       await disposeApp(tester);
     });
 
@@ -486,8 +532,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // The stored 20 min shows in the helper and the stepper is visible.
-      expect(find.text('Ticks itself after 20 min of Focus on it'),
-          findsOneWidget);
+      expect(
+        find.text('Ticks itself after 20 min of Focus on it'),
+        findsOneWidget,
+      );
       expect(find.text('20 min'), findsOneWidget);
 
       await scrollTo(tester, find.byKey(const Key('habit-focus-off')));
@@ -613,7 +661,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('count habit: tick opens sheet, exact value saved', (
+    testWidgets('count habit: tick opens sheet, slider value saved', (
       tester,
     ) async {
       final id = await seedHabit(
@@ -626,7 +674,8 @@ void main() {
 
       expect(find.text('Water'), findsOneWidget);
       await tapHabitAction(tester, id);
-      await tester.enterText(find.byType(TextField).last, '1');
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.byKey(const Key('log-chip-+1')));
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -637,7 +686,10 @@ void main() {
 
       await tapHabitAction(tester, id);
       expect(find.text('Save'), findsOneWidget);
-      await tester.enterText(find.byType(TextField).last, '10');
+      // The sheet reopens on the stored 1: step back to 0, then +10.
+      await tester.tap(find.byKey(const Key('log-minus')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('log-chip-+10')));
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -649,7 +701,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('duration habit: tap opens sheet, enter minutes', (
+    testWidgets('duration habit: tap opens sheet, chips set minutes', (
       tester,
     ) async {
       final id = await seedHabit(
@@ -661,9 +713,12 @@ void main() {
       await pumpApp(tester);
 
       await tapHabitAction(tester, id);
-      expect(find.text('Minutes'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('/ 30 min'), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField).last, '45');
+      await tester.tap(find.byKey(const Key('log-chip-+30')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('log-chip-+15')));
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -944,10 +999,7 @@ void main() {
     Future<void> seedSunWeekStart() => db
         .into(db.appSettings)
         .insertOnConflictUpdate(
-          AppSettingsCompanion.insert(
-            key: prefsWeekStartKey,
-            value: 'sun',
-          ),
+          AppSettingsCompanion.insert(key: prefsWeekStartKey, value: 'sun'),
         );
 
     testWidgets('habit form: the Custom day row still starts on Monday', (
@@ -960,15 +1012,9 @@ void main() {
       await scrollTo(tester, find.byKey(const Key('habit-day-0')));
       // Keys are weekday bits (Mon=0..Sun=6); a stored 'sun' must not move
       // the row, so Monday stays leftmost and Sunday last.
-      final monday = tester.getTopLeft(
-        find.byKey(const Key('habit-day-0')),
-      );
-      final tuesday = tester.getTopLeft(
-        find.byKey(const Key('habit-day-1')),
-      );
-      final sunday = tester.getTopLeft(
-        find.byKey(const Key('habit-day-6')),
-      );
+      final monday = tester.getTopLeft(find.byKey(const Key('habit-day-0')));
+      final tuesday = tester.getTopLeft(find.byKey(const Key('habit-day-1')));
+      final sunday = tester.getTopLeft(find.byKey(const Key('habit-day-6')));
       expect(monday.dx, lessThan(tuesday.dx));
       expect(sunday.dx, greaterThan(monday.dx));
       await disposeApp(tester);
@@ -985,12 +1031,8 @@ void main() {
       // March 2026 opens on a Sunday. Under a Monday start it is the last
       // column of the first row; Monday the 2nd opens the second row.
       await scrollPageTo(tester, find.byKey(const Key('cal-2026-03-01')));
-      final sunday = tester.getTopLeft(
-        find.byKey(const Key('cal-2026-03-01')),
-      );
-      final monday = tester.getTopLeft(
-        find.byKey(const Key('cal-2026-03-02')),
-      );
+      final sunday = tester.getTopLeft(find.byKey(const Key('cal-2026-03-01')));
+      final monday = tester.getTopLeft(find.byKey(const Key('cal-2026-03-02')));
       expect(monday.dy, greaterThan(sunday.dy));
       expect(monday.dx, lessThan(sunday.dx));
       await disposeApp(tester);
