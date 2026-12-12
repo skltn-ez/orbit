@@ -108,21 +108,75 @@ void main() {
     expect(find.textContaining('Add '), findsWidgets);
   }
 
+  /// Taps the in-sheet keypad for each character of [text]: digits and
+  /// '.', operators '+', '-', '×', '÷' (ASCII '*', '/' also work) and
+  /// 'backspace' for ⌫.
+  Future<void> typeAmount(WidgetTester tester, String text) async {
+    for (final ch in text.split('')) {
+      final key = switch (ch) {
+        '+' => 'calc-add',
+        '-' || '−' => 'calc-sub',
+        '*' || '×' => 'calc-mul',
+        '/' || '÷' => 'calc-div',
+        '.' => 'calc-dot',
+        'backspace' => 'calc-back',
+        _ => 'calc-$ch',
+      };
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pump();
+    }
+  }
+
+  /// Long-press ⌫ clears the whole expression.
+  Future<void> clearAmount(WidgetTester tester) async {
+    await tester.longPress(find.byKey(const Key('calc-back')));
+    await tester.pump();
+  }
+
+  /// The Save button's InkWell — onTap is null while the amount is
+  /// invalid.
+  InkWell saveButton(WidgetTester tester) => tester.widget<InkWell>(
+    find
+        .ancestor(
+          of: find.textContaining('Save '),
+          matching: find.byType(InkWell),
+        )
+        .first,
+  );
+
+  /// The keypad pushes Category/Note/Save below the fold — scroll them
+  /// into view before tapping.
+  Future<void> tapCategory(WidgetTester tester, String name) async {
+    final f = find.widgetWithText(ChoiceChip, name);
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
+    await tester.tap(f);
+    await tester.pump();
+  }
+
+  Future<void> tapSave(WidgetTester tester) async {
+    final f = find.textContaining('Save ');
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
+    await tester.tap(f);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> fillExpense(
     WidgetTester tester, {
     required String amount,
     String category = 'Food',
     String? note,
   }) async {
-    await tester.enterText(find.byKey(const Key('txn-amount')), amount);
-    await tester.pump();
-    await tester.tap(find.widgetWithText(ChoiceChip, category));
-    await tester.pump();
+    await typeAmount(tester, amount);
+    await tapCategory(tester, category);
     if (note != null) {
-      await tester.enterText(find.byKey(const Key('txn-note')), note);
+      final noteField = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(noteField);
+      await tester.pumpAndSettle();
+      await tester.enterText(noteField, note);
     }
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
+    await tapSave(tester);
   }
 
   group('transactions', () {
@@ -148,10 +202,10 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
       await openAddSheet(tester, kind: 'Add income');
-      await tester.enterText(find.byKey(const Key('txn-amount')), '85000');
+      await typeAmount(tester, '85000');
       await tester.pump();
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Salary/Tuition'));
-      await tester.tap(find.text('Save'));
+      await tapCategory(tester, 'Salary/Tuition');
+      await tapSave(tester);
       await tester.pumpAndSettle();
 
       // Income stat is unsigned; Net shows +Rs 85,000 above, row shows it below.
@@ -180,9 +234,13 @@ void main() {
       await tester.tap(find.text('Tea'));
       await tester.pumpAndSettle();
       expect(find.text('Edit transaction'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('txn-amount')), '300');
-      await tester.enterText(find.byKey(const Key('txn-note')), 'Tea + snack');
-      await tester.tap(find.text('Save'));
+      await clearAmount(tester);
+      await typeAmount(tester, '300');
+      final editNote = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(editNote);
+      await tester.pumpAndSettle();
+      await tester.enterText(editNote, 'Tea + snack');
+      await tapSave(tester);
       await tester.pumpAndSettle();
 
       expect(find.text('Tea + snack'), findsOneWidget);
@@ -210,6 +268,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('Tea'), 200);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tea'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Delete'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
@@ -267,25 +327,32 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('amount validation rejects bad input', (tester) async {
+    testWidgets('amount validation disables save on bad input', (
+      tester,
+    ) async {
       await pumpApp(tester);
       await goToWallet(tester);
       await openAddSheet(tester);
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
-      await tester.pump();
+      await tapCategory(tester, 'Food');
 
-      for (final bad in ['0', '1.234', 'abc', '99999999']) {
-        await tester.enterText(find.byKey(const Key('txn-amount')), bad);
+      // '0' and over-1-crore amounts leave Save disabled.
+      for (final bad in ['0', '99999999']) {
+        await clearAmount(tester);
+        await typeAmount(tester, bad);
         await tester.pump();
-        await tester.tap(find.text('Save'));
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Enter an amount'),
-          findsOneWidget,
-          reason: '"$bad" should be rejected',
-        );
+        expect(saveButton(tester).onTap == null, isTrue, reason: '"$bad"');
         expect(find.text('Add expense'), findsOneWidget);
       }
+
+      // A valid amount re-enables it and saves.
+      await clearAmount(tester);
+      await typeAmount(tester, '5');
+      await tester.pump();
+      expect(saveButton(tester).onTap != null, isTrue);
+      await tapSave(tester);
+      await tester.pumpAndSettle();
+      final rows = await db.select(db.transactions).get();
+      expect(rows.single.amountPaisa, 500);
       await disposeApp(tester);
     });
   });
@@ -848,23 +915,22 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('amount groups lakh as you type and saves exact paisa', (
+    testWidgets('amount groups lakh live and saves exact paisa', (
       tester,
     ) async {
       await pumpApp(tester);
       await goToWallet(tester);
       await openAddSheet(tester);
 
-      await tester.enterText(find.byKey(const Key('txn-amount')), '125000.5');
+      await typeAmount(tester, '125000.5');
       await tester.pump();
-      final field = tester.widget<TextField>(
-        find.byKey(const Key('txn-amount')),
+      expect(
+        tester.widget<Text>(find.byKey(const Key('txn-amount'))).data,
+        'Rs 1,25,000.50',
       );
-      expect(field.controller!.text, '1,25,000.5');
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
-      await tester.pump();
-      await tester.tap(find.text('Save'));
+      await tapCategory(tester, 'Food');
+      await tapSave(tester);
       await tester.pumpAndSettle();
 
       final rows = await db.select(db.transactions).get();
@@ -879,8 +945,7 @@ void main() {
       await goToWallet(tester);
       await openAddSheet(tester);
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Transport'));
-      await tester.pump();
+      await tapCategory(tester, 'Transport');
 
       expect(
         tester
@@ -904,8 +969,9 @@ void main() {
       await goToWallet(tester);
       await openAddSheet(tester);
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Food'));
-      await tester.pump();
+      await tapCategory(tester, 'Food');
+      await tester.ensureVisible(find.text('Switch to income'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Switch to income'));
       await tester.pumpAndSettle();
 
@@ -1154,18 +1220,17 @@ void main() {
       await openAddSheet(tester, kind: 'Add income');
 
       // Amount without a category.
-      await tester.enterText(find.byKey(const Key('txn-amount')), '500');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
+      await typeAmount(tester, '500');
+      await tester.pump();
+      await tapSave(tester);
       expect(find.text('Pick a category.'), findsOneWidget);
       expect(find.text('Add income'), findsOneWidget);
 
-      // Bad amount with a category.
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Salary/Tuition'));
-      await tester.enterText(find.byKey(const Key('txn-amount')), '0');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Enter an amount'), findsOneWidget);
+      // Zero amount: Save is disabled, nothing is stored.
+      await clearAmount(tester);
+      await typeAmount(tester, '0');
+      await tester.pump();
+      expect(saveButton(tester).onTap == null, isTrue);
       expect(find.text('Add income'), findsOneWidget);
       await disposeApp(tester);
     });
@@ -1196,6 +1261,160 @@ void main() {
       await tester.pump();
       expect(dialButton('Add income'), findsNothing);
       expect(tester.hasRunningAnimations, isFalse);
+      await disposeApp(tester);
+    });
+  });
+
+  group('calculator', () {
+    String amountText(WidgetTester tester) =>
+        tester.widget<Text>(find.byKey(const Key('txn-amount'))).data!;
+
+    testWidgets('450+120×2 shows the sum, Rs 690 and saves 69000 paisa', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await typeAmount(tester, '450+120×2');
+      await tester.pump();
+
+      expect(find.byKey(const Key('txn-expr')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('txn-expr'))).data,
+        '450 + 120 × 2',
+      );
+      expect(amountText(tester), 'Rs 690');
+      expect(find.text('Save expense · Rs 690'), findsOneWidget);
+      expect(saveButton(tester).onTap != null, isTrue);
+
+      await tapCategory(tester, 'Food');
+      await tapSave(tester);
+      final rows = await db.select(db.transactions).get();
+      expect(rows.single.amountPaisa, 69000);
+      await disposeApp(tester);
+    });
+
+    testWidgets('division by zero disables Save', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await typeAmount(tester, '5÷0');
+      await tester.pump();
+
+      expect(amountText(tester), 'Rs 0');
+      expect(saveButton(tester).onTap == null, isTrue);
+      await disposeApp(tester);
+    });
+
+    testWidgets('a trailing operator is ignored for the result', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await typeAmount(tester, '450+');
+      await tester.pump();
+
+      expect(amountText(tester), 'Rs 450');
+      expect(saveButton(tester).onTap != null, isTrue);
+      await disposeApp(tester);
+    });
+
+    testWidgets('switching to income keeps the typed amount', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await typeAmount(tester, '500');
+      await tester.pump();
+      await tester.tap(find.text('Switch to income'));
+      await tester.pumpAndSettle();
+
+      expect(amountText(tester), 'Rs 500');
+      expect(find.text('Save income · Rs 500'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('edit opens the keypad with the stored amount', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+        note: 'Tea',
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+
+      await tester.scrollUntilVisible(find.text('Tea'), 200);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tea'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit transaction'), findsOneWidget);
+      expect(amountText(tester), 'Rs 250.50');
+      // No operator was typed, so no sum line.
+      expect(find.byKey(const Key('txn-expr')), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('focusing the note hides the keypad', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      expect(find.byKey(const Key('calc-0')), findsOneWidget);
+      final noteField = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(noteField);
+      await tester.pumpAndSettle();
+      await tester.enterText(noteField, 'Tea');
+      await tester.pump();
+
+      expect(find.byKey(const Key('calc-0')), findsNothing);
+
+      // Leaving the note brings the keypad back.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('calc-0')), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('long-press backspace clears the expression', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await typeAmount(tester, '123');
+      await tester.pump();
+      expect(amountText(tester), 'Rs 123');
+
+      await clearAmount(tester);
+      expect(amountText(tester), 'Rs 0');
+      expect(saveButton(tester).onTap == null, isTrue);
+      await disposeApp(tester);
+    });
+
+    testWidgets('keypad keys carry semantics labels', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      for (final label in [
+        'divide',
+        'times',
+        'minus',
+        'plus',
+        'delete',
+        'point',
+      ]) {
+        expect(find.bySemanticsLabel(label), findsWidgets, reason: label);
+      }
       await disposeApp(tester);
     });
   });
