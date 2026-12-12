@@ -1,9 +1,14 @@
 package com.sira.orbit
 
+import android.Manifest
 import android.app.DownloadManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -23,10 +28,12 @@ object UpdateInstaller {
     const val APK_MIME = "application/vnd.android.package-archive"
     const val PREFS_DOWNLOAD_ID = "download_id"
     const val PREFS_DOWNLOAD_TAG = "download_tag"
+    const val PREFS_PENDING_TAG = "pending_tag"
 
     private const val RELEASES_URL =
         "https://github.com/skltn-ez/orbit/releases"
     private const val APK_FILE = "app-arm64-v8a-release.apk"
+    private const val READY_NOTIFICATION_ID = 4204
 
     private val tagPattern = Regex("^v?\\d+\\.\\d+\\.\\d+([\\-+.][0-9A-Za-z.\\-]+)?$")
 
@@ -46,26 +53,73 @@ object UpdateInstaller {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
+            UpdateJob.prefs(context).edit()
+                .putString(PREFS_PENDING_TAG, tag)
+                .apply()
             openUnknownSourcesSettings(context)
             return true
         }
         return enqueue(context, tag)
     }
 
-    /// DownloadManager completion entry point: installs the finished APK
-    /// or falls back to the release page. Never throws.
-    fun installDownloaded(context: Context) {
+    /// App-resume hook: when the "install unknown apps" settings screen
+    /// was opened earlier and the permission is now granted, the stored
+    /// tag starts downloading without a second tap. Returns true when a
+    /// download was queued. Never throws.
+    fun resumePendingInstall(context: Context): Boolean {
         val prefs = UpdateJob.prefs(context)
+        val tag = prefs.getString(PREFS_PENDING_TAG, null) ?: return false
+        if (!isValidTag(tag)) {
+            prefs.edit().remove(PREFS_PENDING_TAG).apply()
+            return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            return false
+        }
+        prefs.edit().remove(PREFS_PENDING_TAG).apply()
+        return enqueue(context, tag)
+    }
+
+    /// DownloadManager completion entry point: verifies the broadcast
+    /// belongs to Orbit's queued download, then hands the finished APK to
+    /// the system installer — directly when Orbit is in front, and always
+    /// through an "Updates" notification whose tap re-opens the installer.
+    /// Never throws.
+    fun downloadCompleted(context: Context, downloadId: Long) {
+        val prefs = UpdateJob.prefs(context)
+        val storedId = prefs.getLong(PREFS_DOWNLOAD_ID, -1L)
+        // The broadcast comes from the system DownloadProvider (another
+        // UID): act only on the download Orbit itself queued.
+        if (storedId == -1L || downloadId != storedId) return
         val tag = prefs.getString(PREFS_DOWNLOAD_TAG, null)
-        val id = prefs.getLong(PREFS_DOWNLOAD_ID, -1L)
-        if (tag == null || id == -1L) return
-        val uri = completedApkUri(context, id)
+        if (tag == null || !isValidTag(tag)) {
+            prefs.edit()
+                .remove(PREFS_DOWNLOAD_ID)
+                .remove(PREFS_DOWNLOAD_TAG)
+                .apply()
+            return
+        }
+        val uri = successfulApkUri(context, storedId)
         prefs.edit()
             .remove(PREFS_DOWNLOAD_ID)
             .remove(PREFS_DOWNLOAD_TAG)
             .apply()
-        if (uri != null && launchInstaller(context, uri)) return
-        openReleasePage(context, tag)
+        if (uri == null) {
+            openReleasePage(context, tag)
+            return
+        }
+        val canNotify = notificationsAllowed(context)
+        if (canNotify) {
+            postReadyNotification(context, tag, uri)
+        }
+        // A background startActivity is blocked on Android 10+, but the
+        // notification tap still reaches the installer; when Orbit is in
+        // front the direct launch works and the notification is harmless.
+        if (!launchInstaller(context, uri) && !canNotify) {
+            openReleasePage(context, tag)
+        }
     }
 
     /// Opens the release page in the browser — the fallback for every
@@ -92,18 +146,31 @@ object UpdateInstaller {
                     // A stale id is not worth failing the new download.
                 }
             }
+            // Removing the previously queued id also deletes its file —
+            // only downloads Orbit itself queued are ever touched.
             val request = DownloadManager.Request(Uri.parse(apkUrl(tag)))
                 .setTitle("Orbit $tag")
                 .setDescription("Downloading Orbit update")
                 .setMimeType(APK_MIME)
                 .setNotificationVisibility(
-                    DownloadManager.Request.VISIBILITY_VISIBLE
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
-                .setDestinationInExternalFilesDir(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // Public Downloads needs no storage permission through
+                // DownloadManager and keeps the finished APK visible in
+                // the Downloads app and the notification shade.
+                request.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "orbit-$tag.apk"
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                request.setDestinationInExternalFilesDir(
                     context,
                     Environment.DIRECTORY_DOWNLOADS,
                     "orbit-$tag.apk"
                 )
+            }
             val id = downloadManager(context).enqueue(request)
             prefs.edit()
                 .putLong(PREFS_DOWNLOAD_ID, id)
@@ -115,12 +182,14 @@ object UpdateInstaller {
         }
     }
 
-    /// The content URI of a successfully finished download, or null.
-    /// DownloadManager may hand back a `content://` URI it serves itself
-    /// or a `file://` path; file paths go through the FileProvider.
-    private fun completedApkUri(context: Context, id: Long): Uri? {
+    /// The installer-readable URI of a successfully finished download,
+    /// or null. Prefers the `content://` URI DownloadManager serves for
+    /// the id; the FileProvider path is only a fallback for `file://`
+    /// results. Never throws.
+    private fun successfulApkUri(context: Context, id: Long): Uri? {
         return try {
-            downloadManager(context)
+            val manager = downloadManager(context)
+            manager
                 .query(DownloadManager.Query().setFilterById(id))
                 .use { cursor ->
                     if (!cursor.moveToFirst()) return null
@@ -129,6 +198,11 @@ object UpdateInstaller {
                     )
                     if (cursor.getInt(status) != DownloadManager.STATUS_SUCCESSFUL) {
                         return null
+                    }
+                    try {
+                        manager.getUriForDownloadedFile(id)?.let { return it }
+                    } catch (e: Exception) {
+                        // Fall through to the file-path fallback.
                     }
                     val localUri = cursor.getString(
                         cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI)
@@ -150,6 +224,54 @@ object UpdateInstaller {
                 }
         } catch (e: Exception) {
             null
+        }
+    }
+
+    private fun notificationsAllowed(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    /// Posts "Orbit <tag> is ready / Tap to install" on the shared
+    /// "Updates" channel; the tap PendingIntent opens the system
+    /// installer directly. Never throws.
+    private fun postReadyNotification(context: Context, tag: String, uri: Uri) {
+        try {
+            UpdateJob.ensureChannel(context)
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val install = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, APK_MIME)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            val pending = PendingIntent.getActivity(
+                context,
+                READY_NOTIFICATION_ID,
+                install,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val icon = context.applicationInfo.icon
+                .takeIf { it != 0 }
+                ?: android.R.drawable.ic_dialog_info
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(context, UpdateJob.CHANNEL_ID)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(context)
+            }
+            builder
+                .setSmallIcon(icon)
+                .setContentTitle("Orbit $tag is ready")
+                .setContentText("Tap to install")
+                .setAutoCancel(true)
+                .setPriority(Notification.PRIORITY_HIGH)
+                .setContentIntent(pending)
+            manager.notify(READY_NOTIFICATION_ID, builder.build())
+        } catch (e: Exception) {
+            // Notification permission denied or OEM quirk: nothing to do.
         }
     }
 
@@ -206,10 +328,13 @@ class UpdateInstallReceiver : BroadcastReceiver() {
 }
 
 /// DownloadManager completion: hands the finished APK to the system
-/// installer, or opens the release page on any failure.
+/// installer, or opens the release page on any failure. The broadcast is
+/// exported because it comes from the system DownloadProvider (another
+/// UID); UpdateInstaller.downloadCompleted ignores ids Orbit did not queue.
 class UpdateDownloadReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
-        UpdateInstaller.installDownloaded(context.applicationContext)
+        val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+        UpdateInstaller.downloadCompleted(context.applicationContext, id)
     }
 }

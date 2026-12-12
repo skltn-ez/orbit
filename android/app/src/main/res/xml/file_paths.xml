@@ -3,4 +3,7 @@
     <!-- Update APKs land in getExternalFilesDir(DIRECTORY_DOWNLOADS),
          i.e. Android/data/<pkg>/files/Download/. -->
     <external-files-path name="update_downloads" path="Download/"/>
+    <!-- On API 29+ the APK goes to the public Downloads dir; this is the
+         FileProvider fallback when DownloadManager has no content URI. -->
+    <external-path name="public_downloads" path="Download/"/>
 </paths>
