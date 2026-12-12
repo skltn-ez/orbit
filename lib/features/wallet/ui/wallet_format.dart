@@ -69,8 +69,9 @@ String walletDayWheelLabel(String day, String today) {
 }
 
 /// How many days the transaction sheet's date wheel offers: today and the
-/// 29 days before it. Never a future day.
-const int walletDateWheelDays = 30;
+/// 365 days before it (an older entry being edited adds its own day). Never
+/// a future day.
+const int walletDateWheelDays = 366;
 
 /// 'YYYY-MM-DD' day key for [instant] in Kathmandu time.
 String walletDayKeyOf(DateTime instant) => KathmanduDay.dayKey(instant);

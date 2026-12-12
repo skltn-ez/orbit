@@ -68,7 +68,7 @@ void main() {
           walletAddDays(today, -i),
       ];
       expect(days.first, today);
-      expect(days.last, '2026-02-10');
+      expect(days.last, walletAddDays(today, -(walletDateWheelDays - 1)));
       expect(days.every((d) => d.compareTo(today) <= 0), isTrue);
     });
   });

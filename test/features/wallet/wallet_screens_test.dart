@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +20,8 @@ import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/orbit_header_button.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
 import 'package:orbit/features/wallet/ui/transaction_sheet.dart';
+import 'package:orbit/features/wallet/ui/wallet_format.dart'
+    show walletDateWheelDays;
 import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
 import '../../helpers/orbit_test_harness.dart';
 
@@ -1278,7 +1282,7 @@ void main() {
           wheel.controller! as FixedExtentScrollController;
       await tester.dragFrom(tester.getCenter(list), const Offset(0, 50));
       await tester.pumpAndSettle();
-      expect(wheelController.selectedItem, 28);
+      expect(wheelController.selectedItem, walletDateWheelDays - 2);
       await tester.tap(find.byKey(const Key('txn-date-done')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('txn-date-wheel')), findsNothing);
@@ -1292,6 +1296,41 @@ void main() {
       final rows = await db.select(db.transactions).get();
       expect(rows.single.day, '2026-03-10');
       expect(rows.single.amountPaisa, 12000);
+      await disposeApp(tester);
+    });
+
+    testWidgets('editing an entry older than the wheel keeps its own day', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      // Older than the 366-day wheel window ending on 2026-03-11.
+      await repo.addTransaction(
+        day: '2025-01-05',
+        amountPaisa: 5000,
+        kind: 'expense',
+        categoryId: foodId,
+        note: 'Old tea',
+      );
+      final row = (await db.select(db.transactions).get()).single;
+      await pumpApp(tester);
+      await goToWallet(tester);
+      final context = tester.element(find.byType(Scaffold).first);
+      unawaited(
+        TransactionSheet.show(context, day: row.day, existing: row),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('txn-date-done')));
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+      await tester.pumpAndSettle();
+
+      final rows = await db.select(db.transactions).get();
+      expect(rows.single.day, '2025-01-05');
       await disposeApp(tester);
     });
 

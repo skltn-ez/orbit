@@ -44,9 +44,8 @@ class TransactionSheet extends ConsumerStatefulWidget {
   final String? kind;
 
   /// Expense / Income header glyph, also used by the add-sheet header.
-  static IconData kindIcon(String kind) => kind == 'income'
-      ? LucideIcons.arrowDownLeft
-      : LucideIcons.arrowUpRight;
+  static IconData kindIcon(String kind) =>
+      kind == 'income' ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight;
 
   static Future<void> show(
     BuildContext context, {
@@ -97,9 +96,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
     final e = widget.existing;
     _day = e?.day ?? widget.day;
     _kind = e?.kind ?? widget.kind ?? 'expense';
-    _expr = e != null
-        ? AmountExpr.seedPaisa(e.amountPaisa)
-        : AmountExpr();
+    _expr = e != null ? AmountExpr.seedPaisa(e.amountPaisa) : AmountExpr();
     if (e != null) {
       _kind = e.kind;
       _categoryId = e.categoryId;
@@ -164,10 +161,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   String get _bigAmount {
     final result = _expr.resultPaisa;
     if (result == null) return 'Rs 0';
-    final digits = formatCalcPaisa(
-      result.abs(),
-      decimals: _expr.hasDecimal,
-    );
+    final digits = formatCalcPaisa(result.abs(), decimals: _expr.hasDecimal);
     return '${result < 0 ? '-' : ''}Rs $digits';
   }
 
@@ -270,177 +264,177 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
               behavior: HitTestBehavior.opaque,
               onTap: _dateOpen ? () => setState(() => _dateOpen = false) : null,
               child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(height: space.space3),
-                  // Header row: icon tile + title, the kind switch on the
-                  // right and close at the far right.
-                  Row(
-                    children: [
-                      if (!_isEdit) ...[
-                        Container(
-                          width: OrbitSizes.controlCompact,
-                          height: OrbitSizes.controlCompact,
-                          decoration: ShapeDecoration(
-                            color: colors.surface2,
-                            shape: orbitShape(radius.card),
-                          ),
-                          child: Icon(
-                            TransactionSheet.kindIcon(_kind),
-                            size: OrbitSizes.iconLarge,
-                            color: colors.ink,
-                          ),
-                        ),
-                        SizedBox(width: space.space3),
-                      ],
-                      Expanded(
-                        child: Text(
-                          _title,
-                          style: text.sheetTitle.copyWith(color: colors.ink),
-                        ),
-                      ),
-                      SizedBox(width: space.space2),
-                      // Expense / Income switch. Adding shows the small
-                      // "Switch to …" button; edit keeps the segmented
-                      // control.
-                      if (_isEdit)
-                        SizedBox(
-                          width: 168,
-                          child: SegmentedSelector(
-                            segments: const [
-                              OrbitSegment(label: 'Expense'),
-                              OrbitSegment(label: 'Income'),
-                            ],
-                            selectedIndex: _kind == 'expense' ? 0 : 1,
-                            accentColor: colors.accent,
-                            onSelected: (i) =>
-                                _setKind(i == 0 ? 'expense' : 'income'),
-                          ),
-                        )
-                      else
-                        Flexible(
-                          flex: 2,
-                          child: _SwitchKindButton(
-                            label: _kind == 'income'
-                                ? 'Switch to expense'
-                                : 'Switch to income',
-                            onPressed: () => _setKind(
-                              _kind == 'income' ? 'expense' : 'income',
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: space.space3),
+                    // Header row: icon tile + title, the kind switch on the
+                    // right and close at the far right.
+                    Row(
+                      children: [
+                        if (!_isEdit) ...[
+                          Container(
+                            width: OrbitSizes.controlCompact,
+                            height: OrbitSizes.controlCompact,
+                            decoration: ShapeDecoration(
+                              color: colors.surface2,
+                              shape: orbitShape(radius.card),
+                            ),
+                            child: Icon(
+                              TransactionSheet.kindIcon(_kind),
+                              size: OrbitSizes.iconLarge,
+                              color: colors.ink,
                             ),
                           ),
-                        ),
-                      SizedBox(width: space.space2),
-                      SizedBox(
-                        width: OrbitSizes.controlCompact,
-                        height: OrbitSizes.controlCompact,
-                        child: IconButton(
-                          key: const Key('txn-close'),
-                          tooltip: 'Close',
-                          padding: EdgeInsets.zero,
-                          style: IconButton.styleFrom(
-                            backgroundColor: colors.surface2,
-                            shape: orbitShape(radius.segTrack),
+                          SizedBox(width: space.space3),
+                        ],
+                        Expanded(
+                          child: Text(
+                            _title,
+                            style: text.sheetTitle.copyWith(color: colors.ink),
                           ),
-                          icon: Icon(LucideIcons.x, color: colors.ink),
-                          onPressed: () => Navigator.of(context).pop(),
                         ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: space.space3),
+                        SizedBox(width: space.space2),
+                        // Expense / Income switch. Adding shows the small
+                        // "Switch to …" button; edit keeps the segmented
+                        // control.
+                        if (_isEdit)
+                          SizedBox(
+                            width: 168,
+                            child: SegmentedSelector(
+                              segments: const [
+                                OrbitSegment(label: 'Expense'),
+                                OrbitSegment(label: 'Income'),
+                              ],
+                              selectedIndex: _kind == 'expense' ? 0 : 1,
+                              accentColor: colors.accent,
+                              onSelected: (i) =>
+                                  _setKind(i == 0 ? 'expense' : 'income'),
+                            ),
+                          )
+                        else
+                          Flexible(
+                            flex: 2,
+                            child: _SwitchKindButton(
+                              label: _kind == 'income'
+                                  ? 'Switch to expense'
+                                  : 'Switch to income',
+                              onPressed: () => _setKind(
+                                _kind == 'income' ? 'expense' : 'income',
+                              ),
+                            ),
+                          ),
+                        SizedBox(width: space.space2),
+                        SizedBox(
+                          width: OrbitSizes.controlCompact,
+                          height: OrbitSizes.controlCompact,
+                          child: IconButton(
+                            key: const Key('txn-close'),
+                            tooltip: 'Close',
+                            padding: EdgeInsets.zero,
+                            style: IconButton.styleFrom(
+                              backgroundColor: colors.surface2,
+                              shape: orbitShape(radius.segTrack),
+                            ),
+                            icon: Icon(LucideIcons.x, color: colors.ink),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: space.space3),
 
-                  // Big amount, centred: the live result (or the typed
-                  // number), en-IN grouped. Invalid input shows in text3
-                  // and disables Save. With an operator the expression
-                  // sits above it.
-                  Column(
-                    children: [
-                      if (_expr.hasOperator) ...[
+                    // Big amount, centred: the live result (or the typed
+                    // number), en-IN grouped. Invalid input shows in text3
+                    // and disables Save. With an operator the expression
+                    // sits above it.
+                    Column(
+                      children: [
+                        if (_expr.hasOperator) ...[
+                          Text(
+                            _expr.exprText,
+                            key: const Key('txn-expr'),
+                            style: text.rowTitle.copyWith(color: colors.text3),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          SizedBox(height: space.space1),
+                        ],
                         Text(
-                          _expr.exprText,
-                          key: const Key('txn-expr'),
-                          style: text.rowTitle.copyWith(color: colors.text3),
+                          _bigAmount,
+                          key: const Key('txn-amount'),
+                          style: text.heroNumber.copyWith(
+                            color: _expr.isValid ? colors.ink : colors.text3,
+                          ),
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        SizedBox(height: space.space1),
                       ],
-                      Text(
-                        _bigAmount,
-                        key: const Key('txn-amount'),
-                        style: text.heroNumber.copyWith(
-                          color: _expr.isValid ? colors.ink : colors.text3,
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: space.space3),
-
-                  // Category chips, two rows scrolling horizontally
-                  // together; the chips say "Category" already, so the
-                  // label is semantics only.
-                  Semantics(
-                    label: 'Category',
-                    container: true,
-                    child: _CategoryRows(
-                      categories: categories,
-                      selectedId: _categoryId,
-                      onSelected: (id) => setState(() {
-                        _categoryId = id;
-                        _error = null;
-                      }),
                     ),
-                  ),
-                  SizedBox(height: space.space3),
-
-                  // Note on the left, the small date button on its right.
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _field(
-                          key: const Key('txn-note'),
-                          controller: _note,
-                          focusNode: _noteFocus,
-                          hint: 'e.g. Momo at Thamel',
-                          semanticsLabel: 'Note',
-                          colors: colors,
-                          text: text,
-                          radius: radius,
-                          space: space,
-                          maxLength: 60,
-                        ),
-                      ),
-                      SizedBox(width: space.space2),
-                      _DateButton(
-                        label: walletDayShortLabel(_day, _today),
-                        open: _dateOpen,
-                        onTap: _toggleDateWheel,
-                      ),
-                    ],
-                  ),
-                  if (_error != null) ...[
-                    SizedBox(height: space.space2),
-                    Text(
-                      _error!,
-                      style: text.caption.copyWith(color: colors.alert),
-                    ),
-                  ],
-                  SizedBox(height: space.space3),
-
-                  // In-sheet keypad for the amount, directly above Save —
-                  // hidden while the note has the system keyboard.
-                  if (!_noteFocus.hasFocus) ...[
-                    _CalcKeypad(onKey: _onCalcKey),
                     SizedBox(height: space.space3),
+
+                    // Category chips, two rows scrolling horizontally
+                    // together; the chips say "Category" already, so the
+                    // label is semantics only.
+                    Semantics(
+                      label: 'Category',
+                      container: true,
+                      child: _CategoryRows(
+                        categories: categories,
+                        selectedId: _categoryId,
+                        onSelected: (id) => setState(() {
+                          _categoryId = id;
+                          _error = null;
+                        }),
+                      ),
+                    ),
+                    SizedBox(height: space.space3),
+
+                    // Note on the left, the small date button on its right.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _field(
+                            key: const Key('txn-note'),
+                            controller: _note,
+                            focusNode: _noteFocus,
+                            hint: 'e.g. Momo at Thamel',
+                            semanticsLabel: 'Note',
+                            colors: colors,
+                            text: text,
+                            radius: radius,
+                            space: space,
+                            maxLength: 60,
+                          ),
+                        ),
+                        SizedBox(width: space.space2),
+                        _DateButton(
+                          label: walletDayShortLabel(_day, _today),
+                          open: _dateOpen,
+                          onTap: _toggleDateWheel,
+                        ),
+                      ],
+                    ),
+                    if (_error != null) ...[
+                      SizedBox(height: space.space2),
+                      Text(
+                        _error!,
+                        style: text.caption.copyWith(color: colors.alert),
+                      ),
+                    ],
+                    SizedBox(height: space.space3),
+
+                    // In-sheet keypad for the amount, directly above Save —
+                    // hidden while the note has the system keyboard.
+                    if (!_noteFocus.hasFocus) ...[
+                      _CalcKeypad(onKey: _onCalcKey),
+                      SizedBox(height: space.space3),
+                    ],
                   ],
-                ],
-              ),
+                ),
               ),
             ),
           ),
@@ -485,9 +479,7 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
                 child: _SheetButton(
                   label: _saveLabel,
                   background: _expr.isValid ? colors.accent : colors.surface2,
-                  foreground: _expr.isValid
-                      ? colors.onAccent
-                      : colors.disabled,
+                  foreground: _expr.isValid ? colors.onAccent : colors.disabled,
                   onPressed: _expr.isValid ? _save : null,
                 ),
               ),
@@ -585,7 +577,9 @@ class _CalcKeypad extends StatelessWidget {
             spacing: space.space2,
             children: [
               for (final key in row)
-                Expanded(child: _CalcKey(label: key, onKey: onKey)),
+                Expanded(
+                  child: _CalcKey(label: key, onKey: onKey),
+                ),
             ],
           ),
       ],
@@ -627,10 +621,7 @@ class _CalcKey extends StatelessWidget {
         color: colors.ink,
       );
     } else {
-      visual = Text(
-        label,
-        style: text.bodyStrong.copyWith(color: colors.ink),
-      );
+      visual = Text(label, style: text.bodyStrong.copyWith(color: colors.ink));
     }
 
     return Semantics(
@@ -647,9 +638,7 @@ class _CalcKey extends StatelessWidget {
           customBorder: orbitShape(radius.card),
           child: SizedBox(
             height: OrbitSizes.keypadKey,
-            child: Center(
-              child: ExcludeSemantics(child: visual),
-            ),
+            child: Center(child: ExcludeSemantics(child: visual)),
           ),
         ),
       ),
@@ -707,8 +696,7 @@ class _CategoryRowsState extends State<_CategoryRows> {
   }
 
   void _onScroll() {
-    final can = _scroll.hasClients &&
-        _scroll.position.extentAfter > 1;
+    final can = _scroll.hasClients && _scroll.position.extentAfter > 1;
     if (can != _canScrollRight) setState(() => _canScrollRight = can);
   }
 
@@ -773,9 +761,9 @@ class _CategoryRowsState extends State<_CategoryRows> {
       child: Stack(
         children: [
           ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(
-              scrollbars: false,
-            ),
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(scrollbars: false),
             child: SingleChildScrollView(
               key: const Key('txn-cats'),
               controller: _scroll,
@@ -908,7 +896,14 @@ class _DayWheelPicker extends ConsumerStatefulWidget {
 }
 
 class _DayWheelPickerState extends ConsumerState<_DayWheelPicker> {
+  // Always contains the transaction's own day: editing an entry older than
+  // the window must not silently move it to another date.
   late final List<String> _days = [
+    if (widget.day.compareTo(
+          walletAddDays(widget.today, -(walletDateWheelDays - 1)),
+        ) <
+        0)
+      widget.day,
     for (var i = walletDateWheelDays - 1; i >= 0; i--)
       walletAddDays(widget.today, -i),
   ];
@@ -983,9 +978,7 @@ class _DayWheelPickerState extends ConsumerState<_DayWheelPicker> {
                       _index = i;
                       _pending = _days[i];
                     });
-                    unawaited(
-                      orbitHaptic(ref, HapticFeedback.selectionClick),
-                    );
+                    unawaited(orbitHaptic(ref, HapticFeedback.selectionClick));
                   },
                   childDelegate: ListWheelChildBuilderDelegate(
                     builder: (context, i) {
@@ -994,12 +987,10 @@ class _DayWheelPickerState extends ConsumerState<_DayWheelPicker> {
                       return Center(
                         child: Text(
                           walletDayWheelLabel(_days[i], widget.today),
-                          style: (selected
-                                  ? text.rowTitle
-                                  : text.body)
+                          style: (selected ? text.rowTitle : text.body)
                               .copyWith(
-                            color: selected ? colors.ink : colors.text3,
-                          ),
+                                color: selected ? colors.ink : colors.text3,
+                              ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1040,8 +1031,7 @@ class _DayWheelPickerState extends ConsumerState<_DayWheelPicker> {
                         LucideIcons.chevronDown,
                         color: _index > 0 ? colors.ink : colors.line,
                       ),
-                      onPressed:
-                          _index > 0 ? () => _jumpTo(_index - 1) : null,
+                      onPressed: _index > 0 ? () => _jumpTo(_index - 1) : null,
                     ),
                     const Spacer(),
                     TextButton(
