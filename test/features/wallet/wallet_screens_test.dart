@@ -20,8 +20,6 @@ import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/orbit_header_button.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
 import 'package:orbit/features/wallet/ui/transaction_sheet.dart';
-import 'package:orbit/features/wallet/ui/wallet_format.dart'
-    show walletDateWheelDays;
 import 'package:orbit/features/wallet/ui/wallet_summary_card.dart';
 import '../../helpers/orbit_test_harness.dart';
 
@@ -339,9 +337,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('amount validation disables save on bad input', (
-      tester,
-    ) async {
+    testWidgets('amount validation disables save on bad input', (tester) async {
       await pumpApp(tester);
       await goToWallet(tester);
       await openAddSheet(tester);
@@ -1021,9 +1017,9 @@ void main() {
       await openAddSheet(tester);
 
       await tapCategory(tester, 'Food');
-      await tester.ensureVisible(find.text('Switch to income'));
+      await tester.ensureVisible(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Switch to income'));
+      await tester.tap(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
@@ -1119,22 +1115,19 @@ void main() {
     }
 
     for (final size in const [Size(320, 640), Size(411, 891)]) {
-      testWidgets(
-        'add sheet top stays below the status bar at '
-        '${size.width.toInt()}x${size.height.toInt()}',
-        (tester) async {
-          // Fake status bar: 24 logical px (viewPadding.top).
-          tester.view.viewPadding = const FakeViewPadding(top: 24);
-          addTearDown(tester.view.resetViewPadding);
-          await pumpSheetAt(tester, size);
+      testWidgets('add sheet top stays below the status bar at '
+          '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+        // Fake status bar: 24 logical px (viewPadding.top).
+        tester.view.viewPadding = const FakeViewPadding(top: 24);
+        addTearDown(tester.view.resetViewPadding);
+        await pumpSheetAt(tester, size);
 
-          final rect = tester.getRect(find.byType(TransactionSheet));
-          expect(rect.top, greaterThanOrEqualTo(24));
-          expect(rect.bottom, lessThanOrEqualTo(size.height));
-          expect(tester.takeException(), null);
-          await disposeApp(tester);
-        },
-      );
+        final rect = tester.getRect(find.byType(TransactionSheet));
+        expect(rect.top, greaterThanOrEqualTo(24));
+        expect(rect.bottom, lessThanOrEqualTo(size.height));
+        expect(tester.takeException(), null);
+        await disposeApp(tester);
+      });
     }
 
     testWidgets('switch pill sits in the header row next to the title', (
@@ -1155,6 +1148,35 @@ void main() {
       await disposeApp(tester);
     });
 
+    testWidgets('switch pill is an icon-only 44 px square with a tooltip', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      expect(
+        tester.getSize(find.byKey(const Key('txn-switch-kind'))),
+        const Size(44, 44),
+      );
+      expect(find.byTooltip('Switch to income'), findsOneWidget);
+      expect(find.text('Switch to income'), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('title stays on one line at 320 px and 1.3x text', (
+      tester,
+    ) async {
+      await pumpSheetAt(tester, const Size(320, 640), textScale: 1.3);
+
+      final title = tester.getSize(find.text('Add expense'));
+      final pill = tester.getSize(find.byKey(const Key('txn-switch-kind')));
+      // One line of title stays well under two lines' height.
+      expect(title.height, lessThan(pill.height * 1.5));
+      expect(tester.takeException(), null);
+      await disposeApp(tester);
+    });
+
     testWidgets('category chips form two rows that scroll horizontally', (
       tester,
     ) async {
@@ -1168,8 +1190,9 @@ void main() {
       expect(rows, findsNWidgets(2));
 
       final first = tester.getRect(find.widgetWithText(ChoiceChip, 'Food'));
-      final second = tester
-          .getRect(find.widgetWithText(ChoiceChip, 'Transport'));
+      final second = tester.getRect(
+        find.widgetWithText(ChoiceChip, 'Transport'),
+      );
       final third = tester.getRect(find.widgetWithText(ChoiceChip, 'Bills'));
       expect(second.top, greaterThan(first.bottom));
       expect(third.top, closeTo(first.top, 1));
@@ -1225,7 +1248,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('date button shows Today and opens a wheel with no future', (
+    testWidgets('date pill opens an overlay of days with no future', (
       tester,
     ) async {
       await pumpApp(tester);
@@ -1239,53 +1262,39 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('txn-date-wheel')), findsNothing);
+      expect(find.byKey(const Key('txn-date-picker')), findsNothing);
 
       await tester.tap(find.byKey(const Key('txn-date')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('txn-date-wheel')), findsOneWidget);
-      expect(find.byKey(const Key('txn-date-list')), findsOneWidget);
-      // Newest at the bottom: the last row is today, nothing after it.
-      var last = tester.widget<ListWheelScrollView>(
-        find.byKey(const Key('txn-date-list')),
+      expect(find.byKey(const Key('txn-date-picker')), findsOneWidget);
+      // Dates only, newest first: today is the top row, nothing after it.
+      expect(find.byKey(const Key('txn-date-item-2026-03-11')), findsOneWidget);
+      expect(find.byKey(const Key('txn-date-item-2026-03-12')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('txn-date-picker')),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
       );
-      expect(last.controller, isA<FixedExtentScrollController>());
-      // Scrolling up (older) and down (newer) cannot pass today.
-      final list = find.byKey(const Key('txn-date-list'));
-      await tester.drag(list, const Offset(0, 120));
-      await tester.pumpAndSettle();
-      await tester.drag(list, const Offset(0, -400));
-      await tester.pumpAndSettle();
       expect(tester.takeException(), null);
       await disposeApp(tester);
     });
 
-    testWidgets('date wheel picks Yesterday and Save stores that day', (
+    testWidgets('date overlay picks Yesterday and Save stores that day', (
       tester,
     ) async {
       await pumpApp(tester);
       await goToWallet(tester);
       await openAddSheet(tester);
 
-      await tester.ensureVisible(find.byKey(const Key('txn-date')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('txn-date')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('txn-date-item-2026-03-10')));
+      await tester.pumpAndSettle();
 
-      // Today is the last row; one step up is Yesterday.
-      final list = find.byKey(const Key('txn-date-list'));
-      await tester.ensureVisible(list);
-      await tester.pumpAndSettle();
-      final wheel = tester.widget<ListWheelScrollView>(list);
-      final wheelController =
-          wheel.controller! as FixedExtentScrollController;
-      await tester.dragFrom(tester.getCenter(list), const Offset(0, 50));
-      await tester.pumpAndSettle();
-      expect(wheelController.selectedItem, walletDateWheelDays - 2);
-      await tester.tap(find.byKey(const Key('txn-date-done')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('txn-date-wheel')), findsNothing);
+      expect(find.byKey(const Key('txn-date-picker')), findsNothing);
       expect(find.text('Yesterday'), findsOneWidget);
 
       await typeAmount(tester, '120');
@@ -1299,11 +1308,36 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('editing an entry older than the wheel keeps its own day', (
+    testWidgets('tapping outside the date overlay closes it without picking', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      await tester.tap(find.byKey(const Key('txn-date')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('txn-date-picker')), findsOneWidget);
+
+      await tester.tapAt(const Offset(6, 6));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('txn-date-picker')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('txn-date')),
+          matching: find.text('Today'),
+        ),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('editing an entry older than the window keeps its own day', (
       tester,
     ) async {
       final foodId = await categoryId('Food');
-      // Older than the 366-day wheel window ending on 2026-03-11.
+      // Older than the 366-day window ending on 2026-03-11.
       await repo.addTransaction(
         day: '2025-01-05',
         amountPaisa: 5000,
@@ -1315,16 +1349,25 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
       final context = tester.element(find.byType(Scaffold).first);
-      unawaited(
-        TransactionSheet.show(context, day: row.day, existing: row),
-      );
+      unawaited(TransactionSheet.show(context, day: row.day, existing: row));
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.byKey(const Key('txn-date')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('txn-date')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('txn-date-done')));
+
+      // The entry's own day is appended after the window, at the bottom.
+      final item = find.byKey(const Key('txn-date-item-2025-01-05'));
+      await tester.scrollUntilVisible(
+        item,
+        500,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('txn-date-list')),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(item);
       await tester.pumpAndSettle();
       await tapSave(tester);
       await tester.pumpAndSettle();
@@ -1334,7 +1377,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('date wheel at 1.3x text does not overflow', (tester) async {
+    testWidgets('date overlay at 1.3x text does not overflow', (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -1410,16 +1453,18 @@ void main() {
       await tester.tap(find.byKey(const Key('create-menu-open')));
       await tester.pumpAndSettle();
 
-      final container = tester.widgetList<Container>(
-        find.descendant(
-          of: dialButton('Add expense'),
-          matching: find.byType(Container),
-        ),
-      ).firstWhere(
-        (c) =>
-            c.decoration is ShapeDecoration &&
-            (c.decoration! as ShapeDecoration).color != null,
-      );
+      final container = tester
+          .widgetList<Container>(
+            find.descendant(
+              of: dialButton('Add expense'),
+              matching: find.byType(Container),
+            ),
+          )
+          .firstWhere(
+            (c) =>
+                c.decoration is ShapeDecoration &&
+                (c.decoration! as ShapeDecoration).color != null,
+          );
       final decoration = container.decoration! as ShapeDecoration;
       final shape = decoration.shape as RoundedSuperellipseBorder;
       expect(
@@ -1467,13 +1512,10 @@ void main() {
       await openAddSheet(tester);
 
       expect(find.text('Add expense'), findsOneWidget);
-      expect(find.text('Switch to income'), findsOneWidget);
+      expect(find.byTooltip('Switch to income'), findsOneWidget);
       expect(find.byIcon(LucideIcons.arrowUpRight), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsOneWidget);
-      expect(
-        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
-        findsNothing,
-      );
+      expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsNothing);
       await disposeApp(tester);
     });
 
@@ -1483,12 +1525,9 @@ void main() {
       await openAddSheet(tester, kind: 'Add income');
 
       expect(find.text('Add income'), findsOneWidget);
-      expect(find.text('Switch to expense'), findsOneWidget);
+      expect(find.byTooltip('Switch to expense'), findsOneWidget);
       expect(find.byIcon(LucideIcons.arrowDownLeft), findsOneWidget);
-      expect(
-        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
       await disposeApp(tester);
     });
@@ -1498,18 +1537,15 @@ void main() {
       await goToWallet(tester);
       await openAddSheet(tester);
 
-      await tester.tap(find.text('Switch to income'));
+      await tester.tap(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
 
       expect(find.text('Add income'), findsOneWidget);
-      expect(find.text('Switch to expense'), findsOneWidget);
-      expect(
-        find.widgetWithText(ChoiceChip, 'Salary/Tuition'),
-        findsOneWidget,
-      );
+      expect(find.byTooltip('Switch to expense'), findsOneWidget);
+      expect(find.widgetWithText(ChoiceChip, 'Salary/Tuition'), findsOneWidget);
       expect(find.widgetWithText(ChoiceChip, 'Food'), findsNothing);
 
-      await tester.tap(find.text('Switch to expense'));
+      await tester.tap(find.byTooltip('Switch to expense'));
       await tester.pumpAndSettle();
 
       expect(find.text('Add expense'), findsOneWidget);
@@ -1633,9 +1669,9 @@ void main() {
 
       await typeAmount(tester, '500');
       await tester.pump();
-      await tester.ensureVisible(find.text('Switch to income'));
+      await tester.ensureVisible(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Switch to income'));
+      await tester.tap(find.byTooltip('Switch to income'));
       await tester.pumpAndSettle();
 
       expect(amountText(tester), 'Rs 500');
@@ -1643,9 +1679,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('edit opens the keypad with the stored amount', (
-      tester,
-    ) async {
+    testWidgets('edit opens the keypad with the stored amount', (tester) async {
       final foodId = await categoryId('Food');
       await repo.addTransaction(
         day: '2026-03-10',
@@ -1686,6 +1720,90 @@ void main() {
       // Leaving the note brings the keypad back.
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('calc-0')), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the empty note field shows the Note (optional) hint', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('txn-note')),
+          matching: find.text('Note (optional)'),
+        ),
+        findsOneWidget,
+      );
+      await disposeApp(tester);
+    });
+
+    testWidgets('closing the system keyboard brings the keypad back', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      final noteField = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(noteField);
+      await tester.pumpAndSettle();
+      await tester.tap(noteField);
+      await tester.pump();
+      expect(find.byKey(const Key('calc-0')), findsNothing);
+
+      // Keyboard up, then closed by Android back (insets back to zero).
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pump();
+      tester.view.resetViewInsets();
+      await tester.pump();
+      // The unfocus runs post-frame; the rebuild it asks for lands next frame.
+      await tester.pump();
+
+      expect(find.byKey(const Key('calc-0')), findsOneWidget);
+      await typeAmount(tester, '5');
+      await tester.pump();
+      expect(amountText(tester), 'Rs 5');
+      await disposeApp(tester);
+    });
+
+    testWidgets('tapping the amount leaves the note and shows the keypad', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      final noteField = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(noteField);
+      await tester.pumpAndSettle();
+      await tester.tap(noteField);
+      await tester.pump();
+      expect(find.byKey(const Key('calc-0')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('txn-amount')));
+      await tester.pump();
+      expect(find.byKey(const Key('calc-0')), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('the keyboard done action leaves the note', (tester) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openAddSheet(tester);
+
+      final noteField = find.byKey(const Key('txn-note'));
+      await tester.ensureVisible(noteField);
+      await tester.pumpAndSettle();
+      await tester.tap(noteField);
+      await tester.pump();
+      expect(find.byKey(const Key('calc-0')), findsNothing);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
       expect(find.byKey(const Key('calc-0')), findsOneWidget);
       await disposeApp(tester);
     });

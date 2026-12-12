@@ -56,5 +56,9 @@ void main() {
     expect(OrbitSizes.sliderThumb, 28);
     expect(OrbitSizes.sliderNotchWidth, 3);
     expect(OrbitSizes.sliderNotchHeight, 18);
+    expect(OrbitSizes.dayPickerRow, 40);
+    expect(OrbitSizes.dayPickerWidth, 160);
+    expect(OrbitSizes.dayPickerHeight, 200);
+    expect(OrbitSizes.dayPickerElevation, 8);
   });
 }
