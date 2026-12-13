@@ -121,6 +121,50 @@ class MainActivity : FlutterActivity() {
                 }
             }
         CalendarSyncJob.syncFromPrefs(this)
+        AutoBackupJob.syncFromPrefs(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orbit/auto_backup")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "pickFolder" -> pickBackupFolder(result)
+                    "folderWritable" -> {
+                        val uri = call.arguments as? String
+                        result.success(
+                            uri != null && AutoBackup.folderWritable(this, uri)
+                        )
+                    }
+                    "writeFile" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val tree = args?.get("treeUri") as? String
+                        val name = args?.get("fileName") as? String
+                        val path = args?.get("localPath") as? String
+                        result.success(
+                            tree != null && name != null && path != null &&
+                                AutoBackup.writeFile(this, tree, name, path)
+                        )
+                    }
+                    "listAutoFiles" -> {
+                        val uri = call.arguments as? String
+                        result.success(
+                            uri?.let { AutoBackup.listAutoFiles(this, it) }
+                        )
+                    }
+                    "deleteFile" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val tree = args?.get("treeUri") as? String
+                        val name = args?.get("name") as? String
+                        result.success(
+                            tree != null && name != null &&
+                                AutoBackup.deleteFile(this, tree, name)
+                        )
+                    }
+                    "setBackupJob" -> {
+                        val enabled = call.arguments as? Boolean ?: true
+                        AutoBackupJob.setEnabled(this, enabled)
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "orbit/update")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -141,6 +185,73 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// SAF folder picker for auto backup. The result completes from
+    /// [onActivityResult]; a second call while one is pending reports
+    /// cancel so Dart never waits forever.
+    private var pendingBackupFolder: MethodChannel.Result? = null
+
+    private fun pickBackupFolder(result: MethodChannel.Result) {
+        if (pendingBackupFolder != null) {
+            result.success(null)
+            return
+        }
+        pendingBackupFolder = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            )
+        }
+        try {
+            startActivityForResult(intent, REQUEST_BACKUP_FOLDER)
+        } catch (e: Exception) {
+            pendingBackupFolder = null
+            result.success(null)
+        }
+    }
+
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        if (requestCode == REQUEST_BACKUP_FOLDER) {
+            val pending = pendingBackupFolder
+            pendingBackupFolder = null
+            val uri = if (resultCode == RESULT_OK) data?.data else null
+            if (uri == null) {
+                pending?.success(null)
+                return
+            }
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (e: SecurityException) {
+                // Permission cannot be persisted: the folder would stop
+                // working after reboot, so treat the pick as cancelled.
+                pending?.success(null)
+                return
+            }
+            pending?.success(
+                mapOf(
+                    "uri" to uri.toString(),
+                    "name" to (
+                        AutoBackup.treeName(this, uri.toString())
+                            ?: uri.lastPathSegment
+                            ?: "Folder"
+                        )
+                )
+            )
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     /// Android 13+ needs the POST_NOTIFICATIONS runtime grant before any
@@ -201,5 +312,6 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val REQUEST_POST_NOTIFICATIONS = 4101
         private const val REQUEST_CALENDAR_PERMISSIONS = 4102
+        private const val REQUEST_BACKUP_FOLDER = 4103
     }
 }
