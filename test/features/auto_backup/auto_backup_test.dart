@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:orbit/core/db/app_database.dart';
 import 'package:orbit/features/auto_backup/data/auto_backup_bridge.dart';
 import 'package:orbit/features/auto_backup/data/auto_backup_service.dart';
+import 'package:orbit/features/backup/data/backup_files.dart';
 import 'package:orbit/features/settings/data/settings_repository.dart';
 import 'package:path/path.dart' as p;
 
@@ -255,6 +256,19 @@ void main() {
       await service.setEnabled(false);
       expect(await settings.get(backupAutoEnabledKey), '0');
       expect(bridge.jobCalls.last, isFalse);
+    });
+  });
+
+  group('restore', () {
+    test('a file written by the auto runner passes validateBackupFile',
+        () async {
+      // Auto files are normal .db snapshots: the existing "Restore from
+      // backup" picker path accepts them unchanged.
+      await enableWithFolder();
+      final result = await makeService().runIfDue();
+      expect(result.ok, isTrue);
+      final written = File(p.join(treeRoot.path, result.fileName!));
+      await validateBackupFile(written.path, currentSchemaVersion: 8);
     });
   });
 
