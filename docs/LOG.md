@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-13 — Orchestrator — ship/v0.28.2
+
+- Task: ship v0.28.2 — auto backup folder writes and safe pruning
+- Changed: pubspec 0.28.2+45, kAppVersion 0.28.2, update-test fixtures, STATUS, LOG.
+- Commits: this ship commit (ship.sh).
+- Checks: analyze ✅ · tests 1374 passed, 1 skipped · build ✅ (scripts/check.ps1) · installed — (GitHub prerelease only)
+- Notes / assumptions / left undone: none.
+
 ## 2026-12-13 — Orchestrator — ship/v0.28.1
 
 - Task: ship v0.28.1 — categories and budgets polish
