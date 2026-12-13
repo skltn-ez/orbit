@@ -216,6 +216,12 @@ class WalletRepository {
     )..where((t) => t.month.equals(month))).watch();
   }
 
+  /// Every per-category budget row across all months — used by the manage
+  /// screen to know which categories a delete would be blocked by.
+  Stream<List<CategoryBudget>> watchAllCategoryBudgets() {
+    return _db.select(_db.categoryBudgets).watch();
+  }
+
   /// Sets (or replaces) the budget for [categoryId] in [month].
   Future<void> setCategoryBudget({
     required String month,

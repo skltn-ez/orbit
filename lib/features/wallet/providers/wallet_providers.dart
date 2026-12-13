@@ -219,6 +219,57 @@ final walletBudgetsManageProvider =
       );
     });
 
+/// All-time usage of each category: enough to decide whether a hard delete
+/// is safe (transactions or any month's budget row block it).
+class WalletCategoryUsage {
+  const WalletCategoryUsage({
+    required this.transactionCount,
+    required this.monthEntryCount,
+    required this.budgetedCategoryIds,
+  });
+
+  /// categoryId -> number of transactions ever recorded against it.
+  final Map<int, int> transactionCount;
+
+  /// categoryId -> number of transactions this calendar month (Kathmandu).
+  final Map<int, int> monthEntryCount;
+
+  /// Categories with at least one per-category budget row (any month).
+  final Set<int> budgetedCategoryIds;
+
+  bool isInUse(int categoryId) =>
+      (transactionCount[categoryId] ?? 0) > 0 ||
+      budgetedCategoryIds.contains(categoryId);
+
+  int entriesFor(int categoryId) => transactionCount[categoryId] ?? 0;
+
+  int entriesThisMonth(int categoryId) => monthEntryCount[categoryId] ?? 0;
+}
+
+final walletCategoryUsageProvider = StreamProvider<WalletCategoryUsage>((ref) {
+  final repo = ref.watch(walletRepositoryProvider);
+  final month = ref.watch(currentMonthProvider);
+  return _combineLatest(
+    repo.watchTransactions(),
+    repo.watchAllCategoryBudgets(),
+    (transactions, budgets) {
+      final counts = <int, int>{};
+      final monthCounts = <int, int>{};
+      for (final t in transactions) {
+        counts[t.categoryId] = (counts[t.categoryId] ?? 0) + 1;
+        if (t.day.startsWith('$month-')) {
+          monthCounts[t.categoryId] = (monthCounts[t.categoryId] ?? 0) + 1;
+        }
+      }
+      return WalletCategoryUsage(
+        transactionCount: counts,
+        monthEntryCount: monthCounts,
+        budgetedCategoryIds: {for (final b in budgets) b.categoryId},
+      );
+    },
+  );
+});
+
 /// Current month key in Kathmandu time.
 final currentMonthProvider = Provider<String>(
   (ref) => KathmanduDay.monthKey(ref.watch(clockProvider)()),

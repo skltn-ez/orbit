@@ -193,4 +193,29 @@ abstract final class OrbitSizes {
   /// Log-sheet count slider: target notch, 3 x 18.
   static const double sliderNotchWidth = 3;
   static const double sliderNotchHeight = 18;
+
+  /// Wallet categories & budgets: segmented tab height (40).
+  static const double manageTabHeight = 40;
+
+  /// Wallet categories & budgets: category row height (60).
+  static const double manageRowHeight = 60;
+
+  /// Wallet categories & budgets: category icon tile edge (34).
+  static const double manageTile = 34;
+
+  /// Wallet categories & budgets: icon tile corner radius (8).
+  static const double manageTileRadius = 8;
+
+  /// Wallet categories & budgets: category span in the 7-column icon grid
+  /// (36).
+  static const double manageIconCell = 36;
+
+  /// Wallet categories & budgets: icon grid column count (7).
+  static const int manageIconColumns = 7;
+
+  /// Wallet categories & budgets: overall budget bar thickness (6).
+  static const double manageBarThickness = 6;
+
+  /// Wallet categories & budgets: per-category bar thickness (4).
+  static const double manageCategoryBarThickness = 4;
 }

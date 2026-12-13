@@ -793,10 +793,66 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Manage categories & budgets'));
       await tester.pumpAndSettle();
-      expect(find.text('Categories & budgets'), findsOneWidget);
+      expect(find.text('Categories'), findsWidgets);
     }
 
-    testWidgets('add and rename a category', (tester) async {
+    Future<void> openManageBudgets(WidgetTester tester) async {
+      await openManage(tester);
+      await tester.tap(find.byKey(const Key('manage-tab-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Budgets'), findsWidgets);
+    }
+
+    Future<void> openCategorySheet(WidgetTester tester, int id) async {
+      final row = find.byKey(Key('cat-row-$id'));
+      await tester.scrollUntilVisible(row, 200);
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens with the two tabs and grouped section labels', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+
+      expect(find.text('EXPENSE'), findsOneWidget);
+      expect(find.text('INCOME'), findsOneWidget);
+      expect(find.byKey(const Key('manage-tab-0')), findsOneWidget);
+      expect(find.byKey(const Key('manage-tab-1')), findsOneWidget);
+      // Every row is tappable — the per-row action icons are gone.
+      final foodId = await categoryId('Food');
+      expect(find.byKey(Key('cat-row-$foodId')), findsOneWidget);
+      expect(find.byIcon(LucideIcons.pencil), findsNothing);
+      expect(find.byIcon(LucideIcons.trash2), findsNothing);
+      await disposeApp(tester);
+    });
+
+    testWidgets('a row shows its monthly entry count and opens the sheet', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 100,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+
+      expect(find.text('1 entry this month'), findsOneWidget);
+      await openCategorySheet(tester, foodId);
+      expect(find.text('Edit category'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('add and rename a category through the sheets', (
+      tester,
+    ) async {
       await pumpApp(tester);
       await goToWallet(tester);
       await openManage(tester);
@@ -808,31 +864,22 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('add-category-expense')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('new-cat-name')), 'Pets');
-      await tester.tap(find.text('Add'));
+      await tester.enterText(find.byKey(const Key('cat-name')), 'Pets');
+      await tester.ensureVisible(find.byKey(const Key('cat-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cat-save')));
       await tester.pumpAndSettle();
       expect(find.text('Pets'), findsWidgets);
 
-      // Rename it via the pencil on ITS category row (keyed — the budgets
-      // section also renders the name with a different pencil).
       final petsId = await categoryId('Pets');
       final nameFinder = find.byKey(Key('cat-name-$petsId'));
-      // 'Pets' is the last expense category — above the add button we
-      // scrolled to, so scroll back UP (negative delta).
       await tester.scrollUntilVisible(nameFinder, -200);
       await tester.pumpAndSettle();
-      final row = find.ancestor(of: nameFinder, matching: find.byType(Row));
-      final pencil = find.descendant(
-        of: row.first,
-        matching: find.byIcon(LucideIcons.pencil),
-      );
-      await tester.ensureVisible(pencil);
-      await tester.pumpAndSettle();
-      await tester.tap(pencil);
-      await tester.pumpAndSettle();
-      expect(find.text('Edit category'), findsOneWidget);
+      await openCategorySheet(tester, petsId);
       await tester.enterText(find.byKey(const Key('cat-name')), 'Pet care');
-      await tester.tap(find.text('Save'));
+      await tester.ensureVisible(find.byKey(const Key('cat-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cat-save')));
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(Key('cat-name-$petsId'))).data,
@@ -855,7 +902,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('add-category-expense')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('new-cat-name')), 'Pets');
+      await tester.enterText(find.byKey(const Key('cat-name')), 'Pets');
       await tester.tap(find.byKey(const Key('glyph-tab-emoji')));
       await tester.pump();
       final emojiTile = find.byKey(const Key('glyph-emoji-🐶'));
@@ -863,7 +910,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(emojiTile);
       await tester.pump();
-      await tester.tap(find.text('Add'));
+      await tester.ensureVisible(find.byKey(const Key('cat-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cat-save')));
       await tester.pumpAndSettle();
 
       final petsId = await categoryId('Pets');
@@ -880,7 +929,7 @@ void main() {
       await disposeApp(tester);
     });
 
-    testWidgets('deleting a used category is blocked with archive offer', (
+    testWidgets('delete is disabled and explains why when in use', (
       tester,
     ) async {
       final foodId = await categoryId('Food');
@@ -893,38 +942,32 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
       await openManage(tester);
+      await openCategorySheet(tester, foodId);
 
-      await tester.scrollUntilVisible(find.byKey(Key('cat-name-$foodId')), 200);
-      await tester.pumpAndSettle();
-      final row = find.ancestor(
-        of: find.byKey(Key('cat-name-$foodId')),
-        matching: find.byType(Row),
-      );
-      await tester.tap(
-        find.descendant(
-          of: row.first,
-          matching: find.byIcon(LucideIcons.trash2),
-        ),
-      );
-      await tester.pumpAndSettle();
-      // The message names both possible blockers, so it is accurate whether a
-      // transaction or a budget row blocked the delete.
       expect(
-        find.textContaining('is used by transactions or budgets'),
+        find.text('In use, so it can only be archived. Past entries keep it.'),
         findsOneWidget,
       );
-      expect(find.text('Archive'), findsOneWidget);
-      // Category still exists.
-      expect(find.text('Food'), findsWidgets);
+      final delete = tester.widget<TextButton>(
+        find.byKey(const Key('cat-delete')),
+      );
+      expect(delete.onPressed, equals(null));
+      // Archive stays available and keeps the category.
+      expect(
+        tester
+            .widget<TextButton>(find.byKey(const Key('cat-archive')))
+            .onPressed,
+        isNot(equals(null)),
+      );
+      await tester.tap(find.byKey(const Key('cat-archive')));
+      await tester.pumpAndSettle();
+      expect(find.text('Archived (1)'), findsOneWidget);
       await disposeApp(tester);
     });
 
-    testWidgets('deleting a category with only a budget row does not crash', (
+    testWidgets('delete is disabled when only a budget row uses it', (
       tester,
     ) async {
-      // FK restrict on category_budgets blocks the delete even though the
-      // category has no transactions. The UI must degrade gracefully: a
-      // readable message that offers archiving, never a raw exception.
       final foodId = await categoryId('Food');
       await repo.setCategoryBudget(
         month: '2026-03',
@@ -934,48 +977,80 @@ void main() {
       await pumpApp(tester);
       await goToWallet(tester);
       await openManage(tester);
+      await openCategorySheet(tester, foodId);
 
-      await tester.scrollUntilVisible(find.byKey(Key('cat-name-$foodId')), 200);
-      await tester.pumpAndSettle();
-      final row = find.ancestor(
-        of: find.byKey(Key('cat-name-$foodId')),
-        matching: find.byType(Row),
-      );
-      await tester.tap(
-        find.descendant(
-          of: row.first,
-          matching: find.byIcon(LucideIcons.trash2),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // No crash: the screen is still mounted and shows an offer to archive.
-      expect(tester.takeException(), equals(null));
-      expect(find.text('Categories & budgets'), findsOneWidget);
-      // Same accurate wording as the transaction case — a budget row blocked
-      // this delete, and the user is never told about transactions only.
       expect(
-        find.text(
-          '"Food" is used by transactions or budgets — '
-          'archive it instead?',
-        ),
-        findsOneWidget,
+        tester.widget<TextButton>(find.byKey(const Key('cat-delete'))).onPressed,
+        equals(null),
       );
-      expect(find.textContaining('has transactions'), findsNothing);
-      expect(find.text('Archive'), findsOneWidget);
-      // Never surface a raw driver/SQL exception to the user.
-      expect(find.textContaining('Exception'), findsNothing);
-      expect(find.textContaining('FOREIGN KEY'), findsNothing);
-      expect(find.textContaining('SqliteException'), findsNothing);
-      // The category and its budget survived the blocked delete.
-      expect(await categoryId('Food'), foodId);
-      final budgets = await db.select(db.categoryBudgets).get();
-      expect(budgets, hasLength(1));
-      expect(budgets.single.categoryId, foodId);
       await disposeApp(tester);
     });
 
-    testWidgets('set and copy-last-month budgets', (tester) async {
+    testWidgets('an unused category can be deleted', (tester) async {
+      final tagId = await repo.addCategory(name: 'Unused', kind: 'expense');
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+      await openCategorySheet(tester, tagId);
+
+      final delete = tester.widget<TextButton>(
+        find.byKey(const Key('cat-delete')),
+      );
+      expect(delete.onPressed, isNot(equals(null)));
+      await tester.tap(find.byKey(const Key('cat-delete')));
+      await tester.pumpAndSettle();
+      final rows = await (db.select(
+        db.moneyCategories,
+      )..where((t) => t.id.equals(tagId))).get();
+      expect(rows, isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('set a category budget and remove it again', (tester) async {
+      final foodId = await categoryId('Food');
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManageBudgets(tester);
+
+      await tester.tap(find.byKey(Key('budget-row-$foodId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('budget-quick-1000')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('budget-save')));
+      await tester.pumpAndSettle();
+
+      var budgets = await db.select(db.categoryBudgets).get();
+      expect(budgets.single.amountPaisa, 100000);
+      await tester.tap(find.byKey(Key('budget-row-$foodId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('budget-remove')));
+      await tester.pumpAndSettle();
+      budgets = await db.select(db.categoryBudgets).get();
+      expect(budgets, isEmpty);
+      await disposeApp(tester);
+    });
+
+    testWidgets('set the overall budget from the overall card', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManageBudgets(tester);
+
+      await tester.tap(find.byKey(const Key('overall-budget-card')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('budget-amount')), '5000');
+      await tester.tap(find.byKey(const Key('budget-save')));
+      await tester.pumpAndSettle();
+
+      final budgets = await db.select(db.monthlyBudgets).get();
+      expect(budgets.single.amountPaisa, 500000);
+      expect(find.text('of Rs 5,000'), findsOneWidget);
+      expect(find.text('Rs 0'), findsWidgets);
+      await disposeApp(tester);
+    });
+
+    testWidgets('copy-last-month flows through the chip label', (tester) async {
       await repo.setMonthlyBudget(month: '2026-02', amountPaisa: 15000);
       final foodId = await categoryId('Food');
       await repo.setCategoryBudget(
@@ -985,17 +1060,97 @@ void main() {
       );
       await pumpApp(tester);
       await goToWallet(tester);
-      await openManage(tester);
+      await openManageBudgets(tester);
 
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('copy-last-month')),
-        200,
-      );
-      await tester.pumpAndSettle();
+      expect(find.text('Copy Feb'), findsOneWidget);
       await tester.tap(find.byKey(const Key('copy-last-month')));
       await tester.pumpAndSettle();
-      expect(find.text('Rs 150'), findsWidgets); // 15000 paisa overall
-      expect(find.text('Rs 50'), findsWidgets); // 5000 paisa Food
+      expect(find.text('Copied from Feb'), findsOneWidget);
+      expect(find.text('Rs 0 / Rs 50'), findsOneWidget);
+
+      final overall = await db.select(db.monthlyBudgets).get();
+      final march = overall.firstWhere((b) => b.month == '2026-03');
+      expect(march.amountPaisa, 15000);
+      await disposeApp(tester);
+    });
+
+    testWidgets('overall card shows the over badge and alert days line', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 20000);
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 25050,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManageBudgets(tester);
+
+      final over = tester.widget<Text>(find.text('Rs 50.50 over'));
+      expect(over.style?.color, OrbitColors.dark.alert);
+      expect(
+        find.text('20 days left · already over, so new spending adds to it'),
+        findsOneWidget,
+      );
+      expect(find.text('Rs 250.50'), findsOneWidget);
+      await disposeApp(tester);
+    });
+
+    testWidgets('unbudgeted row shows spent text and a Set chip', (
+      tester,
+    ) async {
+      final foodId = await categoryId('Food');
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 680000,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManageBudgets(tester);
+
+      expect(find.text('Rs 6,800 spent'), findsOneWidget);
+      expect(find.text('Set'), findsWidgets);
+      await disposeApp(tester);
+    });
+
+    testWidgets('no overflow at 320 px and 1.3x text', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final foodId = await categoryId('Food');
+      await repo.setMonthlyBudget(month: '2026-03', amountPaisa: 20000);
+      await repo.setCategoryBudget(
+        month: '2026-03',
+        categoryId: foodId,
+        amountPaisa: 150000,
+      );
+      await repo.addTransaction(
+        day: '2026-03-10',
+        amountPaisa: 12500050,
+        kind: 'expense',
+        categoryId: foodId,
+      );
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+      expect(tester.takeException(), null);
+
+      await tester.tap(find.byKey(const Key('manage-tab-1')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), null);
+
+      await tester.tap(find.byKey(Key('budget-row-$foodId')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), null);
       await disposeApp(tester);
     });
   });
