@@ -47,10 +47,11 @@ object AutoBackup {
                 it.isWritePermission
         }
         if (!held) return false
+        val root = rootDocUri(treeUri) ?: return false
         val doc = try {
             DocumentsContract.createDocument(
                 context.contentResolver,
-                Uri.parse(treeUri),
+                root,
                 "application/octet-stream",
                 ".orbit-write-probe"
             )
@@ -75,10 +76,11 @@ object AutoBackup {
     ): Boolean {
         val source = File(localPath)
         if (!source.isFile) return false
+        val root = rootDocUri(treeUri) ?: return false
         val doc = try {
             DocumentsContract.createDocument(
                 context.contentResolver,
-                Uri.parse(treeUri),
+                root,
                 "application/octet-stream",
                 fileName
             )
@@ -91,19 +93,10 @@ object AutoBackup {
             out.use { stream ->
                 source.inputStream().use { input -> input.copyTo(stream) }
             }
-            // Some providers rename or dedupe on create; pin the exact
-            // display name afterwards.
-            val values = android.content.ContentValues().apply {
-                put(
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    fileName
-                )
-                put(
-                    DocumentsContract.Document.COLUMN_MIME_TYPE,
-                    "application/octet-stream"
-                )
-            }
-            context.contentResolver.update(doc, values, null, null)
+            // No rename afterwards: document providers do not support
+            // ContentResolver.update, and the throw used to delete the
+            // finished backup. A provider that dedupes the name ("x (1).db")
+            // still keeps the orbit-auto- prefix, so pruning finds it.
             true
         } catch (e: Exception) {
             try {
@@ -166,14 +159,22 @@ object AutoBackup {
         if (!isAutoName(name)) return false
         val children = childrenUri(treeUri) ?: return false
         try {
+            // Document providers ignore selection/selectionArgs on child
+            // queries, so match the exact name row by row. Never trust
+            // the first row: it can be any file in the owner's folder.
             context.contentResolver.query(
                 children,
-                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID),
-                "${DocumentsContract.Document.COLUMN_DISPLAY_NAME} = ?",
-                arrayOf(name),
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME
+                ),
+                null,
+                null,
                 null
             )?.use { cursor ->
-                if (cursor.moveToFirst()) {
+                while (cursor.moveToNext()) {
+                    val rowName = cursor.getString(1) ?: continue
+                    if (rowName != name || !isAutoName(rowName)) continue
                     val doc = DocumentsContract.buildDocumentUriUsingTree(
                         Uri.parse(treeUri),
                         cursor.getString(0)
@@ -192,6 +193,21 @@ object AutoBackup {
 
     private fun isAutoName(name: String): Boolean =
         name.startsWith(AUTO_PREFIX) && name.endsWith(AUTO_SUFFIX)
+
+    /// Document URI of the picked folder itself. createDocument needs
+    /// this as the parent; the raw tree URI is not a document and makes
+    /// every create throw.
+    private fun rootDocUri(treeUri: String): Uri? {
+        return try {
+            val tree = Uri.parse(treeUri)
+            DocumentsContract.buildDocumentUriUsingTree(
+                tree,
+                DocumentsContract.getTreeDocumentId(tree)
+            )
+        } catch (e: Exception) {
+            null
+        }
+    }
 
     private fun childrenUri(treeUri: String): Uri? {
         return try {
