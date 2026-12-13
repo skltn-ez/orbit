@@ -310,6 +310,29 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('unpaused active habits do not create a Habits row value', (
+    tester,
+  ) async {
+    for (final name in ['Habit one', 'Habit two']) {
+      await db
+          .into(db.habits)
+          .insert(
+            HabitsCompanion.insert(
+              name: name,
+              kind: 'check',
+              createdAt: fixedInstant.millisecondsSinceEpoch,
+            ),
+          );
+    }
+
+    await pumpSettings(tester);
+
+    expect(find.text('0 archived'), findsNothing);
+    expect(find.byKey(const Key('settings-row-value-Habits')), findsNothing);
+
+    await disposeApp(tester);
+  });
+
   testWidgets('backup older than fourteen days is shown in coral', (
     tester,
   ) async {

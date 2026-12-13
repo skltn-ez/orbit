@@ -16,6 +16,7 @@ import '../../backup/providers/backup_providers.dart';
 import '../../coach/providers/coach_providers.dart';
 import '../../fuel/providers/fuel_providers.dart';
 import '../../fuel/ui/kcal_target_sheet.dart';
+import '../../habits/engine/habit_engine.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../../plan/providers/plan_providers.dart';
 import '../../wallet/providers/wallet_providers.dart';
@@ -44,7 +45,18 @@ class SettingsScreen extends ConsumerWidget {
         ?.where(
           (habit) =>
               habit.archivedAt == null &&
-              _isPausedOn(habit.pausedFrom, habit.pausedUntil, today),
+              isPausedDay(
+                HabitInfo(
+                  id: habit.id,
+                  kind: habit.kind,
+                  target: habit.target,
+                  scheduleMask: habit.scheduleMask,
+                  createdAtMs: habit.createdAt,
+                  pausedFrom: habit.pausedFrom,
+                  pausedUntil: habit.pausedUntil,
+                ),
+                today,
+              ),
         )
         .length;
     final themeName = ref.watch(appearanceProvider).value?.palette.name;
@@ -205,11 +217,6 @@ class SettingsScreen extends ConsumerWidget {
     if (days <= 0) return ('Today', false);
     if (days == 1) return ('1 day ago', false);
     return ('$days days ago', days > 14);
-  }
-
-  bool _isPausedOn(String? from, String? until, String today) {
-    return (from == null || today.compareTo(from) >= 0) &&
-        (until == null || today.compareTo(until) <= 0);
   }
 
   String? _currentSemesterLabel(List<PlanItem>? items, String today) {
