@@ -25,19 +25,12 @@ import '../../helpers/orbit_test_harness.dart';
 /// reacts exactly like production. No snapshots, no native job.
 class FakeAutoBackupService extends AutoBackupService {
   FakeAutoBackupService({
-    required AppDatabase db,
-    required Directory documentsDirectory,
-    required SettingsRepository settings,
-    required AutoBackupBridge bridge,
-    required Clock clock,
-  }) : _settings = settings,
-       super(
-         db: db,
-         documentsDirectory: documentsDirectory,
-         settings: settings,
-         bridge: bridge,
-         clock: clock,
-       );
+    required super.db,
+    required super.documentsDirectory,
+    required super.settings,
+    required super.bridge,
+    required super.clock,
+  }) : _settings = settings;
 
   final SettingsRepository _settings;
 

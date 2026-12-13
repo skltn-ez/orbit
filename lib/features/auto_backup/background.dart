@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../providers/auto_backup_providers.dart';
+import '../backup/providers/backup_providers.dart'
+    show appDocumentsDirProvider;
+import 'providers/auto_backup_providers.dart';
 
 /// Headless entry point for the native auto-backup JobScheduler job
 /// (`AutoBackupJobService`). Runs while the app is closed: one due-check

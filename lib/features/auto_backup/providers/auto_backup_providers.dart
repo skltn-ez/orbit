@@ -10,7 +10,6 @@ import '../../appearance/providers/appearance_providers.dart'
     show settingsRepositoryProvider;
 import '../../backup/providers/backup_providers.dart'
     show appDocumentsDirProvider;
-import '../../settings/data/settings_repository.dart';
 import '../data/auto_backup_bridge.dart';
 import '../data/auto_backup_service.dart';
 
