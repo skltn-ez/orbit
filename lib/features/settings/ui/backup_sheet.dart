@@ -12,6 +12,7 @@ import '../../../core/time/kathmandu_day.dart';
 import '../../../core/utils/local_clock.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../core/widgets/orbit_sheet.dart';
+import '../../auto_backup/ui/auto_backup_section.dart';
 import '../../backup/data/backup_files.dart';
 import '../../backup/data/backup_service.dart';
 import '../../backup/providers/backup_providers.dart';
@@ -222,6 +223,8 @@ class _BackupSheetState extends ConsumerState<BackupSheet> {
             busyColor: colors.alert,
             onTap: disabled ? null : _runRestore,
           ),
+          SizedBox(height: space.space4),
+          const AutoBackupSection(),
         ],
       ),
     );
