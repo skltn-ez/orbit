@@ -27,6 +27,8 @@ class AutoBackupFile {
 /// Every method fails soft (null / false / empty) like the other Orbit
 /// channels — the runner records the failure, never crashes.
 abstract interface class AutoBackupBridge {
+  const AutoBackupBridge();
+
   /// Opens the system folder picker. Returns the picked folder (with a
   /// persisted read+write grant taken natively), or null on cancel.
   Future<AutoBackupFolder?> pickFolder();
