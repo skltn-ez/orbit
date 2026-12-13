@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-13 — Orchestrator — ship/v0.28.0
+
+- Task: ship v0.28.0 — automatic daily backups to a chosen folder
+- Changed: pubspec 0.28.0+43, kAppVersion 0.28.0, update-test fixtures, STATUS, LOG.
+- Commits: this ship commit (ship.sh).
+- Checks: analyze ✅ · tests 1366 passed, 1 skipped · build ✅ (scripts/check.ps1) · installed — (GitHub prerelease only)
+- Notes / assumptions / left undone: none.
+
 ## 2026-12-12 — Orchestrator — ship/v0.27.6
 
 - Task: ship v0.27.6 — calendar imports all-day events and non-weekly repeats, full-day strip
