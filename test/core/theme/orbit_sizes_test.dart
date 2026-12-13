@@ -61,5 +61,13 @@ void main() {
     expect(OrbitSizes.dayPickerWidth, 140);
     expect(OrbitSizes.dayPickerHeight, 180);
     expect(OrbitSizes.dayPickerElevation, 8);
+    expect(OrbitSizes.manageTabHeight, 40);
+    expect(OrbitSizes.manageRowHeight, 60);
+    expect(OrbitSizes.manageTile, 34);
+    expect(OrbitSizes.manageTileRadius, 8);
+    expect(OrbitSizes.manageIconCell, 36);
+    expect(OrbitSizes.manageIconColumns, 7);
+    expect(OrbitSizes.manageBarThickness, 6);
+    expect(OrbitSizes.manageCategoryBarThickness, 4);
   });
 }
