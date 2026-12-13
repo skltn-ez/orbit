@@ -7,6 +7,7 @@ import '../../../core/prefs/prefs_repository.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/theme/orbit_sizes.dart';
+import '../../../core/widgets/settings_row.dart';
 
 /// Settings → Preferences (docs/redesign/REDESIGN-SPEC.md §4): grouped
 /// Off/On rows over the `prefs.*` flags in `app_settings`. Day starts and
@@ -30,13 +31,16 @@ class PreferencesScreen extends ConsumerWidget {
       String subtitle,
       bool value,
       ValueChanged<bool> onChanged,
-    ) => _PrefRow(
-      id: id,
+    ) => SettingsRow(
+      key: Key('pref-$id'),
       icon: icon,
       title: title,
       subtitle: subtitle,
-      value: value,
-      onChanged: onChanged,
+      trailing: _BoolSegments(
+        value: value,
+        onChanged: onChanged,
+        keyPrefix: 'pref-$id',
+      ),
     );
 
     return Scaffold(
@@ -56,8 +60,8 @@ class PreferencesScreen extends ConsumerWidget {
             vertical: space.space4,
           ),
           children: [
-            _PrefGroup(
-              label: 'General',
+            SettingsRowGroup(
+              title: 'General',
               rows: [
                 flagRow(
                   'tick-effect',
@@ -77,8 +81,8 @@ class PreferencesScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            _PrefGroup(
-              label: 'Today',
+            SettingsRowGroup(
+              title: 'Today',
               rows: [
                 flagRow(
                   'completed-last',
@@ -130,8 +134,8 @@ class PreferencesScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            _PrefGroup(
-              label: 'Updates',
+            SettingsRowGroup(
+              title: 'Updates',
               rows: [
                 flagRow(
                   'check-updates',
@@ -145,134 +149,6 @@ class PreferencesScreen extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// One labelled group: an uppercase header over a `surface` card whose
-/// rows are split by hairlines (none after the last row).
-class _PrefGroup extends StatelessWidget {
-  const _PrefGroup({required this.label, required this.rows});
-
-  final String label;
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            space.space1,
-            space.space5,
-            space.space1,
-            space.space2,
-          ),
-          child: Text(
-            label.toUpperCase(),
-            style: text.small.copyWith(
-              color: colors.text3,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
-          ),
-        ),
-        Container(
-          decoration: ShapeDecoration(
-            color: colors.surface,
-            shape: orbitShape(radius.card),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0)
-                  Container(height: OrbitSizes.hairline, color: colors.line),
-                rows[i],
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// One Preferences row: 44px icon tile, title + subtitle, and the Off/On
-/// segmented control on the right.
-class _PrefRow extends StatelessWidget {
-  const _PrefRow({
-    required this.id,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.value,
-    this.onChanged,
-  });
-
-  /// Stable id used for the row and segment keys (`pref-<id>`).
-  final String id;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool? value;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    return Padding(
-      key: Key('pref-$id'),
-      padding: EdgeInsets.symmetric(
-        horizontal: space.space4,
-        vertical: space.space3,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: OrbitSizes.controlCompact,
-            height: OrbitSizes.controlCompact,
-            decoration: ShapeDecoration(
-              color: colors.surface2,
-              shape: orbitShape(radius.chip),
-            ),
-            child: Icon(icon, size: OrbitSizes.iconMedium, color: colors.ink),
-          ),
-          SizedBox(width: space.space3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: text.rowTitle.copyWith(color: colors.ink)),
-                SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: text.caption.copyWith(
-                    color: colors.text2,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: space.space2),
-          _BoolSegments(
-            value: value!,
-            onChanged: onChanged!,
-            keyPrefix: 'pref-$id',
-          ),
-        ],
       ),
     );
   }

@@ -23,6 +23,21 @@ abstract final class OrbitSizes {
   /// action buttons (44).
   static const double controlCompact = 44;
 
+  /// Minimum height of a Settings row (64).
+  static const double settingsRowMinHeight = 64;
+
+  /// Horizontal padding inside a Settings row (14).
+  static const double settingsRowPaddingHorizontal = 14;
+
+  /// Vertical padding inside a Settings row (12).
+  static const double settingsRowPaddingVertical = 12;
+
+  /// Gap between the Settings row icon tile and its text (12).
+  static const double settingsRowIconGap = 12;
+
+  /// Diameter of the selected-theme indicator (24).
+  static const double selectedIndicatorSize = 24;
+
   /// Small square controls: weekly stepper buttons and the add-step row (40).
   static const double controlSmall = 40;
 

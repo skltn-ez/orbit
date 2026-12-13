@@ -27,7 +27,8 @@ class FakeChecker extends UpdateChecker {
   UpdateInfo? info;
 
   @override
-  Future<UpdateCheckResult> check() async => UpdateCheckResult(info: info, failed: false);
+  Future<UpdateCheckResult> check() async =>
+      UpdateCheckResult(info: info, failed: false);
 }
 
 class FakeKeyStore implements CoachKeyStore {
@@ -51,9 +52,8 @@ class RouteStub extends StatelessWidget {
   final String name;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(child: Text('route:$name')),
-  );
+  Widget build(BuildContext context) =>
+      Scaffold(body: Center(child: Text('route:$name')));
 }
 
 void main() {
@@ -195,14 +195,14 @@ void main() {
 
     expect(find.text('Habits'), findsOneWidget);
     expect(find.text('Archived and paused habits'), findsOneWidget);
-    expect(find.text('0 archived'), findsOneWidget);
+    expect(find.text('0 archived'), findsNothing);
 
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Semester and archived items'), findsOneWidget);
 
     expect(find.text('Fuel'), findsOneWidget);
     expect(find.text('Calorie target'), findsOneWidget);
-    expect(find.text('Not set'), findsOneWidget);
+    expect(find.text('Not set'), findsNothing);
 
     expect(find.text('Wallet'), findsOneWidget);
     expect(find.text('Budget and categories'), findsOneWidget);
@@ -212,13 +212,28 @@ void main() {
     expect(find.text('No key'), findsOneWidget);
 
     expect(find.text('What Coach sees'), findsOneWidget);
-    expect(
-      find.text('The exact numbers that leave the phone'),
-      findsOneWidget,
-    );
+    expect(find.text('The exact numbers that leave the phone'), findsOneWidget);
 
     expect(find.text('Backup and restore'), findsOneWidget);
     expect(find.text('Never'), findsOneWidget);
+    final colors = tester.element(find.byType(SettingsScreen)).orbitColors;
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('settings-row-value-Coach')))
+          .style!
+          .color,
+      colors.alert,
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const Key('settings-row-value-Backup and restore')),
+          )
+          .style!
+          .color,
+      colors.alert,
+    );
+    expect(find.byKey(const Key('settings-row-value-About')), findsNothing);
 
     expect(find.text('About'), findsOneWidget);
     expect(find.text('Updates, licences and privacy'), findsOneWidget);
@@ -239,25 +254,44 @@ void main() {
           ),
         );
     await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(
+            name: 'Paused',
+            kind: 'check',
+            createdAt: fixedInstant.millisecondsSinceEpoch,
+            pausedFrom: const Value('2026-03-10'),
+            pausedUntil: const Value('2026-03-12'),
+          ),
+        );
+    await db
         .into(db.profile)
         .insert(
-          ProfileCompanion.insert(id: const Value(1), kcalTarget: const Value(2000)),
+          ProfileCompanion.insert(
+            id: const Value(1),
+            kcalTarget: const Value(2000),
+          ),
         );
     await db
         .into(db.monthlyBudgets)
         .insert(
-          MonthlyBudgetsCompanion.insert(
-            month: month,
-            amountPaisa: 500000,
+          MonthlyBudgetsCompanion.insert(month: month, amountPaisa: 500000),
+        );
+    await db
+        .into(db.planItems)
+        .insert(
+          PlanItemsCompanion.insert(
+            name: 'Class',
+            kind: 'class',
+            weekdayMask: 1,
+            startMinute: 540,
+            endMinute: 600,
+            validFrom: const Value('2026-01-15'),
+            validUntil: const Value('2026-06-30'),
+            createdAt: fixedInstant.millisecondsSinceEpoch,
           ),
         );
-    final threeDaysAgo = DateTime.utc(
-      2026,
-      3,
-      8,
-      2,
-      15,
-    ).millisecondsSinceEpoch;
+    final threeDaysAgo = DateTime.utc(2026, 3, 8, 2, 15).millisecondsSinceEpoch;
 
     await pumpSettings(
       tester,
@@ -265,11 +299,35 @@ void main() {
       lastBackupMs: threeDaysAgo,
     );
 
-    expect(find.text('1 archived'), findsOneWidget);
+    expect(find.text('1 archived · 1 paused'), findsOneWidget);
+    expect(find.text('Jan–Jun 2026'), findsOneWidget);
     expect(find.text('2,000 kcal'), findsOneWidget);
     expect(find.text('Rs 5,000'), findsOneWidget);
     expect(find.text('Key set'), findsOneWidget);
-    expect(find.text('Last backup 3 days ago'), findsOneWidget);
+    expect(find.text('Back up your data to a file'), findsOneWidget);
+    expect(find.text('3 days ago'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('backup older than fourteen days is shown in coral', (
+    tester,
+  ) async {
+    final fifteenDaysAgo = DateTime.utc(
+      2026,
+      2,
+      24,
+      2,
+      15,
+    ).millisecondsSinceEpoch;
+    await pumpSettings(tester, lastBackupMs: fifteenDaysAgo);
+
+    final colors = tester.element(find.byType(SettingsScreen)).orbitColors;
+    final backupValue = tester.widget<Text>(
+      find.byKey(const Key('settings-row-value-Backup and restore')),
+    );
+    expect(backupValue.data, '15 days ago');
+    expect(backupValue.style!.color, colors.alert);
 
     await disposeApp(tester);
   });
@@ -359,6 +417,41 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Settings'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('Settings row chevrons align and subtitles stay one line', (
+    tester,
+  ) async {
+    await pumpSettings(tester);
+
+    final chevrons = find.byWidgetPredicate(
+      (widget) =>
+          widget is Icon &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(
+            'settings-row-chevron-',
+          ),
+    );
+    final xs = [
+      for (final element in tester.widgetList<Icon>(chevrons))
+        tester.getTopRight(find.byWidget(element)).dx,
+    ];
+    expect(xs.toSet(), hasLength(1));
+
+    final subtitles = tester.widgetList<Text>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'settings-row-subtitle-',
+            ),
+      ),
+    );
+    expect(subtitles, isNotEmpty);
+    expect(subtitles.every((subtitle) => subtitle.maxLines == 1), isTrue);
 
     await disposeApp(tester);
   });

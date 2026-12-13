@@ -3,24 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/utils/grouped_int.dart';
-import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/settings_row.dart';
 import '../../appearance/providers/appearance_providers.dart';
 import '../../backup/providers/backup_providers.dart';
 import '../../coach/providers/coach_providers.dart';
 import '../../fuel/providers/fuel_providers.dart';
 import '../../fuel/ui/kcal_target_sheet.dart';
 import '../../habits/providers/habit_providers.dart';
+import '../../plan/providers/plan_providers.dart';
 import '../../wallet/providers/wallet_providers.dart';
 import 'about_section.dart';
 import 'backup_sheet.dart';
-
-const double _groupLabelSpacing = 1.2;
 
 /// Settings — reached from the gear on the Today tab only.
 class SettingsScreen extends ConsumerWidget {
@@ -38,7 +38,18 @@ class SettingsScreen extends ConsumerWidget {
         .value
         ?.where((habit) => habit.archivedAt != null)
         .length;
+    final today = KathmanduDay.dayKey(ref.watch(clockProvider)());
+    final habits = ref.watch(allHabitsProvider).value;
+    final pausedCount = habits
+        ?.where(
+          (habit) =>
+              habit.archivedAt == null &&
+              _isPausedOn(habit.pausedFrom, habit.pausedUntil, today),
+        )
+        .length;
     final themeName = ref.watch(appearanceProvider).value?.palette.name;
+    final planItems = ref.watch(planItemsProvider).value;
+    final semesterName = _currentSemesterLabel(planItems, today);
     final month = ref.watch(currentMonthProvider);
     final walletBudget = ref
         .watch(walletMonthProvider(month))
@@ -46,6 +57,10 @@ class SettingsScreen extends ConsumerWidget {
         ?.overallBudgetPaisa;
     final keyState = ref.watch(coachApiKeyProvider);
     final lastBackupMs = ref.watch(lastBackupProvider).value;
+    final (backupValue, backupOverdue) = _backupStatus(
+      lastBackupMs,
+      ref.watch(clockProvider)(),
+    );
 
     return Scaffold(
       backgroundColor: colors.ground,
@@ -61,95 +76,115 @@ class SettingsScreen extends ConsumerWidget {
             _SettingsHeader(onBack: () => context.pop()),
             SizedBox(height: space.space4 + space.space1 * 0.5),
             const AboutSection(),
-            _SettingsGroup(
+            SettingsRowGroup(
               title: 'App',
               rows: [
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.palette,
                   title: 'Appearance',
                   subtitle: 'Theme, accent and corners',
-                  trailing: themeName,
+                  trailingValue: themeName,
+                  key: const Key('settings-row-appearance'),
                   onTap: () => context.push('/settings/appearance'),
                 ),
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.slidersHorizontal,
                   title: 'Preferences',
                   subtitle: 'Week, Today layout and feedback',
+                  key: const Key('settings-row-preferences'),
                   onTap: () => context.push('/settings/preferences'),
                 ),
               ],
             ),
-            _SettingsGroup(
+            SettingsRowGroup(
               title: 'Areas',
               rows: [
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.flame,
                   title: 'Habits',
                   subtitle: 'Archived and paused habits',
-                  trailing: archivedCount == null
+                  trailingValue:
+                      archivedCount == null ||
+                          pausedCount == null ||
+                          (archivedCount == 0 && pausedCount == 0)
                       ? null
-                      : '$archivedCount archived',
+                      : '$archivedCount archived · $pausedCount paused',
+                  key: const Key('settings-row-habits'),
                   onTap: () => context.push('/habits/manage'),
                 ),
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.calendar,
                   title: 'Plan',
                   subtitle: 'Semester and archived items',
+                  trailingValue: semesterName,
+                  key: const Key('settings-row-plan'),
                   onTap: () => context.push('/plan/manage'),
                 ),
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.fuel,
                   title: 'Fuel',
                   subtitle: 'Calorie target',
-                  trailing: kcalTarget == null
-                      ? 'Not set'
+                  trailingValue: kcalTarget == null
+                      ? null
                       : '${formatGroupedInt(kcalTarget)} kcal',
+                  key: const Key('settings-row-fuel'),
                   onTap: () => KcalTargetSheet.show(context),
                 ),
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.wallet,
                   title: 'Wallet',
                   subtitle: 'Budget and categories',
-                  trailing: walletBudget == null
+                  trailingValue: walletBudget == null
                       ? null
                       : formatPaisa(walletBudget),
+                  key: const Key('settings-row-wallet'),
                   onTap: () => context.push('/wallet/manage'),
                 ),
               ],
             ),
-            _SettingsGroup(
+            SettingsRowGroup(
               title: 'Coach',
               rows: [
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.messageSquare,
                   title: 'Coach',
                   subtitle: 'OpenRouter key and model',
-                  trailing: keyState.hasValue
+                  trailingValue: keyState.hasValue
                       ? (keyState.value != null ? 'Key set' : 'No key')
                       : null,
+                  trailingValueColor:
+                      keyState.hasValue && keyState.value == null
+                      ? colors.alert
+                      : null,
+                  key: const Key('settings-row-coach'),
                   onTap: () => context.push('/settings/coach'),
                 ),
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.eyeOff,
                   title: 'What Coach sees',
                   subtitle: 'The exact numbers that leave the phone',
+                  key: const Key('settings-row-coach-context'),
                   onTap: () => context.push('/insights/coach-context'),
                 ),
               ],
             ),
-            _SettingsGroup(
+            SettingsRowGroup(
               title: 'Data',
               rows: [
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.database,
                   title: 'Backup and restore',
-                  subtitle: _lastBackupSubtitle(ref, lastBackupMs),
+                  subtitle: 'Back up your data to a file',
+                  trailingValue: backupValue,
+                  trailingValueColor: backupOverdue ? colors.alert : null,
+                  key: const Key('settings-row-backup'),
                   onTap: () => BackupSheet.show(context),
                 ),
-                _SettingsRow(
+                SettingsRow(
                   icon: LucideIcons.info,
                   title: 'About',
                   subtitle: 'Updates, licences and privacy',
+                  key: const Key('settings-row-about'),
                   onTap: () => context.push('/about'),
                 ),
               ],
@@ -160,20 +195,61 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  /// "Never" or "Last backup today/yesterday/N days ago" in Kathmandu days.
-  String _lastBackupSubtitle(WidgetRef ref, int? utcMs) {
-    if (utcMs == null) return 'Never';
+  (String, bool) _backupStatus(int? utcMs, DateTime now) {
+    if (utcMs == null) return ('Never', true);
     final instant = DateTime.fromMillisecondsSinceEpoch(utcMs, isUtc: true);
     final backupDay = KathmanduDay.fromDayKey(KathmanduDay.dayKey(instant));
-    final today = KathmanduDay.fromDayKey(
-      KathmanduDay.dayKey(ref.read(clockProvider)()),
-    );
-    if (backupDay == null || today == null) return 'Last backup recently';
+    final today = KathmanduDay.fromDayKey(KathmanduDay.dayKey(now));
+    if (backupDay == null || today == null) return ('Recently', false);
     final days = today.difference(backupDay).inDays;
-    if (days <= 0) return 'Last backup today';
-    if (days == 1) return 'Last backup yesterday';
-    return 'Last backup $days days ago';
+    if (days <= 0) return ('Today', false);
+    if (days == 1) return ('1 day ago', false);
+    return ('$days days ago', days > 14);
   }
+
+  bool _isPausedOn(String? from, String? until, String today) {
+    return (from == null || today.compareTo(from) >= 0) &&
+        (until == null || today.compareTo(until) <= 0);
+  }
+
+  String? _currentSemesterLabel(List<PlanItem>? items, String today) {
+    if (items == null) return null;
+    for (final item in items) {
+      if (item.archivedAt != null) continue;
+      final from = item.validFrom;
+      final until = item.validUntil;
+      if (from != null &&
+          until != null &&
+          today.compareTo(from) >= 0 &&
+          today.compareTo(until) <= 0) {
+        final start = KathmanduDay.fromDayKey(from);
+        final end = KathmanduDay.fromDayKey(until);
+        if (start == null || end == null) continue;
+        if (start.year == end.year) {
+          return '${_monthName(start.month)}–${_monthName(end.month)} '
+              '${end.year}';
+        }
+        return '${_monthName(start.month)} ${start.year}–'
+            '${_monthName(end.month)} ${end.year}';
+      }
+    }
+    return null;
+  }
+
+  String _monthName(int month) => const [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ][month - 1];
 }
 
 class _SettingsHeader extends StatelessWidget {
@@ -204,147 +280,6 @@ class _SettingsHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup({required this.title, required this.rows});
-
-  final String title;
-  final List<Widget> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            space.space1,
-            space.space5,
-            space.space1,
-            space.space2,
-          ),
-          child: Text(
-            title.toUpperCase(),
-            style: text.small.copyWith(
-              color: colors.text3,
-              letterSpacing: _groupLabelSpacing,
-            ),
-          ),
-        ),
-        OrbitCard(
-          padding: EdgeInsets.zero,
-          borderRadius: radius.hero,
-          child: Column(
-            children: [
-              for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0)
-                  Container(
-                    height: OrbitSizes.hairline,
-                    color: colors.line,
-                  ),
-                rows[i],
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.trailing,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String? trailing;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-    final value = trailing;
-    final inset = space.space3 + space.space1;
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: inset, vertical: inset),
-        child: Row(
-          children: [
-            Container(
-              width: OrbitSizes.controlCompact,
-              height: OrbitSizes.controlCompact,
-              decoration: ShapeDecoration(
-                color: colors.surface2,
-                shape: orbitShape(radius.chip),
-              ),
-              child: Icon(
-                icon,
-                size: OrbitSizes.iconMedium,
-                color: colors.ink,
-              ),
-            ),
-            SizedBox(width: space.space2 + space.space1),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.rowTitle.copyWith(color: colors.ink),
-                  ),
-                  SizedBox(height: space.space1 * 0.5),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.caption.copyWith(color: colors.text2),
-                  ),
-                ],
-              ),
-            ),
-            if (value != null) ...[
-              SizedBox(width: space.space2),
-              Flexible(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.label.copyWith(color: colors.text2),
-                ),
-              ),
-            ],
-            SizedBox(width: space.space2),
-            Icon(
-              LucideIcons.chevronRight,
-              size: OrbitSizes.iconSmall,
-              color: colors.text3,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
