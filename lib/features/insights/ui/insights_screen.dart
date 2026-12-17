@@ -11,6 +11,7 @@ import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/week_start.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../core/widgets/orbit_glyph.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
@@ -28,7 +29,6 @@ class InsightsScreen extends ConsumerWidget {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
     final window = ref.watch(insightsWindowProvider);
 
     return SafeArea(
@@ -49,16 +49,11 @@ class InsightsScreen extends ConsumerWidget {
                     style: text.tabTitle.copyWith(color: colors.ink),
                   ),
                 ),
-                FilledButton(
+                OrbitButton(
                   key: const Key('insights-ask-coach'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.accent,
-                    foregroundColor: colors.onAccent,
-                    shape: orbitShape(radius.chip),
-                    textStyle: text.label,
-                  ),
+                  label: 'Ask Coach',
+                  size: OrbitButtonSize.compact,
                   onPressed: () => context.push('/insights/coach'),
-                  child: const Text('Ask Coach'),
                 ),
               ],
             ),
@@ -611,7 +606,8 @@ class _WeekRow extends StatelessWidget {
             ),
           ),
         ),
-        if (showDivider) Divider(height: 1, color: dividerColor),
+        if (showDivider)
+          Divider(height: OrbitSizes.hairline, color: dividerColor),
       ],
     );
   }

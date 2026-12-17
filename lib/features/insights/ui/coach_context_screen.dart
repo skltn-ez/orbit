@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../providers/insights_providers.dart';
 
 /// Read-only preview of the exact plain-text block the Coach would receive.
@@ -28,51 +28,36 @@ class CoachContextScreen extends ConsumerWidget {
         ? ref.watch(coachContextProvider)
         : ref.watch(coachContextForPeriodProvider(period));
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space5,
-            vertical: space.space4,
-          ),
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  key: const Key('coach-context-back'),
-                  icon: Icon(LucideIcons.arrowLeft, color: colors.ink),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-                Expanded(
-                  child: Text(
-                    'What Coach sees',
-                    style: text.screenTitle.copyWith(color: colors.ink),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: space.space2),
-            Text(
-              'Exactly the text a coach would receive. Numbers, habit names, '
-              'category names and plan names only — never a note.',
-              style: text.body.copyWith(color: colors.muted),
-            ),
-            SizedBox(height: space.space4),
-            OrbitCard(
-              child: contextText == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : SelectableText(
-                      contextText,
-                      key: const Key('coach-context-text'),
-                      style: text.caption.copyWith(
-                        color: colors.ink,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-            ),
-          ],
+    return OrbitPage(
+      title: 'What Coach sees',
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          space.space5,
+          0,
+          space.space5,
+          space.space6 * 2,
         ),
+        children: [
+          SizedBox(height: space.space2),
+          Text(
+            'Exactly the text a coach would receive. Numbers, habit names, '
+            'category names and plan names only — never a note.',
+            style: text.body.copyWith(color: colors.muted),
+          ),
+          SizedBox(height: space.space4),
+          OrbitCard(
+            child: contextText == null
+                ? const Center(child: CircularProgressIndicator())
+                : SelectableText(
+                    contextText,
+                    key: const Key('coach-context-text'),
+                    style: text.caption.copyWith(
+                      color: colors.ink,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }
