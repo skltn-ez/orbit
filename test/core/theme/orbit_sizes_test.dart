@@ -34,6 +34,9 @@ void main() {
     expect(OrbitSizes.iconSmall, 16);
     expect(OrbitSizes.iconMedium, 18);
     expect(OrbitSizes.iconLarge, 20);
+    expect(OrbitSizes.iconXSmall, 14);
+    expect(OrbitSizes.iconXLarge, 22);
+    expect(OrbitSizes.iconXXLarge, 24);
     expect(OrbitSizes.planStripChipWidth, 46);
     expect(OrbitSizes.planStripChipHeight, 64);
     expect(OrbitSizes.planStripGap, 6);

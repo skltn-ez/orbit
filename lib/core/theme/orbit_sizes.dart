@@ -121,6 +121,16 @@ abstract final class OrbitSizes {
   /// Large icon glyph size: habit icon tiles (20).
   static const double iconLarge = 20;
 
+  /// Extra-small icon glyph size (14) — extends the iconSmall/Medium/Large
+  /// scale downward.
+  static const double iconXSmall = 14;
+
+  /// Extra-large icon glyph size (22) — nav bar icons.
+  static const double iconXLarge = 22;
+
+  /// Double-extra-large icon glyph size (24).
+  static const double iconXXLarge = 24;
+
   /// Width of a Plan day-strip chip (46).
   static const double planStripChipWidth = 46;
 
