@@ -6,8 +6,10 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/motion/orbit_motion.dart';
 import '../../../core/prefs/prefs_providers.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/day_key.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../providers/today_habit_strip_providers.dart';
@@ -181,15 +183,12 @@ class _TodayHabitsSectionState extends ConsumerState<TodayHabitsSection> {
                       style: text.section.copyWith(color: colors.ink),
                     ),
                   ),
-                  TextButton(
-                    key: const Key('habit-strip-manage'),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(64, TodayHabitCard.tickSize),
-                    ),
-                    onPressed: () => context.push('/habits/manage'),
-                    child: Text(
-                      'Manage',
-                      style: text.label.copyWith(color: colors.done),
+                  IntrinsicWidth(
+                    child: OrbitButton(
+                      key: const Key('habit-strip-manage'),
+                      label: 'Manage',
+                      variant: OrbitButtonVariant.text,
+                      onPressed: () => context.push('/habits/manage'),
                     ),
                   ),
                 ],
@@ -279,7 +278,7 @@ class _GroupToggle extends StatelessWidget {
           children: [
             Icon(
               expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight,
-              size: 18,
+              size: OrbitSizes.iconMedium,
               color: colors.muted,
             ),
             SizedBox(width: space.space2),

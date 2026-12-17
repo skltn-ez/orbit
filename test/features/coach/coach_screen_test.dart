@@ -105,18 +105,42 @@ void main() {
     WidgetTester tester, {
     String? key,
     Size size = const Size(1400, 2000),
+    double textScale = 1,
     InsightsPeriod period = InsightsPeriod.week,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     final router = buildOrbitRouter();
     router.go('/insights/coach');
     await tester.pumpWidget(
       ProviderScope(
         overrides: overrides(key: key, period: period),
+        child: OrbitApp(router: router),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    return router;
+  }
+
+  Future<GoRouter> pumpCoachSettings(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final router = buildOrbitRouter();
+    router.go('/settings/coach');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
         child: OrbitApp(router: router),
       ),
     );
@@ -171,10 +195,24 @@ void main() {
       expect(find.text('What Coach sees'), findsNothing);
       expect(find.byKey(const Key('coach-period')), findsNothing);
 
-      final back = tester.getRect(find.byKey(const Key('coach-back')));
+      final back = tester.getRect(find.bySemanticsLabel('Back'));
       final plus = tester.getRect(find.byKey(const Key('coach-new-chat')));
       expect(back.left, greaterThanOrEqualTo(0));
       expect(plus.right, lessThanOrEqualTo(360));
+
+      await disposeApp(tester);
+    });
+
+    testWidgets('Coach settings title fits 320dp at 1.3x text scale', (
+      tester,
+    ) async {
+      final router = await pumpCoachSettings(tester);
+      addTearDown(router.dispose);
+      await pumpUntil(tester, find.byKey(const Key('coach-key-field')));
+
+      expect(find.byKey(const Key('coach-key-field')), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Coach').first).style?.fontSize, 26);
+      expect(tester.takeException(), isNull);
 
       await disposeApp(tester);
     });
@@ -227,10 +265,7 @@ void main() {
       expect(find.byKey(const Key('coach-input')), findsNothing);
 
       await tester.tap(find.byKey(const Key('coach-no-key-settings')));
-      await pumpUntil(
-        tester,
-        find.byKey(const Key('coach-key-field')),
-      );
+      await pumpUntil(tester, find.byKey(const Key('coach-key-field')));
       expect(find.byKey(const Key('coach-key-field')), findsOneWidget);
 
       await disposeApp(tester);
@@ -398,10 +433,7 @@ void main() {
       await pumpCoach(tester, key: testKey);
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
-      await tester.enterText(
-        find.byKey(const Key('coach-input')),
-        'hello?',
-      );
+      await tester.enterText(find.byKey(const Key('coach-input')), 'hello?');
       await tester.pump();
       await tester.tap(find.byKey(const Key('coach-send')));
       await pumpUntil(tester, find.byKey(const Key('coach-error')));
@@ -410,21 +442,14 @@ void main() {
       expect(find.byKey(const Key('coach-error-details')), findsNothing);
       await tester.tap(find.byKey(const Key('coach-error-details-toggle')));
       await tester.pump();
+      expect(find.byKey(const Key('coach-error-details')), findsOneWidget);
       expect(
-        find.byKey(const Key('coach-error-details')),
-        findsOneWidget,
-      );
-      expect(
-        tester
-            .widget<Text>(find.byKey(const Key('coach-error-details')))
-            .data,
+        tester.widget<Text>(find.byKey(const Key('coach-error-details'))).data,
         'socket errno=13',
       );
       // The category never leaks the key.
       expect(
-        tester
-            .widget<Text>(find.byKey(const Key('coach-error-details')))
-            .data,
+        tester.widget<Text>(find.byKey(const Key('coach-error-details'))).data,
         isNot(contains(testKey)),
       );
 
@@ -435,11 +460,7 @@ void main() {
       tester,
     ) async {
       transport.postQueue.add(replyJson());
-      await pumpCoach(
-        tester,
-        key: testKey,
-        period: InsightsPeriod.thirtyDays,
-      );
+      await pumpCoach(tester, key: testKey, period: InsightsPeriod.thirtyDays);
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
 
       await tapFirstStarter(tester);
@@ -492,7 +513,10 @@ void main() {
         find.textContaining('Your sleep streak is carrying the week.'),
         findsOneWidget,
       );
-      expect(find.textContaining('Keep the gym slot on Monday.'), findsOneWidget);
+      expect(
+        find.textContaining('Keep the gym slot on Monday.'),
+        findsOneWidget,
+      );
       // … and so is the card.
       expect(find.byKey(const Key('coach-card-habits_week')), findsOneWidget);
       // The tag itself never reaches the screen.
@@ -597,10 +621,7 @@ void main() {
       await tester.tap(find.byKey(const Key('coach-card-plan_today')));
       await pumpUntil(tester, find.text('Plan'));
 
-      expect(
-        router.routerDelegate.currentConfiguration.uri.path,
-        '/plan',
-      );
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/plan');
 
       await disposeApp(tester);
     });
@@ -628,14 +649,16 @@ void main() {
   group('layout', () {
     testWidgets('fits a 360x640 screen with no overflow', (tester) async {
       transport.postQueue.add(
-        replyJson('**Sleep** is your anchor this week. Keep the gym slot '
-            'on Monday and log dinner as you cook it, not the next morning.'),
+        replyJson(
+          '**Sleep** is your anchor this week. Keep the gym slot '
+          'on Monday and log dinner as you cook it, not the next morning.',
+        ),
       );
       await pumpCoach(tester, key: testKey, size: const Size(360, 640));
       await pumpUntil(tester, find.byKey(const Key('coach-empty-hint')));
 
       // Header, empty state and composer all fit at 360dp.
-      expect(find.byKey(const Key('coach-back')), findsOneWidget);
+      expect(find.bySemanticsLabel('Back'), findsOneWidget);
       expect(find.byKey(const Key('coach-new-chat')), findsOneWidget);
       expect(find.byKey(const Key('coach-input')), findsOneWidget);
       expect(find.byKey(const Key(firstStarter)), findsOneWidget);
@@ -650,17 +673,23 @@ void main() {
     });
 
     testWidgets('fits 320dp at 1.3x text scale', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       transport.postQueue.add(
-        replyJson('**Sleep** is strong.\n'
-            '- Keep the gym slot on Monday\n'
-            '- Log dinner as you cook'),
+        replyJson(
+          '**Sleep** is strong.\n'
+          '- Keep the gym slot on Monday\n'
+          '- Log dinner as you cook',
+        ),
       );
-      await pumpCoach(tester, key: testKey, size: const Size(320, 640));
+      await pumpCoach(
+        tester,
+        key: testKey,
+        size: const Size(320, 640),
+        textScale: 1.3,
+      );
       await pumpUntil(tester, find.byKey(const Key('coach-empty-hint')));
       expect(find.byKey(const Key('coach-new-chat')), findsOneWidget);
       expect(find.byKey(const Key(firstStarter)), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Coach').first).style?.fontSize, 26);
       expect(tester.takeException(), isNull);
 
       await tapFirstStarter(tester);
@@ -703,9 +732,11 @@ void main() {
 
     testWidgets('bold and bullets render without asterisks', (tester) async {
       transport.postQueue.add(
-        replyJson('Your **sleep** streak is the bright spot.\n'
-            '- Keep the **gym** slot on Monday\n'
-            '- Log dinner as you cook'),
+        replyJson(
+          'Your **sleep** streak is the bright spot.\n'
+          '- Keep the **gym** slot on Monday\n'
+          '- Log dinner as you cook',
+        ),
       );
       await pumpCoach(tester, key: testKey, size: const Size(360, 640));
       await pumpUntil(tester, find.byKey(const Key('coach-input')));
@@ -724,8 +755,7 @@ void main() {
       expect(
         spans.any(
           (span) =>
-              span.style?.fontWeight == FontWeight.w700 &&
-              span.text == 'sleep',
+              span.style?.fontWeight == FontWeight.w700 && span.text == 'sleep',
         ),
         isTrue,
       );
