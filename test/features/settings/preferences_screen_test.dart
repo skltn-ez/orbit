@@ -229,6 +229,10 @@ void main() {
     await pumpPreferences(tester, size: const Size(320, 1400), textScale: 1.3);
 
     expect(tester.takeException(), isNull);
+    expect(
+      tester.widget<Text>(find.text('Preferences').first).style?.fontSize,
+      26,
+    );
     expect(find.text('Shrink nav on scroll'), findsOneWidget);
 
     await disposeApp(tester);

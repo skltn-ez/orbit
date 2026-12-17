@@ -5,11 +5,11 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
-import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/utils/grouped_int.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/settings_row.dart';
 import '../../appearance/providers/appearance_providers.dart';
 import '../../backup/providers/backup_providers.dart';
@@ -74,135 +74,131 @@ class SettingsScreen extends ConsumerWidget {
       ref.watch(clockProvider)(),
     );
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            space.space5,
-            space.space6 + space.space4,
-            space.space5,
-            space.space6 * 2,
-          ),
-          children: [
-            _SettingsHeader(onBack: () => context.pop()),
-            SizedBox(height: space.space4 + space.space1 * 0.5),
-            const AboutSection(),
-            SettingsRowGroup(
-              title: 'App',
-              rows: [
-                SettingsRow(
-                  icon: LucideIcons.palette,
-                  title: 'Appearance',
-                  subtitle: 'Theme, accent and corners',
-                  trailingValue: themeName,
-                  key: const Key('settings-row-appearance'),
-                  onTap: () => context.push('/settings/appearance'),
-                ),
-                SettingsRow(
-                  icon: LucideIcons.slidersHorizontal,
-                  title: 'Preferences',
-                  subtitle: 'Week, Today layout and feedback',
-                  key: const Key('settings-row-preferences'),
-                  onTap: () => context.push('/settings/preferences'),
-                ),
-              ],
-            ),
-            SettingsRowGroup(
-              title: 'Areas',
-              rows: [
-                SettingsRow(
-                  icon: LucideIcons.flame,
-                  title: 'Habits',
-                  subtitle: 'Archived and paused habits',
-                  trailingValue:
-                      archivedCount == null ||
-                          pausedCount == null ||
-                          (archivedCount == 0 && pausedCount == 0)
-                      ? null
-                      : '$archivedCount archived · $pausedCount paused',
-                  key: const Key('settings-row-habits'),
-                  onTap: () => context.push('/habits/manage'),
-                ),
-                SettingsRow(
-                  icon: LucideIcons.calendar,
-                  title: 'Plan',
-                  subtitle: 'Semester and archived items',
-                  trailingValue: semesterName,
-                  key: const Key('settings-row-plan'),
-                  onTap: () => context.push('/plan/manage'),
-                ),
-                SettingsRow(
-                  icon: LucideIcons.fuel,
-                  title: 'Fuel',
-                  subtitle: 'Calorie target',
-                  trailingValue: kcalTarget == null
-                      ? null
-                      : '${formatGroupedInt(kcalTarget)} kcal',
-                  key: const Key('settings-row-fuel'),
-                  onTap: () => KcalTargetSheet.show(context),
-                ),
-                SettingsRow(
-                  icon: LucideIcons.wallet,
-                  title: 'Wallet',
-                  subtitle: 'Budget and categories',
-                  trailingValue: walletBudget == null
-                      ? null
-                      : formatPaisa(walletBudget),
-                  key: const Key('settings-row-wallet'),
-                  onTap: () => context.push('/wallet/manage'),
-                ),
-              ],
-            ),
-            SettingsRowGroup(
-              title: 'Coach',
-              rows: [
-                SettingsRow(
-                  icon: LucideIcons.messageSquare,
-                  title: 'Coach',
-                  subtitle: 'OpenRouter key and model',
-                  trailingValue: keyState.hasValue
-                      ? (keyState.value != null ? 'Key set' : 'No key')
-                      : null,
-                  trailingValueColor:
-                      keyState.hasValue && keyState.value == null
-                      ? colors.alert
-                      : null,
-                  key: const Key('settings-row-coach'),
-                  onTap: () => context.push('/settings/coach'),
-                ),
-                SettingsRow(
-                  icon: LucideIcons.eyeOff,
-                  title: 'What Coach sees',
-                  subtitle: 'The exact numbers that leave the phone',
-                  key: const Key('settings-row-coach-context'),
-                  onTap: () => context.push('/insights/coach-context'),
-                ),
-              ],
-            ),
-            SettingsRowGroup(
-              title: 'Data',
-              rows: [
-                SettingsRow(
-                  icon: LucideIcons.database,
-                  title: 'Backup and restore',
-                  subtitle: 'Back up your data to a file',
-                  trailingValue: backupValue,
-                  trailingValueColor: backupOverdue ? colors.alert : null,
-                  key: const Key('settings-row-backup'),
-                  onTap: () => BackupSheet.show(context),
-                ),
-                SettingsRow(
-                  icon: LucideIcons.info,
-                  title: 'About',
-                  subtitle: 'Updates, licences and privacy',
-                  key: const Key('settings-row-about'),
-                  onTap: () => context.push('/about'),
-                ),
-              ],
-            ),
-          ],
+    return OrbitPage(
+      title: 'Settings',
+      onBack: context.pop,
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          space.space5,
+          0,
+          space.space5,
+          space.space6 * 2,
         ),
+        children: [
+          const AboutSection(),
+          SettingsRowGroup(
+            title: 'App',
+            rows: [
+              SettingsRow(
+                icon: LucideIcons.palette,
+                title: 'Appearance',
+                subtitle: 'Theme, accent and corners',
+                trailingValue: themeName,
+                key: const Key('settings-row-appearance'),
+                onTap: () => context.push('/settings/appearance'),
+              ),
+              SettingsRow(
+                icon: LucideIcons.slidersHorizontal,
+                title: 'Preferences',
+                subtitle: 'Week, Today layout and feedback',
+                key: const Key('settings-row-preferences'),
+                onTap: () => context.push('/settings/preferences'),
+              ),
+            ],
+          ),
+          SettingsRowGroup(
+            title: 'Areas',
+            rows: [
+              SettingsRow(
+                icon: LucideIcons.flame,
+                title: 'Habits',
+                subtitle: 'Archived and paused habits',
+                trailingValue:
+                    archivedCount == null ||
+                        pausedCount == null ||
+                        (archivedCount == 0 && pausedCount == 0)
+                    ? null
+                    : '$archivedCount archived · $pausedCount paused',
+                key: const Key('settings-row-habits'),
+                onTap: () => context.push('/habits/manage'),
+              ),
+              SettingsRow(
+                icon: LucideIcons.calendar,
+                title: 'Plan',
+                subtitle: 'Semester and archived items',
+                trailingValue: semesterName,
+                key: const Key('settings-row-plan'),
+                onTap: () => context.push('/plan/manage'),
+              ),
+              SettingsRow(
+                icon: LucideIcons.fuel,
+                title: 'Fuel',
+                subtitle: 'Calorie target',
+                trailingValue: kcalTarget == null
+                    ? null
+                    : '${formatGroupedInt(kcalTarget)} kcal',
+                key: const Key('settings-row-fuel'),
+                onTap: () => KcalTargetSheet.show(context),
+              ),
+              SettingsRow(
+                icon: LucideIcons.wallet,
+                title: 'Wallet',
+                subtitle: 'Budget and categories',
+                trailingValue: walletBudget == null
+                    ? null
+                    : formatPaisa(walletBudget),
+                key: const Key('settings-row-wallet'),
+                onTap: () => context.push('/wallet/manage'),
+              ),
+            ],
+          ),
+          SettingsRowGroup(
+            title: 'Coach',
+            rows: [
+              SettingsRow(
+                icon: LucideIcons.messageSquare,
+                title: 'Coach',
+                subtitle: 'OpenRouter key and model',
+                trailingValue: keyState.hasValue
+                    ? (keyState.value != null ? 'Key set' : 'No key')
+                    : null,
+                trailingValueColor: keyState.hasValue && keyState.value == null
+                    ? colors.alert
+                    : null,
+                key: const Key('settings-row-coach'),
+                onTap: () => context.push('/settings/coach'),
+              ),
+              SettingsRow(
+                icon: LucideIcons.eyeOff,
+                title: 'What Coach sees',
+                subtitle: 'The exact numbers that leave the phone',
+                key: const Key('settings-row-coach-context'),
+                onTap: () => context.push('/insights/coach-context'),
+              ),
+            ],
+          ),
+          SettingsRowGroup(
+            title: 'Data',
+            rows: [
+              SettingsRow(
+                icon: LucideIcons.database,
+                title: 'Backup and restore',
+                subtitle: 'Back up your data to a file',
+                trailingValue: backupValue,
+                trailingValueColor: backupOverdue ? colors.alert : null,
+                key: const Key('settings-row-backup'),
+                onTap: () => BackupSheet.show(context),
+              ),
+              SettingsRow(
+                icon: LucideIcons.info,
+                title: 'About',
+                subtitle: 'Updates, licences and privacy',
+                key: const Key('settings-row-about'),
+                onTap: () => context.push('/about'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -257,36 +253,4 @@ class SettingsScreen extends ConsumerWidget {
     'Nov',
     'Dec',
   ][month - 1];
-}
-
-class _SettingsHeader extends StatelessWidget {
-  const _SettingsHeader({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-
-    return Row(
-      children: [
-        IconButton(
-          key: const Key('settings-back'),
-          padding: EdgeInsets.zero,
-          iconSize: OrbitSizes.iconLarge,
-          icon: Icon(LucideIcons.chevronLeft, color: colors.ink),
-          onPressed: onBack,
-        ),
-        SizedBox(width: space.space1),
-        Expanded(
-          child: Text(
-            'Settings',
-            style: text.pageTitle.copyWith(color: colors.ink),
-          ),
-        ),
-      ],
-    );
-  }
 }

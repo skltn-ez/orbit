@@ -4,9 +4,10 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/prefs/prefs_repository.dart';
-import '../../../core/theme/orbit_theme.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/theme/orbit_sizes.dart';
+import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/settings_row.dart';
 
 /// Settings → Preferences (docs/redesign/REDESIGN-SPEC.md §4): grouped
@@ -17,8 +18,6 @@ class PreferencesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
     final space = context.orbitSpace;
     final prefs = ref.watch(prefsProvider).value ?? const PrefsState();
     final updatesEnabled = ref.watch(updateProvider).enabled;
@@ -43,112 +42,104 @@ class PreferencesScreen extends ConsumerWidget {
       ),
     );
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      appBar: AppBar(
-        backgroundColor: colors.ground,
-        foregroundColor: colors.ink,
-        title: Text(
-          'Preferences',
-          style: text.screenTitle.copyWith(color: colors.ink),
+    return OrbitPage(
+      title: 'Preferences',
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          space.space5,
+          0,
+          space.space5,
+          space.space6 * 2,
         ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space5,
-            vertical: space.space4,
+        children: [
+          SettingsRowGroup(
+            title: 'General',
+            rows: [
+              flagRow(
+                'tick-effect',
+                LucideIcons.sparkles,
+                'Tick effect',
+                'The pop when you finish a habit',
+                prefs.tickEffect,
+                (v) => controller.set(prefsTickEffectKey, v),
+              ),
+              flagRow(
+                'haptics',
+                LucideIcons.vibrate,
+                'Haptics',
+                'A light buzz on tick and log',
+                prefs.haptics,
+                (v) => controller.set(prefsHapticsKey, v),
+              ),
+            ],
           ),
-          children: [
-            SettingsRowGroup(
-              title: 'General',
-              rows: [
-                flagRow(
-                  'tick-effect',
-                  LucideIcons.sparkles,
-                  'Tick effect',
-                  'The pop when you finish a habit',
-                  prefs.tickEffect,
-                  (v) => controller.set(prefsTickEffectKey, v),
-                ),
-                flagRow(
-                  'haptics',
-                  LucideIcons.vibrate,
-                  'Haptics',
-                  'A light buzz on tick and log',
-                  prefs.haptics,
-                  (v) => controller.set(prefsHapticsKey, v),
-                ),
-              ],
-            ),
-            SettingsRowGroup(
-              title: 'Today',
-              rows: [
-                flagRow(
-                  'completed-last',
-                  LucideIcons.arrowDownWideNarrow,
-                  'Completed last',
-                  'Finished habits move to the bottom',
-                  prefs.completedLast,
-                  (v) => controller.set(prefsCompletedLastKey, v),
-                ),
-                flagRow(
-                  'only-today',
-                  LucideIcons.eyeOff,
-                  'Only today\u2019s habits',
-                  'Hide habits not scheduled today',
-                  prefs.onlyToday,
-                  (v) => controller.set(prefsOnlyTodayKey, v),
-                ),
-                flagRow(
-                  'show-paused',
-                  LucideIcons.pause,
-                  'Show paused group',
-                  'The collapsed Paused list under habits',
-                  prefs.showPaused,
-                  (v) => controller.set(prefsShowPausedKey, v),
-                ),
-                flagRow(
-                  'view-switcher',
-                  LucideIcons.layoutGrid,
-                  'View switcher',
-                  'Week / Month / Year buttons on Today',
-                  prefs.viewSwitcher,
-                  (v) => controller.set(prefsViewSwitcherKey, v),
-                ),
-                flagRow(
-                  'quotes',
-                  LucideIcons.quote,
-                  'Quotes',
-                  'A short line under Next up',
-                  prefs.quotes,
-                  (v) => controller.set(prefsQuotesKey, v),
-                ),
-                flagRow(
-                  'shrink-nav',
-                  LucideIcons.arrowDownToLine,
-                  'Shrink nav on scroll',
-                  'The bar becomes an icon pill',
-                  prefs.shrinkNav,
-                  (v) => controller.set(prefsShrinkNavKey, v),
-                ),
-              ],
-            ),
-            SettingsRowGroup(
-              title: 'Updates',
-              rows: [
-                flagRow(
-                  'check-updates',
-                  LucideIcons.refreshCw,
-                  'Check for updates',
-                  'Asks GitHub at most every 12 hours',
-                  updatesEnabled,
-                  (v) => ref.read(updateProvider.notifier).setEnabled(v),
-                ),
-              ],
-            ),
-          ],
-        ),
+          SettingsRowGroup(
+            title: 'Today',
+            rows: [
+              flagRow(
+                'completed-last',
+                LucideIcons.arrowDownWideNarrow,
+                'Completed last',
+                'Finished habits move to the bottom',
+                prefs.completedLast,
+                (v) => controller.set(prefsCompletedLastKey, v),
+              ),
+              flagRow(
+                'only-today',
+                LucideIcons.eyeOff,
+                'Only today\u2019s habits',
+                'Hide habits not scheduled today',
+                prefs.onlyToday,
+                (v) => controller.set(prefsOnlyTodayKey, v),
+              ),
+              flagRow(
+                'show-paused',
+                LucideIcons.pause,
+                'Show paused group',
+                'The collapsed Paused list under habits',
+                prefs.showPaused,
+                (v) => controller.set(prefsShowPausedKey, v),
+              ),
+              flagRow(
+                'view-switcher',
+                LucideIcons.layoutGrid,
+                'View switcher',
+                'Week / Month / Year buttons on Today',
+                prefs.viewSwitcher,
+                (v) => controller.set(prefsViewSwitcherKey, v),
+              ),
+              flagRow(
+                'quotes',
+                LucideIcons.quote,
+                'Quotes',
+                'A short line under Next up',
+                prefs.quotes,
+                (v) => controller.set(prefsQuotesKey, v),
+              ),
+              flagRow(
+                'shrink-nav',
+                LucideIcons.arrowDownToLine,
+                'Shrink nav on scroll',
+                'The bar becomes an icon pill',
+                prefs.shrinkNav,
+                (v) => controller.set(prefsShrinkNavKey, v),
+              ),
+            ],
+          ),
+          SettingsRowGroup(
+            title: 'Updates',
+            rows: [
+              flagRow(
+                'check-updates',
+                LucideIcons.refreshCw,
+                'Check for updates',
+                'Asks GitHub at most every 12 hours',
+                updatesEnabled,
+                (v) => ref.read(updateProvider.notifier).setEnabled(v),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -170,7 +161,7 @@ class _BoolSegments extends StatelessWidget {
   /// Prefix for the segment keys (`<keyPrefix>-seg-on|off`).
   final String keyPrefix;
 
-  static const double _segmentWidth = 44;
+  static const double _segmentWidth = OrbitSizes.controlCompact;
 
   @override
   Widget build(BuildContext context) {

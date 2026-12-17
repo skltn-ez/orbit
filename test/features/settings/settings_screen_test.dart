@@ -440,6 +440,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Settings'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Settings')).style?.fontSize, 26);
 
     await disposeApp(tester);
   });

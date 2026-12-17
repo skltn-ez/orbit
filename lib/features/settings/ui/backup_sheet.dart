@@ -11,13 +11,15 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/utils/local_clock.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_confirm.dart';
 import '../../../core/widgets/orbit_sheet.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
 import '../../auto_backup/ui/auto_backup_section.dart';
 import '../../backup/data/backup_files.dart';
 import '../../backup/data/backup_service.dart';
 import '../../backup/providers/backup_providers.dart';
 
-const double _actionIconSize = 22;
+const double _actionIconSize = OrbitSizes.iconXLarge;
 
 /// Backup and restore, moved out of the Settings hub into its own sheet.
 /// Behaviour is unchanged from the hub: the same save dialog, restore
@@ -26,10 +28,7 @@ class BackupSheet extends ConsumerStatefulWidget {
   const BackupSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showOrbitSheet<void>(
-      context,
-      builder: (_) => const BackupSheet(),
-    );
+    return showOrbitSheet<void>(context, builder: (_) => const BackupSheet());
   }
 
   @override
@@ -57,17 +56,12 @@ class _BackupSheetState extends ConsumerState<BackupSheet> {
       );
       ref.invalidate(lastBackupProvider);
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
       if (saved) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Backup saved.')),
-        );
+        showOrbitSnackBar(context, 'Backup saved.');
       }
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Backup failed: $error')),
-      );
+      showOrbitSnackBar(context, 'Backup failed: $error');
     } finally {
       if (mounted) setState(() => _backupBusy = false);
     }
@@ -79,40 +73,14 @@ class _BackupSheetState extends ConsumerState<BackupSheet> {
     final db = ref.read(appDatabaseProvider);
     if (service == null) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final colors = context.orbitColors;
-        final text = context.orbitText;
-        return AlertDialog(
-          backgroundColor: colors.surface,
-          title: Text(
-            'Restore from backup?',
-            style: text.rowTitle.copyWith(color: colors.ink),
-          ),
-          content: Text(
-            'All current data will be replaced by the backup you pick. '
-            'A safety copy of your current data is kept first.',
-            style: text.body.copyWith(color: colors.muted),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                'Cancel',
-                style: text.body.copyWith(color: colors.muted),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(
-                'Restore',
-                style: text.label.copyWith(color: colors.alert),
-              ),
-            ),
-          ],
-        );
-      },
+    final confirmed = await showOrbitConfirm(
+      context,
+      title: 'Restore from backup?',
+      message:
+          'All current data will be replaced by the backup you pick. '
+          'A safety copy of your current data is kept first.',
+      confirmLabel: 'Restore',
+      destructive: true,
     );
     if (confirmed != true || !mounted) return;
 
@@ -128,24 +96,16 @@ class _BackupSheetState extends ConsumerState<BackupSheet> {
       tempPick = picked.path == null ? file : null;
       await service.restoreFromFile(backupFile: file, db: db);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Backup restored.')),
-      );
+      showOrbitSnackBar(context, 'Backup restored.');
     } on BackupValidationException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      showOrbitSnackBar(context, error.message);
     } on BackupRestoreException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      showOrbitSnackBar(context, error.message);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Restore failed: $error')),
-      );
+      showOrbitSnackBar(context, 'Restore failed: $error');
     } finally {
       // A content:// pick is streamed into a temp file we own — remove it.
       final pick = tempPick;
@@ -269,10 +229,7 @@ class _BackupAction extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  style: text.rowTitle.copyWith(color: colors.ink),
-                ),
+                Text(title, style: text.rowTitle.copyWith(color: colors.ink)),
                 Text(
                   subtitle,
                   maxLines: 1,

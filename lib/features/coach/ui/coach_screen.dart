@@ -11,7 +11,9 @@ import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_header_button.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
 import '../data/coach_client.dart';
 import '../domain/coach_card_tags.dart';
@@ -79,27 +81,43 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
     final space = context.orbitSpace;
     final keyAsync = ref.watch(coachApiKeyProvider);
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _header(colors, text, space),
-            Expanded(
-              child: keyAsync.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : keyAsync.value == null || keyAsync.value!.isEmpty
-                  ? _NoKeyCard(space: space)
-                  : _ChatBody(input: _input, onSend: _send),
-            ),
-          ],
+    final period = ref.watch(coachPeriodProvider);
+    return OrbitPage(
+      title: 'Coach',
+      onBack: context.pop,
+      actions: [
+        OrbitHeaderButton(
+          key: const Key('coach-what-sees'),
+          icon: LucideIcons.eye,
+          label: 'What Coach sees',
+          onTap: () => context.push('/insights/coach-context', extra: period),
         ),
+      ],
+      body: Column(
+        children: [
+          _privacySubline(colors, text, space),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OrbitHeaderButton(
+              key: const Key('coach-new-chat'),
+              icon: LucideIcons.plus,
+              label: 'New chat',
+              onTap: _newChat,
+            ),
+          ),
+          Expanded(
+            child: keyAsync.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : keyAsync.value == null || keyAsync.value!.isEmpty
+                ? _NoKeyCard(space: space)
+                : _ChatBody(input: _input, onSend: _send),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _header(OrbitColors colors, OrbitText text, OrbitSpace space) {
-    final period = ref.watch(coachPeriodProvider);
+  Widget _privacySubline(OrbitColors colors, OrbitText text, OrbitSpace space) {
     return Container(
       padding: EdgeInsets.fromLTRB(
         space.space4,
@@ -112,64 +130,22 @@ class _CoachScreenState extends ConsumerState<CoachScreen> {
       ),
       child: Row(
         children: [
-          IconButton(
-            key: const Key('coach-back'),
-            tooltip: 'Back to Insights',
-            padding: EdgeInsets.zero,
-            iconSize: OrbitSizes.iconLarge,
-            icon: Icon(LucideIcons.chevronLeft, color: colors.ink),
-            onPressed: () => Navigator.of(context).pop(),
+          Icon(
+            LucideIcons.lock,
+            size: OrbitSizes.iconXSmall,
+            color: colors.text2,
           ),
-          SizedBox(width: space.space3),
+          SizedBox(width: space.space1),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Coach',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.pageTitle.copyWith(color: colors.ink),
-                ),
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.lock,
-                      size: OrbitSizes.iconSmall - 2,
-                      color: colors.text2,
-                    ),
-                    SizedBox(width: space.space1 + 1),
-                    Flexible(
-                      child: Text(
-                        'Numbers and names only',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.small.copyWith(
-                          color: colors.text2,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+            child: Text(
+              'Numbers and names only',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.small.copyWith(
+                color: colors.text2,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          SizedBox(width: space.space3),
-          OrbitHeaderButton(
-            key: const Key('coach-what-sees'),
-            icon: LucideIcons.eye,
-            label: 'What Coach sees',
-            onTap: () =>
-                context.push('/insights/coach-context', extra: period),
-          ),
-          SizedBox(width: space.space3),
-          OrbitHeaderButton(
-            key: const Key('coach-new-chat'),
-            icon: LucideIcons.plus,
-            label: 'New chat',
-            onTap: _newChat,
           ),
         ],
       ),
@@ -203,11 +179,7 @@ class _NoKeyCard extends StatelessWidget {
                   color: colors.surface2,
                   shape: orbitShape(radius.hero),
                 ),
-                child: Icon(
-                  LucideIcons.keyRound,
-                  color: colors.ink,
-                  size: 26,
-                ),
+                child: Icon(LucideIcons.keyRound, color: colors.ink, size: 26),
               ),
               SizedBox(height: space.space3),
               Text(
@@ -226,23 +198,11 @@ class _NoKeyCard extends StatelessWidget {
                 ),
               ),
               SizedBox(height: space.space4),
-              FilledButton(
+              OrbitButton(
                 key: const Key('coach-no-key-settings'),
+                label: 'Open Coach settings',
                 onPressed: () => context.push('/settings/coach'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.accent,
-                  foregroundColor: colors.onAccent,
-                  minimumSize: const Size(0, OrbitSizes.controlHeight),
-                  padding: EdgeInsets.symmetric(horizontal: space.space5),
-                  shape: orbitShape(radius.hero),
-                ),
-                child: Text(
-                  'Open Coach settings',
-                  style: text.bodyStrong.copyWith(
-                    color: colors.onAccent,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                expand: true,
               ),
               SizedBox(height: space.space2),
               Text(
@@ -327,7 +287,8 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
                           space.space4,
                           space.space3,
                         ),
-                        itemCount: messages.length +
+                        itemCount:
+                            messages.length +
                             (sending ? 1 : 0) +
                             (showError ? 1 : 0),
                         itemBuilder: (context, index) {
@@ -481,7 +442,7 @@ class _StarterRow extends StatelessWidget {
         key: Key('coach-starter-$label'),
         onTap: onTap,
         child: SizedBox(
-          height: 52,
+          height: OrbitSizes.controlTall,
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: space.space3 + 4),
             child: Row(
@@ -523,49 +484,40 @@ class _PrivacyNotice extends ConsumerWidget {
     final text = context.orbitText;
     final period = ref.watch(coachPeriodProvider);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        space.space4,
-        space.space2,
-        space.space4,
-        0,
-      ),
+      padding: EdgeInsets.fromLTRB(space.space4, space.space2, space.space4, 0),
       child: OrbitCard(
         key: const Key('coach-privacy-notice'),
-        child: Row(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(LucideIcons.eye, color: colors.habit, size: 20),
-            SizedBox(width: space.space3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  LucideIcons.eye,
+                  color: colors.habit,
+                  size: OrbitSizes.iconLarge,
+                ),
+                SizedBox(width: space.space3),
+                Expanded(
+                  child: Text(
                     'Before you send: Orbit shares only the "What Coach '
                     'sees" numbers and your messages with OpenRouter. '
                     'Notes, food names and transaction details never '
                     'leave the phone.',
                     style: text.caption.copyWith(color: colors.ink),
                   ),
-                  SizedBox(height: space.space1),
-                  TextButton(
-                    key: const Key('coach-privacy-link'),
-                    onPressed: () => context.push(
-                      '/insights/coach-context',
-                      extra: period,
-                    ),
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(
-                      'See exactly what is sent',
-                      style: text.caption.copyWith(color: colors.habit),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
+            ),
+            SizedBox(height: space.space1),
+            OrbitButton(
+              key: const Key('coach-privacy-link'),
+              label: 'See exactly what is sent',
+              variant: OrbitButtonVariant.text,
+              size: OrbitButtonSize.compact,
+              onPressed: () =>
+                  context.push('/insights/coach-context', extra: period),
             ),
           ],
         ),
@@ -619,7 +571,11 @@ class _InlineErrorState extends ConsumerState<_InlineError> {
           children: [
             Row(
               children: [
-                Icon(LucideIcons.wifiOff, size: 18, color: colors.alert),
+                Icon(
+                  LucideIcons.wifiOff,
+                  size: OrbitSizes.iconMedium,
+                  color: colors.alert,
+                ),
                 SizedBox(width: space.space3),
                 Expanded(
                   child: Column(
@@ -644,24 +600,13 @@ class _InlineErrorState extends ConsumerState<_InlineError> {
                   ),
                 ),
                 SizedBox(width: space.space2),
-                TextButton(
-                  key: const Key('coach-retry'),
-                  onPressed: () =>
-                      ref.read(coachChatProvider.notifier).retry(),
-                  style: TextButton.styleFrom(
-                    backgroundColor: colors.accent,
-                    foregroundColor: colors.onAccent,
-                    minimumSize: const Size(0, 36),
-                    padding: EdgeInsets.symmetric(horizontal: space.space3 + 2),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    shape: orbitShape(radius.chip),
-                  ),
-                  child: Text(
-                    'Retry',
-                    style: type.labelS.copyWith(
-                      color: colors.onAccent,
-                      fontWeight: FontWeight.w800,
-                    ),
+                IntrinsicWidth(
+                  child: OrbitButton(
+                    key: const Key('coach-retry'),
+                    label: 'Retry',
+                    size: OrbitButtonSize.compact,
+                    onPressed: () =>
+                        ref.read(coachChatProvider.notifier).retry(),
                   ),
                 ),
               ],
@@ -669,19 +614,12 @@ class _InlineErrorState extends ConsumerState<_InlineError> {
             if (error.details != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: TextButton(
+                child: OrbitButton(
                   key: const Key('coach-error-details-toggle'),
-                  onPressed: () =>
-                      setState(() => _showDetails = !_showDetails),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    _showDetails ? 'Hide' : 'Details',
-                    style: type.caption.copyWith(color: colors.text2),
-                  ),
+                  label: _showDetails ? 'Hide' : 'Details',
+                  variant: OrbitButtonVariant.text,
+                  size: OrbitButtonSize.compact,
+                  onPressed: () => setState(() => _showDetails = !_showDetails),
                 ),
               ),
             if (_showDetails && error.details != null)
@@ -784,9 +722,8 @@ class _CoachReplyTile extends ConsumerWidget {
                   label: 'Retry',
                   icon: LucideIcons.refreshCw,
                   onTap: canRetry
-                      ? () => ref
-                            .read(coachChatProvider.notifier)
-                            .send(question!)
+                      ? () =>
+                            ref.read(coachChatProvider.notifier).send(question!)
                       : null,
                 ),
             ],
@@ -826,30 +763,13 @@ class _ReplyAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final type = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-    final enabled = onTap != null;
-    final foreground = enabled ? colors.text2 : colors.disabled;
-
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, 30),
-        padding: EdgeInsets.symmetric(horizontal: space.space3),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        backgroundColor: Colors.transparent,
-        foregroundColor: foreground,
-        shape: orbitShape(radius.chip, side: BorderSide(color: colors.line)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: OrbitSizes.iconSmall - 2, color: foreground),
-          SizedBox(width: space.space1 + 2),
-          Text(label, style: type.labelS.copyWith(color: foreground)),
-        ],
+    return IntrinsicWidth(
+      child: OrbitButton(
+        label: label,
+        icon: icon,
+        variant: OrbitButtonVariant.text,
+        size: OrbitButtonSize.compact,
+        onPressed: onTap,
       ),
     );
   }
@@ -1028,7 +948,10 @@ class _ComposerState extends ConsumerState<_Composer> {
                 padding: EdgeInsets.zero,
                 shape: orbitShape(radius.hero),
               ),
-              icon: const Icon(LucideIcons.arrowUp, size: 18),
+              icon: const Icon(
+                LucideIcons.arrowUp,
+                size: OrbitSizes.iconMedium,
+              ),
             ),
           ),
         ],
@@ -1036,4 +959,3 @@ class _ComposerState extends ConsumerState<_Composer> {
     );
   }
 }
-

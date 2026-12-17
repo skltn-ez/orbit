@@ -4,10 +4,15 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/theme/orbit_radius.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_button.dart';
+import '../../../core/widgets/orbit_confirm.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/orbit_sheet.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../insights/engine/insights_engine.dart' show InsightsPeriod;
 import '../data/coach_client.dart';
@@ -41,7 +46,7 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    showOrbitSnackBar(context, message);
   }
 
   /// Snackbars can't host an expander, so the safe error category is
@@ -67,39 +72,12 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
   }
 
   Future<void> _removeKey() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final colors = context.orbitColors;
-        final text = context.orbitText;
-        return AlertDialog(
-          backgroundColor: colors.surface,
-          title: Text(
-            'Remove the Coach key?',
-            style: text.rowTitle.copyWith(color: colors.ink),
-          ),
-          content: Text(
-            'The Coach will stop working until you add a key again.',
-            style: text.body.copyWith(color: colors.muted),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                'Cancel',
-                style: text.body.copyWith(color: colors.muted),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(
-                'Remove',
-                style: text.label.copyWith(color: colors.alert),
-              ),
-            ),
-          ],
-        );
-      },
+    final confirmed = await showOrbitConfirm(
+      context,
+      title: 'Remove the Coach key?',
+      message: 'The Coach will stop working until you add a key again.',
+      confirmLabel: 'Remove',
+      destructive: true,
     );
     if (confirmed != true || !mounted) return;
     setState(() => _keyBusy = true);
@@ -191,13 +169,31 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
                     shrinkWrap: true,
                     children: [
                       for (final id in models)
-                        ListTile(
-                          dense: true,
-                          title: Text(
-                            id,
-                            style: text.body.copyWith(color: colors.ink),
+                        Material(
+                          color: colors.surface,
+                          child: InkWell(
+                            onTap: () => Navigator.of(context).pop(id),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: OrbitSizes.controlHeight,
+                              ),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: space.space2,
+                                  vertical: space.space2,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    id,
+                                    style: text.body.copyWith(
+                                      color: colors.ink,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          onTap: () => Navigator.of(context).pop(id),
                         ),
                     ],
                   ),
@@ -250,180 +246,177 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
       }
     }
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      appBar: AppBar(
-        backgroundColor: colors.ground,
-        foregroundColor: colors.ink,
-        title: Text(
-          'Coach',
-          style: text.screenTitle.copyWith(color: colors.ink),
+    return OrbitPage(
+      title: 'Coach',
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          space.space5,
+          0,
+          space.space5,
+          space.space6 * 2,
         ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space5,
-            vertical: space.space4,
-          ),
-          children: [
-            _sectionLabel(text, colors, 'API key'),
-            SizedBox(height: space.space2),
-            OrbitCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (keyAsync.isLoading)
-                    const Center(child: CircularProgressIndicator())
-                  else if (key == null || key.isEmpty) ...[
-                    TextField(
-                      key: const Key('coach-key-field'),
-                      controller: _keyController,
-                      obscureText: true,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      style: text.body.copyWith(color: colors.ink),
-                      decoration: _decoration(
-                        'Paste your OpenRouter key (sk-or-…)',
-                        colors,
-                        text,
-                        radius,
-                      ),
-                    ),
-                    SizedBox(height: space.space3),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        key: const Key('coach-key-save'),
-                        onPressed: _keyBusy ? null : _saveKey,
-                        child: const Text('Save key'),
-                      ),
-                    ),
-                  ] else ...[
-                    Row(
-                      children: [
-                        Icon(
-                          LucideIcons.keyRound,
-                          color: colors.habit,
-                          size: 20,
-                        ),
-                        SizedBox(width: space.space3),
-                        Expanded(
-                          child: Text(
-                            maskCoachKey(key),
-                            key: const Key('coach-key-masked'),
-                            style: text.body.copyWith(color: colors.ink),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: space.space3),
-                    Wrap(
-                      spacing: space.space3,
-                      runSpacing: space.space2,
-                      children: [
-                        OutlinedButton.icon(
-                          key: const Key('coach-key-test'),
-                          onPressed: _keyBusy ? null : _testConnection,
-                          icon: const Icon(LucideIcons.wifi, size: 16),
-                          label: const Text('Test connection'),
-                        ),
-                        OutlinedButton.icon(
-                          key: const Key('coach-key-remove'),
-                          onPressed: _keyBusy ? null : _removeKey,
-                          icon: const Icon(LucideIcons.trash2, size: 16),
-                          label: const Text('Remove key'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            SizedBox(height: space.space4),
-            _sectionLabel(text, colors, 'Model'),
-            SizedBox(height: space.space2),
-            OrbitCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+        children: [
+          _sectionLabel(text, colors, 'API key'),
+          SizedBox(height: space.space2),
+          OrbitCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (keyAsync.isLoading)
+                  const Center(child: CircularProgressIndicator())
+                else if (key == null || key.isEmpty) ...[
                   TextField(
-                    key: const Key('coach-model-field'),
-                    controller: _modelController,
+                    key: const Key('coach-key-field'),
+                    controller: _keyController,
+                    obscureText: true,
                     autocorrect: false,
                     enableSuggestions: false,
                     style: text.body.copyWith(color: colors.ink),
                     decoration: _decoration(
-                      'model id, e.g. provider/name:free',
+                      'Paste your OpenRouter key (sk-or-…)',
                       colors,
                       text,
                       radius,
                     ),
                   ),
                   SizedBox(height: space.space3),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OrbitButton(
+                      key: const Key('coach-key-save'),
+                      label: 'Save key',
+                      size: OrbitButtonSize.regular,
+                      onPressed: _keyBusy ? null : _saveKey,
+                    ),
+                  ),
+                ] else ...[
+                  Row(
+                    children: [
+                      Icon(
+                        LucideIcons.keyRound,
+                        color: colors.habit,
+                        size: OrbitSizes.iconLarge,
+                      ),
+                      SizedBox(width: space.space3),
+                      Expanded(
+                        child: Text(
+                          maskCoachKey(key),
+                          key: const Key('coach-key-masked'),
+                          style: text.body.copyWith(color: colors.ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: space.space3),
                   Wrap(
                     spacing: space.space3,
                     runSpacing: space.space2,
                     children: [
-                      FilledButton(
-                        key: const Key('coach-model-save'),
-                        onPressed: _modelBusy ? null : _saveModel,
-                        child: const Text('Save model'),
+                      OrbitButton(
+                        key: const Key('coach-key-test'),
+                        label: 'Test connection',
+                        icon: LucideIcons.wifi,
+                        variant: OrbitButtonVariant.secondary,
+                        onPressed: _keyBusy ? null : _testConnection,
                       ),
-                      OutlinedButton.icon(
-                        key: const Key('coach-models-load'),
-                        onPressed:
-                            _modelsLoading || key == null || key.isEmpty
-                            ? null
-                            : _loadFreeModels,
-                        icon: _modelsLoading
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(LucideIcons.download, size: 16),
-                        label: const Text('Load free models'),
+                      OrbitButton(
+                        key: const Key('coach-key-remove'),
+                        label: 'Remove key',
+                        icon: LucideIcons.trash2,
+                        variant: OrbitButtonVariant.destructive,
+                        onPressed: _keyBusy ? null : _removeKey,
                       ),
                     ],
                   ),
                 ],
-              ),
+              ],
             ),
-            SizedBox(height: space.space4),
-            _sectionLabel(text, colors, 'Default period'),
-            SizedBox(height: space.space2),
-            OrbitCard(
-              child: settingsAsync.isLoading || settings == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : SegmentedSelector(
-                      key: const Key('coach-period-default'),
-                      segments: const [
-                        OrbitSegment(label: 'Week'),
-                        OrbitSegment(label: '30 days'),
-                      ],
-                      selectedIndex: settings.period == InsightsPeriod.week
-                          ? 0
-                          : 1,
-                      accentColor: colors.habit,
-                      onSelected: (index) => _setPeriod(
-                        index == 0
-                            ? InsightsPeriod.week
-                            : InsightsPeriod.thirtyDays,
-                      ),
+          ),
+          SizedBox(height: space.space4),
+          _sectionLabel(text, colors, 'Model'),
+          SizedBox(height: space.space2),
+          OrbitCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  key: const Key('coach-model-field'),
+                  controller: _modelController,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  style: text.body.copyWith(color: colors.ink),
+                  decoration: _decoration(
+                    'model id, e.g. provider/name:free',
+                    colors,
+                    text,
+                    radius,
+                  ),
+                ),
+                SizedBox(height: space.space3),
+                Wrap(
+                  spacing: space.space3,
+                  runSpacing: space.space2,
+                  children: [
+                    OrbitButton(
+                      key: const Key('coach-model-save'),
+                      label: 'Save model',
+                      onPressed: _modelBusy ? null : _saveModel,
                     ),
+                    OrbitButton(
+                      key: const Key('coach-models-load'),
+                      label: 'Load free models',
+                      icon: _modelsLoading ? null : LucideIcons.download,
+                      size: OrbitButtonSize.compact,
+                      variant: OrbitButtonVariant.secondary,
+                      onPressed: _modelsLoading || key == null || key.isEmpty
+                          ? null
+                          : _loadFreeModels,
+                    ),
+                    if (_modelsLoading)
+                      SizedBox(
+                        width: OrbitSizes.iconXSmall,
+                        height: OrbitSizes.iconXSmall,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.ink,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
-            SizedBox(height: space.space4),
-            Text(
-              'Only the data shown under "What Coach sees" and your chat '
-              'messages are sent to OpenRouter. Notes, food names and '
-              'transaction details never leave the phone.',
-              style: text.caption.copyWith(color: colors.muted),
-            ),
-          ],
-        ),
+          ),
+          SizedBox(height: space.space4),
+          _sectionLabel(text, colors, 'Default period'),
+          SizedBox(height: space.space2),
+          OrbitCard(
+            child: settingsAsync.isLoading || settings == null
+                ? const Center(child: CircularProgressIndicator())
+                : SegmentedSelector(
+                    key: const Key('coach-period-default'),
+                    segments: const [
+                      OrbitSegment(label: 'Week'),
+                      OrbitSegment(label: '30 days'),
+                    ],
+                    selectedIndex: settings.period == InsightsPeriod.week
+                        ? 0
+                        : 1,
+                    accentColor: colors.habit,
+                    onSelected: (index) => _setPeriod(
+                      index == 0
+                          ? InsightsPeriod.week
+                          : InsightsPeriod.thirtyDays,
+                    ),
+                  ),
+          ),
+          SizedBox(height: space.space4),
+          Text(
+            'Only the data shown under "What Coach sees" and your chat '
+            'messages are sent to OpenRouter. Notes, food names and '
+            'transaction details never leave the phone.',
+            style: text.caption.copyWith(color: colors.muted),
+          ),
+        ],
       ),
     );
   }
@@ -454,7 +447,10 @@ class _CoachSettingsScreenState extends ConsumerState<CoachSettingsScreen> {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius.radiusSm),
-      borderSide: BorderSide(color: colors.habit, width: 1.5),
+      borderSide: BorderSide(
+        color: colors.habit,
+        width: OrbitSizes.fieldBorder,
+      ),
     ),
   );
 }

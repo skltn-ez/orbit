@@ -4,10 +4,12 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/app_version.dart';
 import '../../../core/platform/open_url.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/update/update_installer.dart';
 import '../../../core/update/update_providers.dart';
 import '../../../core/widgets/appear_on_mount.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_card.dart';
 
 /// The update card above the hero on Today. It shows only when a newer
@@ -50,7 +52,11 @@ class UpdateBanner extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(LucideIcons.download, color: colors.habit, size: 22),
+                Icon(
+                  LucideIcons.download,
+                  color: colors.habit,
+                  size: OrbitSizes.iconXLarge,
+                ),
                 SizedBox(width: space.space3),
                 Expanded(
                   child: Column(
@@ -71,38 +77,23 @@ class UpdateBanner extends ConsumerWidget {
               ],
             ),
             SizedBox(height: space.space3),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: space.space2,
+              runSpacing: space.space2,
               children: [
-                TextButton(
+                OrbitButton(
                   key: const Key('update-banner-later'),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.symmetric(horizontal: space.space3),
-                    minimumSize: const Size(0, 40),
-                  ),
+                  label: 'Later',
+                  variant: OrbitButtonVariant.text,
+                  size: OrbitButtonSize.compact,
                   onPressed: () => controller.dismiss(info.version),
-                  child: Text(
-                    'Later',
-                    style: text.label.copyWith(color: colors.muted),
-                  ),
                 ),
-                SizedBox(width: space.space2),
-                FilledButton(
+                OrbitButton(
                   key: const Key('update-banner-update'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.habit,
-                    foregroundColor: colors.onBlock,
-                    padding: EdgeInsets.symmetric(horizontal: space.space3),
-                    minimumSize: const Size(0, 40),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(radius.radiusRound),
-                    ),
-                  ),
+                  label: 'Update',
+                  size: OrbitButtonSize.compact,
                   onPressed: openUpdate,
-                  child: Text(
-                    'Update',
-                    style: text.label.copyWith(color: colors.onBlock),
-                  ),
                 ),
               ],
             ),

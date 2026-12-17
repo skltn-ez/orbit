@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../insights/providers/insights_providers.dart';
@@ -120,9 +121,7 @@ class CoachCardTile extends ConsumerWidget {
       CoachCardId.budgetProjection => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _open(context),
-        child: BudgetProjectionCard(
-          cardKey: Key('coach-card-${card.id.tag}'),
-        ),
+        child: BudgetProjectionCard(cardKey: Key('coach-card-${card.id.tag}')),
       ),
       CoachCardId.focusVsGoal => GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -153,7 +152,9 @@ class CoachCardTile extends ConsumerWidget {
     Widget Function(InsightsSnapshot snapshot) build,
   ) {
     final snapshot = ref
-        .watch(insightsSnapshotForPeriodProvider(ref.watch(coachPeriodProvider)))
+        .watch(
+          insightsSnapshotForPeriodProvider(ref.watch(coachPeriodProvider)),
+        )
         .value;
     if (snapshot == null) {
       return const _CoachCardNote('Reading your data…');
@@ -243,10 +244,17 @@ class _CoachCardNote extends StatelessWidget {
     return OrbitCard(
       child: Row(
         children: [
-          Icon(LucideIcons.info, size: 16, color: colors.muted),
+          Icon(
+            LucideIcons.info,
+            size: OrbitSizes.iconSmall,
+            color: colors.muted,
+          ),
           SizedBox(width: space.space2),
           Expanded(
-            child: Text(text, style: text_.caption.copyWith(color: colors.muted)),
+            child: Text(
+              text,
+              style: text_.caption.copyWith(color: colors.muted),
+            ),
           ),
         ],
       ),
