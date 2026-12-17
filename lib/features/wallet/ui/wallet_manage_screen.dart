@@ -14,8 +14,12 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/emoji_icon_picker.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_glyph.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/orbit_sheet.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
+import '../../../core/widgets/settings_row.dart';
 import '../data/wallet_repository.dart';
 import '../providers/wallet_providers.dart';
 import 'wallet_icons.dart';
@@ -42,28 +46,13 @@ class _WalletManageScreenState extends ConsumerState<WalletManageScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
     final space = context.orbitSpace;
     final catsAsync = ref.watch(allWalletCategoriesProvider);
     final currentMonth = ref.watch(currentMonthProvider);
     final month = _month ?? currentMonth;
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      appBar: AppBar(
-        backgroundColor: colors.ground,
-        foregroundColor: colors.ink,
-        leading: BackButton(color: colors.ink),
-        titleSpacing: 0,
-        title: Text(
-          _tab == 0 ? 'Categories' : 'Budgets',
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.clip,
-          style: text.pageTitle.copyWith(color: colors.ink),
-        ),
-      ),
+    return OrbitPage(
+      title: _tab == 0 ? 'Categories' : 'Budgets',
       body: catsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
@@ -85,9 +74,11 @@ class _WalletManageScreenState extends ConsumerState<WalletManageScreen> {
               if (c.kind == 'income') c,
           ];
           return ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: space.space5,
-              vertical: space.space3,
+            padding: EdgeInsets.fromLTRB(
+              space.space5,
+              0,
+              space.space5,
+              space.space6 * 2,
             ),
             children: [
               _ManageTabs(
@@ -141,12 +132,13 @@ class _ManageTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.orbitColors;
     final text = context.orbitText;
+    final space = context.orbitSpace;
     final radius = context.orbitRadius;
     const labels = ['Categories', 'Budgets'];
 
     return Container(
       height: OrbitSizes.manageTabHeight,
-      padding: const EdgeInsets.all(4),
+      padding: EdgeInsets.all(space.space1),
       decoration: BoxDecoration(
         color: colors.surface2,
         borderRadius: BorderRadius.circular(radius.segTrack),
@@ -297,7 +289,12 @@ class _GroupedCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: colors.line),
+            if (i > 0)
+              Divider(
+                height: OrbitSizes.hairline,
+                thickness: OrbitSizes.hairline,
+                color: colors.line,
+              ),
             children[i],
           ],
         ],
@@ -321,51 +318,14 @@ class _CategoryRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
 
-    return InkWell(
+    return SettingsRow(
       key: Key('cat-row-${category.id}'),
+      icon: LucideIcons.tag,
+      iconTileChild: _IconTile(icon: category.icon, tint: colors.ink),
+      title: category.name,
+      subtitle: categoryUsageLabel(entriesThisMonth),
       onTap: () => _editCategorySheet(context, ref, category),
-      child: SizedBox(
-        height: OrbitSizes.manageRowHeight,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: space.space4),
-          child: Row(
-            children: [
-              _IconTile(icon: category.icon, tint: colors.ink),
-              SizedBox(width: space.space3),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      category.name,
-                      key: Key('cat-name-${category.id}'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.rowTitle.copyWith(color: colors.ink),
-                    ),
-                    Text(
-                      categoryUsageLabel(entriesThisMonth),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.caption.copyWith(color: colors.text3),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: space.space2),
-              Icon(
-                LucideIcons.chevronRight,
-                size: OrbitSizes.iconMedium,
-                color: colors.text3,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -434,7 +394,7 @@ class _ArchivedToggleRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(LucideIcons.archive, size: 16, color: colors.text3),
+            Icon(LucideIcons.archive, size: OrbitSizes.iconSmall, color: colors.text3),
             SizedBox(width: space.space2),
             Expanded(
               child: Text(
@@ -444,7 +404,7 @@ class _ArchivedToggleRow extends StatelessWidget {
             ),
             Icon(
               expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-              size: 16,
+              size: OrbitSizes.iconSmall,
               color: colors.text3,
             ),
           ],
@@ -489,15 +449,14 @@ class _ArchivedRow extends ConsumerWidget {
                 style: text.body.copyWith(color: colors.muted),
               ),
             ),
-            TextButton(
+            OrbitButton(
               key: Key('unarchive-${category.id}'),
+              label: 'Unarchive',
+              variant: OrbitButtonVariant.text,
+              size: OrbitButtonSize.compact,
               onPressed: () => ref
                   .read(walletRepositoryProvider)
                   .unarchiveCategory(category.id),
-              child: Text(
-                'Unarchive',
-                style: text.label.copyWith(color: colors.ink),
-              ),
             ),
           ],
         ),
@@ -537,7 +496,7 @@ class _DashedAddTile extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(LucideIcons.plus, size: 16, color: colors.money),
+                  Icon(LucideIcons.plus, size: OrbitSizes.iconSmall, color: colors.money),
                   SizedBox(width: space.space2),
                   Flexible(
                     child: Text(
@@ -707,21 +666,18 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
 
   Future<void> _delete() async {
     final repo = ref.read(walletRepositoryProvider);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await repo.deleteCategory(widget.category!.id);
       unawaited(orbitHaptic(ref, HapticFeedback.mediumImpact));
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       // FK restrict — transactions or per-category budgets still point here.
-      messenger.showSnackBar(
-        SnackBar(
-          content: const Text('In use — archive it instead.'),
-          action: SnackBarAction(
-            label: 'Archive',
-            onPressed: () => repo.archiveCategory(widget.category!.id),
-          ),
-        ),
+      if (!mounted) return;
+      showOrbitSnackBar(
+        context,
+        'In use — archive it instead.',
+        actionLabel: 'Archive',
+        onAction: () => repo.archiveCategory(widget.category!.id),
       );
     }
   }
@@ -830,60 +786,33 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: OrbitSizes.controlTall,
-                child: FilledButton(
-                  key: const Key('cat-save'),
-                  onPressed: _save,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.accent,
-                    foregroundColor: colors.onAccent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(radius.chip),
-                    ),
-                  ),
-                  child: Text(
-                    _editing ? 'Save' : 'Add',
-                    style: text.bodyStrong,
-                  ),
-                ),
+              OrbitButton(
+                key: const Key('cat-save'),
+                label: _editing ? 'Save' : 'Add',
+                expand: true,
+                onPressed: _save,
               ),
               if (_editing) ...[
                 SizedBox(height: space.space2),
                 Row(
                   children: [
                     Expanded(
-                      child: SizedBox(
-                        height: OrbitSizes.controlHeight,
-                        child: TextButton(
-                          key: const Key('cat-archive'),
-                          onPressed: _archived ? _unarchive : _archive,
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.ink,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(radius.chip),
-                            ),
-                          ),
-                          child: Text(_archived ? 'Unarchive' : 'Archive'),
-                        ),
+                      child: OrbitButton(
+                        key: const Key('cat-archive'),
+                        label: _archived ? 'Unarchive' : 'Archive',
+                        variant: OrbitButtonVariant.text,
+                        expand: true,
+                        onPressed: _archived ? _unarchive : _archive,
                       ),
                     ),
                     SizedBox(width: space.space2),
                     Expanded(
-                      child: SizedBox(
-                        height: OrbitSizes.controlHeight,
-                        child: TextButton(
-                          key: const Key('cat-delete'),
-                          onPressed: widget.inUse ? null : _delete,
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.alert,
-                            disabledForegroundColor: colors.disabled,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(radius.chip),
-                            ),
-                          ),
-                          child: const Text('Delete'),
-                        ),
+                      child: OrbitButton(
+                        key: const Key('cat-delete'),
+                        label: 'Delete',
+                        variant: OrbitButtonVariant.destructive,
+                        expand: true,
+                        onPressed: widget.inUse ? null : _delete,
                       ),
                     ),
                   ],
@@ -994,7 +923,7 @@ class _BudgetsTab extends ConsumerWidget {
                   key: const Key('budget-month-prev'),
                   icon: Icon(
                     LucideIcons.chevronLeft,
-                    size: 20,
+                    size: OrbitSizes.iconLarge,
                     color: colors.ink,
                   ),
                   onPressed: onPrev,
@@ -1012,7 +941,7 @@ class _BudgetsTab extends ConsumerWidget {
                   key: const Key('budget-month-next'),
                   icon: Icon(
                     LucideIcons.chevronRight,
-                    size: 20,
+                    size: OrbitSizes.iconLarge,
                     color: colors.ink,
                   ),
                   onPressed: onNext,
@@ -1129,7 +1058,7 @@ class _CopyChip extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.copy, size: 14, color: colors.ink),
+              Icon(LucideIcons.copy, size: OrbitSizes.iconXSmall, color: colors.ink),
               SizedBox(width: space.space1),
               Text(
                 copiedFrom == null
@@ -1630,36 +1559,20 @@ class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
             ],
           ),
           SizedBox(height: space.space4),
-          SizedBox(
-            height: OrbitSizes.controlTall,
-            child: FilledButton(
-              key: const Key('budget-save'),
-              onPressed: _save,
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.accent,
-                foregroundColor: colors.onAccent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(radius.chip),
-                ),
-              ),
-              child: Text('Save budget', style: text.bodyStrong),
-            ),
+          OrbitButton(
+            key: const Key('budget-save'),
+            label: 'Save budget',
+            expand: true,
+            onPressed: _save,
           ),
           if (widget.initialPaisa != null) ...[
             SizedBox(height: space.space2),
-            SizedBox(
-              height: OrbitSizes.controlHeight,
-              child: TextButton(
-                key: const Key('budget-remove'),
-                onPressed: _remove,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.alert,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(radius.chip),
-                  ),
-                ),
-                child: const Text('Remove budget'),
-              ),
+            OrbitButton(
+              key: const Key('budget-remove'),
+              label: 'Remove budget',
+              variant: OrbitButtonVariant.destructive,
+              expand: true,
+              onPressed: _remove,
             ),
           ],
         ],

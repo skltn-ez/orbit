@@ -5,6 +5,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/money/paisa.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../providers/wallet_providers.dart';
 
@@ -59,10 +60,12 @@ class WalletBudgetCard extends StatelessWidget {
               style: text.body.copyWith(color: colors.text2),
             ),
             SizedBox(height: space.space2),
-            TextButton(
+            OrbitButton(
               key: const Key('set-budget'),
+              label: 'Set budget',
+              variant: OrbitButtonVariant.text,
+              size: OrbitButtonSize.compact,
               onPressed: () => context.push('/wallet/manage'),
-              child: const Text('Set budget'),
             ),
           ] else ...[
             if (usage.state != BudgetState.none) ...[
