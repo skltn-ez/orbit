@@ -14,8 +14,12 @@ import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/orbit_confirm.dart';
 import '../../../core/widgets/orbit_sheet.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
+import '../../../core/widgets/settings_row.dart';
 import '../domain/note_body.dart';
+import '../../habits/ui/habit_form_screen.dart';
 import '../providers/notes_providers.dart';
 
 /// Full-screen note editor behind `/notes/new` and `/notes/:id`
@@ -219,9 +223,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
     }
     if (!mounted) return;
     if (saved) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Note saved')),
-      );
+      showOrbitSnackBar(context, 'Note saved');
     }
     Navigator.of(context).pop();
   }
@@ -229,34 +231,14 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
   Future<void> _delete() async {
     final note = widget.note;
     if (note == null) return;
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: colors.surface,
-        title: Text('Delete note?', style: text.rowTitle),
-        content: Text(
-          'This note is removed from this phone.',
-          style: text.body.copyWith(color: colors.muted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel', style: text.body),
-          ),
-          TextButton(
-            key: const Key('note-delete-confirm'),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(
-              'Delete',
-              style: text.label.copyWith(color: colors.alert),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showOrbitConfirm(
+      context,
+      title: 'Delete note?',
+      message: 'This note is removed from this phone.',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await ref.read(notesRepositoryProvider).deleteNote(note.id);
     if (mounted) Navigator.of(context).pop();
   }
@@ -339,9 +321,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
     }
     if (!mounted) return;
     if (habits.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No habits yet.')),
-      );
+      showOrbitSnackBar(context, 'No habits yet.');
       return;
     }
     final colors = context.orbitColors;
@@ -371,13 +351,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor> {
                   shrinkWrap: true,
                   children: [
                     for (final habit in habits)
-                      ListTile(
+                      SettingsRow(
                         key: Key('note-habit-${habit.id}'),
-                        dense: true,
-                        title: Text(
-                          habit.name,
-                          style: text.body.copyWith(color: colors.ink),
-                        ),
+                        icon: habitIconFor(habit.icon),
+                        title: habit.name,
+                        subtitle: 'Tag this note',
                         onTap: () =>
                             Navigator.of(sheetContext).pop(habit.id),
                       ),
@@ -861,8 +839,9 @@ class _ChecklistToggle extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: SizedBox(
-          width: 32,
-          height: 32,
+          width: OrbitSizes.planCalendarCellHeight - OrbitSizes.iconSmall / 2,
+          height:
+              OrbitSizes.planCalendarCellHeight - OrbitSizes.iconSmall / 2,
           child: Icon(
             checked ? LucideIcons.checkSquare : LucideIcons.square,
             size: OrbitSizes.iconLarge,

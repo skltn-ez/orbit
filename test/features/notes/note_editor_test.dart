@@ -335,7 +335,7 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete note?'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('note-delete-confirm')));
+    await tester.tap(find.byKey(const Key('orbit-confirm-action')));
     await tester.pumpAndSettle();
 
     expect(await allNotes(), isEmpty);
