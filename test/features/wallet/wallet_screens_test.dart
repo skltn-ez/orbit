@@ -18,6 +18,7 @@ import 'package:orbit/core/widgets/create_menu.dart';
 import 'package:orbit/core/widgets/donut_chart.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/core/widgets/nav_bar.dart';
+import 'package:orbit/core/widgets/orbit_button.dart';
 import 'package:orbit/core/widgets/orbit_header_button.dart';
 import 'package:orbit/core/widgets/segmented_selector.dart';
 import 'package:orbit/features/wallet/data/wallet_repository.dart';
@@ -811,6 +812,23 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('title fits 320 px at 1.3x text', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await pumpApp(tester);
+      await goToWallet(tester);
+      await openManage(tester);
+
+      expect(find.text('Categories'), findsWidgets);
+      expect(tester.takeException(), null);
+      await disposeApp(tester);
+    });
+
     testWidgets('opens with the two tabs and grouped section labels', (
       tester,
     ) async {
@@ -872,7 +890,7 @@ void main() {
       expect(find.text('Pets'), findsWidgets);
 
       final petsId = await categoryId('Pets');
-      final nameFinder = find.byKey(Key('cat-name-$petsId'));
+      final nameFinder = find.byKey(Key('settings-row-title-Pets'));
       await tester.scrollUntilVisible(nameFinder, -200);
       await tester.pumpAndSettle();
       await openCategorySheet(tester, petsId);
@@ -882,7 +900,7 @@ void main() {
       await tester.tap(find.byKey(const Key('cat-save')));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<Text>(find.byKey(Key('cat-name-$petsId'))).data,
+        tester.widget<Text>(find.byKey(Key('settings-row-title-Pet care'))).data,
         'Pet care',
       );
       await disposeApp(tester);
@@ -922,7 +940,7 @@ void main() {
       expect(rows.single.icon, '🐶');
 
       // Manage row renders the emoji (OrbitGlyph), not a Lucide icon.
-      final nameFinder = find.byKey(Key('cat-name-$petsId'));
+      final nameFinder = find.byKey(Key('cat-row-$petsId'));
       await tester.scrollUntilVisible(nameFinder, -200);
       await tester.pumpAndSettle();
       expect(find.text('🐶'), findsWidgets);
@@ -948,14 +966,14 @@ void main() {
         find.text('In use, so it can only be archived. Past entries keep it.'),
         findsOneWidget,
       );
-      final delete = tester.widget<TextButton>(
+      final delete = tester.widget<OrbitButton>(
         find.byKey(const Key('cat-delete')),
       );
       expect(delete.onPressed, equals(null));
       // Archive stays available and keeps the category.
       expect(
         tester
-            .widget<TextButton>(find.byKey(const Key('cat-archive')))
+            .widget<OrbitButton>(find.byKey(const Key('cat-archive')))
             .onPressed,
         isNot(equals(null)),
       );
@@ -980,7 +998,7 @@ void main() {
       await openCategorySheet(tester, foodId);
 
       expect(
-        tester.widget<TextButton>(find.byKey(const Key('cat-delete'))).onPressed,
+        tester.widget<OrbitButton>(find.byKey(const Key('cat-delete'))).onPressed,
         equals(null),
       );
       await disposeApp(tester);
@@ -993,7 +1011,7 @@ void main() {
       await openManage(tester);
       await openCategorySheet(tester, tagId);
 
-      final delete = tester.widget<TextButton>(
+      final delete = tester.widget<OrbitButton>(
         find.byKey(const Key('cat-delete')),
       );
       expect(delete.onPressed, isNot(equals(null)));
