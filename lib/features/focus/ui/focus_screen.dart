@@ -12,7 +12,11 @@ import '../../../core/haptics.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
+import '../../../core/widgets/orbit_button.dart';
+import '../../../core/widgets/orbit_confirm.dart';
 import '../../../core/widgets/orbit_glyph.dart';
+import '../../../core/widgets/orbit_header_button.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../appearance/providers/appearance_providers.dart'
@@ -72,19 +76,34 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.orbitColors;
     final habits = (ref.watch(allHabitsProvider).value ?? const <Habit>[])
         .where((habit) => habit.archivedAt == null)
         .toList(growable: false);
     final session = ref.watch(activeFocusSessionProvider).value;
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: session == null
-            ? _buildSetup(context, habits)
-            : _buildRunning(context, session, habits),
-      ),
+    return OrbitPage(
+      title: 'Focus',
+      onBack: _close,
+      actions: [
+        OrbitHeaderButton(
+          key: const Key('focus-stats'),
+          icon: LucideIcons.barChart3,
+          label: 'Focus stats',
+          size: OrbitSizes.controlCompact,
+          onTap: _openStats,
+        ),
+        const SizedBox(width: OrbitSizes.iconSmall),
+        OrbitHeaderButton(
+          key: const Key('focus-history'),
+          icon: LucideIcons.history,
+          label: 'History',
+          size: OrbitSizes.controlCompact,
+          onTap: _openStats,
+        ),
+      ],
+      body: session == null
+          ? _buildSetup(context, habits)
+          : _buildRunning(context, session, habits),
     );
   }
 
@@ -211,7 +230,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 
     return Column(
       children: [
-        _header(context),
         Expanded(
           child: SingleChildScrollView(
             padding: EdgeInsets.symmetric(horizontal: space.space5),
@@ -240,7 +258,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: space.space1),
                 Text(
                   _runningSubtitle(session, habit),
                   textAlign: TextAlign.center,
@@ -301,14 +319,18 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       children: [
         for (var i = 0; i < session.rounds; i++)
           Padding(
-            padding: EdgeInsets.only(right: i == session.rounds - 1 ? 0 : 6),
+            padding: EdgeInsets.only(
+              right: i == session.rounds - 1 ? 0 : OrbitSizes.planStripGap,
+            ),
             child: Container(
               key: Key('focus-round-bar-${i + 1}'),
-              width: 28,
-              height: 4,
+              width: OrbitSizes.stepperValueWidth,
+              height: OrbitSizes.planDotSize,
               decoration: BoxDecoration(
                 color: barColor(i + 1),
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: BorderRadius.circular(
+                  OrbitSizes.planStripGap / 3,
+                ),
               ),
             ),
           ),
@@ -321,9 +343,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     ActiveFocusSession session,
     bool paused,
   ) {
-    final colors = context.orbitColors;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -334,34 +354,21 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       ),
       child: Row(
         children: [
-          Semantics(
-            button: true,
-            label: 'Stop session',
-            child: GestureDetector(
-              key: const Key('focus-stop'),
-              onTap: _confirmStop,
-              child: Container(
-                width: 54,
-                height: 54,
-                decoration: ShapeDecoration(
-                  color: colors.surface2,
-                  shape: orbitShape(radius.fab),
-                ),
-                child: Icon(
-                  LucideIcons.square,
-                  size: OrbitSizes.iconMedium,
-                  color: colors.ink,
-                ),
-              ),
-            ),
+          OrbitButton(
+            key: const Key('focus-stop'),
+            label: 'Stop',
+            variant: OrbitButtonVariant.secondary,
+            icon: LucideIcons.square,
+            onPressed: _confirmStop,
           ),
           SizedBox(width: space.space3),
           Expanded(
-            child: _CtaButton(
+            child: OrbitButton(
               key: const Key('focus-pause'),
               label: paused ? 'Resume' : 'Pause',
               icon: paused ? LucideIcons.play : LucideIcons.pause,
-              onTap: paused ? _resume : _pause,
+              expand: true,
+              onPressed: paused ? _resume : _pause,
             ),
           ),
         ],
@@ -380,7 +387,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
 
     return Column(
       children: [
-        _header(context),
         Expanded(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
@@ -435,73 +441,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     FocusMode.flowtime => 'Counts up',
   };
 
-  Widget _header(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-
-    Widget iconButton(
-      Key key,
-      IconData icon,
-      String label,
-      VoidCallback onTap,
-    ) {
-      return Semantics(
-        button: true,
-        label: label,
-        child: InkWell(
-          key: key,
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 20, color: colors.ink),
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        space.space5,
-        space.space4,
-        space.space5,
-        space.space2,
-      ),
-      child: Row(
-        children: [
-          iconButton(const Key('focus-close'), LucideIcons.x, 'Close', _close),
-          SizedBox(width: space.space1),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(left: space.space1),
-              child: Text(
-                'Focus',
-                style: text.pageTitle.copyWith(color: colors.ink),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-          iconButton(
-            const Key('focus-stats'),
-            LucideIcons.barChart3,
-            'Focus stats',
-            _openStats,
-          ),
-          SizedBox(width: space.space1),
-          iconButton(
-            const Key('focus-history'),
-            LucideIcons.history,
-            'History',
-            _openStats,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _modePicker(BuildContext context) {
     final colors = context.orbitColors;
     return SegmentedSelector(
@@ -536,7 +475,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             setState(() => _plannedMin = minutes);
           },
           child: Container(
-            height: 40,
+            height: OrbitSizes.segmentHeight,
             alignment: Alignment.center,
             decoration: ShapeDecoration(
               color: colors.surface,
@@ -573,13 +512,17 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             key: const Key('focus-custom'),
             onTap: _openCustomLength,
             child: Container(
-              width: 44,
-              height: 40,
+              width: OrbitSizes.controlCompact,
+              height: OrbitSizes.controlSmall,
               decoration: ShapeDecoration(
                 color: colors.surface,
                 shape: orbitShape(radius.chip),
               ),
-              child: Icon(LucideIcons.pencil, size: 16, color: colors.ink),
+              child: Icon(
+                LucideIcons.pencil,
+                size: OrbitSizes.iconSmall,
+                color: colors.ink,
+              ),
             ),
           ),
         ),
@@ -596,7 +539,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
     Widget chip(String label) {
       return Expanded(
         child: Container(
-          height: 40,
+          height: OrbitSizes.segmentHeight,
           alignment: Alignment.center,
           decoration: ShapeDecoration(
             color: colors.surface,
@@ -650,7 +593,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
-            height: 34,
+            height: OrbitSizes.controlSmall - space.space1,
             padding: EdgeInsets.symmetric(horizontal: space.space3 + 2),
             alignment: Alignment.center,
             decoration: ShapeDecoration(
@@ -693,8 +636,8 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: OrbitSizes.controlCompact,
+                height: OrbitSizes.controlCompact,
                 decoration: ShapeDecoration(
                   color: colors.surface2,
                   shape: orbitShape(radius.chip),
@@ -702,7 +645,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                 child: OrbitGlyph(
                   icon: selectedHabit?.icon,
                   fallback: LucideIcons.target,
-                  size: 15,
+                  size: OrbitSizes.iconSmall,
                   color: colors.ink,
                 ),
               ),
@@ -720,7 +663,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
               ),
               Icon(
                 LucideIcons.chevronRight,
-                size: 16,
+                size: OrbitSizes.iconSmall,
                 color: colors.text2,
               ),
             ],
@@ -766,7 +709,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _tickEnabled = on),
         child: Container(
-          width: 44,
+          width: OrbitSizes.controlCompact,
           height: OrbitSizes.segmentHeight,
           alignment: Alignment.center,
           decoration: selected
@@ -805,7 +748,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: space.space1 / 2),
                 Text(
                   'After ${habit.focusMinutes} min of focus today',
                   style: text.caption.copyWith(
@@ -822,7 +765,7 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
           Semantics(
             label: 'Tick habit when done',
             child: Container(
-              padding: EdgeInsets.all(3),
+              padding: EdgeInsets.all(space.space1 - 1),
               decoration: ShapeDecoration(
                 color: colors.surface2,
                 shape: orbitShape(radius.chip),
@@ -847,13 +790,14 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         space.space4,
         space.space6 + space.space1,
       ),
-      child: _CtaButton(
+      child: OrbitButton(
         key: const Key('focus-start'),
         label: _mode == FocusMode.flowtime
             ? 'Start flow'
             : 'Start session · $_plannedMin min',
         icon: LucideIcons.play,
-        onTap: _start,
+        expand: true,
+        onPressed: _start,
       ),
     );
   }
@@ -885,8 +829,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
   }
 
   Future<void> _confirmStop() async {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
     final session = ref.read(activeFocusSessionProvider).value;
     if (session == null) return;
 
@@ -895,31 +837,15 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
         elapsed > Duration.millisecondsPerMinute;
     if (needsConfirm) {
       final minutes = elapsed ~/ Duration.millisecondsPerMinute;
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          backgroundColor: colors.surface,
-          title: Text('Stop session?', style: text.rowTitle),
-          content: Text(
-            'You have focused $minutes min. Stopping saves this session.',
-            style: text.body.copyWith(color: colors.muted),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text('Keep going', style: text.body),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(
-                'Stop',
-                style: text.label.copyWith(color: colors.alert),
-              ),
-            ),
-          ],
-        ),
+      final confirmed = await showOrbitConfirm(
+        context,
+        title: 'Stop session?',
+        message: 'You have focused $minutes min. Stopping saves this session.',
+        confirmLabel: 'Stop',
+        cancelLabel: 'Keep going',
+        destructive: true,
       );
-      if (confirmed != true) return;
+      if (!confirmed) return;
     }
 
     await orbitHaptic(ref, HapticFeedback.mediumImpact);
@@ -954,60 +880,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       if (habit.id == id) return habit;
     }
     return null;
-  }
-}
-
-class _CtaButton extends StatelessWidget {
-  const _CtaButton({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    super.key,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          height: 54,
-          decoration: ShapeDecoration(
-            color: colors.accent,
-            shape: orbitShape(radius.fab),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 18, color: colors.onAccent),
-              SizedBox(width: space.space3),
-              Flexible(
-                child: Text(
-                  label,
-                  style: text.cardTitle.copyWith(
-                    color: colors.onAccent,
-                    fontWeight: FontWeight.w800,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -1102,11 +974,12 @@ class _CustomLengthSheetState extends State<_CustomLengthSheet> {
               ],
             ),
             SizedBox(height: space.space5),
-            _CtaButton(
+            OrbitButton(
               key: const Key('focus-custom-set'),
               label: 'Set',
               icon: LucideIcons.check,
-              onTap: () => Navigator.of(context).pop(_minutes),
+              expand: true,
+              onPressed: () => Navigator.of(context).pop(_minutes),
             ),
           ],
         ),

@@ -8,6 +8,7 @@ import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../domain/note_body.dart';
 import '../providers/notes_providers.dart';
@@ -84,7 +85,6 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.orbitColors;
     final space = context.orbitSpace;
     final today = ref.watch(dayKeyProvider);
     final query = ref.watch(notesQueryProvider);
@@ -92,123 +92,64 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     final habits = ref.watch(allHabitsProvider).value ?? const <Habit>[];
     final habitNames = {for (final habit in habits) habit.id: habit.name};
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    space.space4,
-                    space.space4,
-                    space.space4,
-                    0,
-                  ),
-                  child: _Header(
-                    onBack: () => Navigator.of(context).maybePop(),
-                  ),
+    return OrbitPage(
+      title: 'Notes',
+      onBack: () => Navigator.of(context).maybePop(),
+      body: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  space.space4,
+                  0,
+                  space.space4,
+                  0,
                 ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    space.space4,
-                    space.space3,
-                    space.space4,
-                    0,
-                  ),
-                  child: _SearchField(
-                    controller: _searchController,
-                    onChanged: _setSearch,
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    space.space4,
-                    space.space3,
-                    space.space4,
-                    0,
-                  ),
-                  child: _FilterChips(
-                    selected: query.filter,
-                    onSelected: _setFilter,
-                  ),
-                ),
-                Expanded(
-                  child: notesAsync.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(),
-                    ),
-                    error: (e, _) => Center(child: Text('$e')),
-                    data: (notes) => _NotesList(
-                      notes: notes,
-                      habitNames: habitNames,
-                      today: today,
-                      filtered:
-                          query.search.trim().isNotEmpty ||
-                          query.filter != NoteFilter.all,
-                      onOpen: (note) =>
-                          context.push('/notes/${note.id}'),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Positioned(
-              right: space.space5,
-              bottom: space.space5 + space.space2,
-              child: _NotesFab(
-                onTap: () => context.push('/notes/new'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Back chevron + "Notes" title.
-class _Header extends StatelessWidget {
-  const _Header({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    return Row(
-      children: [
-        Semantics(
-          button: true,
-          label: 'Back',
-          child: Material(
-            color: Colors.transparent,
-            shape: orbitShape(radius.iconTile),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: const Key('notes-back'),
-              onTap: onBack,
-              child: SizedBox(
-                width: OrbitSizes.controlCompact,
-                height: OrbitSizes.controlCompact,
-                child: Icon(
-                  LucideIcons.chevronLeft,
-                  size: OrbitSizes.iconLarge,
-                  color: colors.ink,
+                child: _SearchField(
+                  controller: _searchController,
+                  onChanged: _setSearch,
                 ),
               ),
-            ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  space.space4,
+                  space.space3,
+                  space.space4,
+                  0,
+                ),
+                child: _FilterChips(
+                  selected: query.filter,
+                  onSelected: _setFilter,
+                ),
+              ),
+              Expanded(
+                child: notesAsync.when(
+                  loading: () => const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                  error: (e, _) => Center(child: Text('$e')),
+                  data: (notes) => _NotesList(
+                    notes: notes,
+                    habitNames: habitNames,
+                    today: today,
+                    filtered:
+                        query.search.trim().isNotEmpty ||
+                        query.filter != NoteFilter.all,
+                    onOpen: (note) => context.push('/notes/${note.id}'),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-        SizedBox(width: space.space1),
-        Text('Notes', style: text.pageTitle.copyWith(color: colors.ink)),
-      ],
+          Positioned(
+            right: space.space5,
+            bottom: space.space5 + space.space2,
+            child: _NotesFab(onTap: () => context.push('/notes/new')),
+          ),
+        ],
+      ),
     );
   }
 }

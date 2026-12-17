@@ -285,4 +285,19 @@ void main() {
     expect(tester.takeException(), isNull);
     await disposeNotes(tester);
   });
+
+
+  testWidgets('title shows at 1.3x text on a 320px screen without overflow', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await addNote(title: 'Knee', body: 'Stretch before runs.');
+
+    await pumpNotes(tester, size: const Size(320, 900));
+
+    expect(find.text('Notes'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await disposeNotes(tester);
+  });
 }

@@ -566,12 +566,8 @@ void main() {
       await scrollTo(tester, find.byKey(const Key('habit-archive')));
       await tester.tap(find.byKey(const Key('habit-archive')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('Archive'),
-        ),
-      );
+      expect(find.text('Archive habit?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('orbit-confirm-action')));
       await tester.pumpAndSettle();
 
       // The sheet and the route both popped: back on Manage, the habit is
@@ -586,7 +582,7 @@ void main() {
       expect(find.text('Archived (1)'), findsOneWidget);
 
       // Back on Today the habit is gone.
-      await tester.tap(find.byIcon(LucideIcons.arrowLeft));
+      await tester.tap(find.bySemanticsLabel('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Temp'), findsNothing);
       expect(find.textContaining('of 1'), findsNothing);
@@ -608,7 +604,7 @@ void main() {
       await tester.tap(find.text('Unarchive'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(LucideIcons.arrowLeft));
+      await tester.tap(find.bySemanticsLabel('Back'));
       await tester.pumpAndSettle();
       expect(find.text('Temp'), findsOneWidget);
       await disposeApp(tester);
@@ -945,12 +941,8 @@ void main() {
       await scrollPageTo(tester, find.byKey(const Key('habit-detail-archive')));
       await tester.tap(find.byKey(const Key('habit-detail-archive')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.text('Archive'),
-        ),
-      );
+      expect(find.text('Archive habit?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('orbit-confirm-action')));
       await tester.pumpAndSettle();
 
       expect(find.text('Temp'), findsNothing);
@@ -1035,6 +1027,46 @@ void main() {
       final monday = tester.getTopLeft(find.byKey(const Key('cal-2026-03-02')));
       expect(monday.dy, greaterThan(sunday.dy));
       expect(monday.dx, lessThan(sunday.dx));
+      await disposeApp(tester);
+    });
+  });
+
+  group('pushed pages', () {
+    testWidgets('manage habits title shows at 1.3x text on a 320px screen '
+        'without overflow', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await seedHabit(name: 'Read');
+      await pumpApp(tester);
+      await tester.tap(find.text('Manage'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Manage habits'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await disposeApp(tester);
+    });
+
+    testWidgets('habit detail title shows at 1.3x text on a 320px screen '
+        'without overflow', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await seedHabit(name: 'Morning run');
+      await pumpApp(tester);
+      await openDetail(tester, 'Morning run');
+
+      expect(find.text('Morning run'), findsWidgets);
+      expect(find.byKey(const Key('habit-detail-edit')), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await disposeApp(tester);
     });
   });

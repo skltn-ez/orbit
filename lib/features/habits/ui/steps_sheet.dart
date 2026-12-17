@@ -5,8 +5,10 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/haptics.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../data/steps_repository.dart';
 import '../providers/habit_steps_providers.dart';
@@ -113,12 +115,11 @@ class StepsSheet extends ConsumerWidget {
             ),
           SizedBox(height: space.space2),
           Center(
-            child: TextButton(
+            child: OrbitButton(
+              label: 'Close',
+              variant: OrbitButtonVariant.secondary,
+              size: OrbitButtonSize.compact,
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Close',
-                style: text.body.copyWith(color: colors.muted),
-              ),
             ),
           ),
         ],
@@ -163,7 +164,7 @@ class _StepRow extends StatelessWidget {
               children: [
                 Icon(
                   checked ? LucideIcons.checkCircle2 : LucideIcons.circle,
-                  size: 20,
+                  size: OrbitSizes.iconLarge,
                   color: checked ? colors.habit : colors.muted,
                 ),
                 SizedBox(width: space.space3),

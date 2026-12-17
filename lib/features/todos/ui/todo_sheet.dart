@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_sheet.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
 import '../data/todo_repository.dart';
 import 'todo_format.dart';
 
@@ -107,14 +110,11 @@ class _TodoSheetState extends ConsumerState<TodoSheet> {
     Navigator.of(context).pop();
     if (deleted == null) return;
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('Deleted "${deleted.title}"'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => repo.restoreTodo(deleted),
-        ),
-      ),
+    showOrbitSnackBar(
+      context,
+      'Deleted "${deleted.title}"',
+      actionLabel: 'Undo',
+      onAction: () => repo.restoreTodo(deleted),
     );
   }
 
@@ -193,52 +193,42 @@ class _TodoSheetState extends ConsumerState<TodoSheet> {
                 IconButton(
                   key: const Key('todo-due-clear'),
                   tooltip: 'Clear date',
-                  icon: Icon(LucideIcons.x, size: 16, color: colors.muted),
+                  icon: Icon(
+                    LucideIcons.x,
+                    size: OrbitSizes.iconSmall,
+                    color: colors.muted,
+                  ),
                   onPressed: () => setState(() => _dueDay = null),
                 ),
               ],
             ],
           ),
           SizedBox(height: space.space4),
-          Material(
-            color: colors.habit,
-            borderRadius: BorderRadius.circular(radius.radiusMd),
-            child: InkWell(
-              onTap: _isValid && !_saving ? _save : null,
-              borderRadius: BorderRadius.circular(radius.radiusMd),
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: space.space3),
-                child: Center(
-                  child: Text(
-                    _isEdit ? 'Save' : 'Add to-do',
-                    style: text.label.copyWith(
-                      color: _isValid ? colors.onBlock : colors.muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          OrbitButton(
+            label: _isEdit ? 'Save' : 'Add to-do',
+            expand: true,
+            onPressed: _isValid && !_saving ? _save : null,
           ),
           SizedBox(height: space.space2),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TextButton(
+              OrbitButton(
+                label: 'Cancel',
+                variant: OrbitButtonVariant.secondary,
+                size: OrbitButtonSize.compact,
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'Cancel',
-                  style: text.body.copyWith(color: colors.muted),
-                ),
               ),
-              if (_isEdit)
-                TextButton(
+              if (_isEdit) ...[
+                SizedBox(width: space.space2),
+                OrbitButton(
                   key: const Key('todo-delete'),
+                  label: 'Delete',
+                  variant: OrbitButtonVariant.destructive,
+                  size: OrbitButtonSize.compact,
                   onPressed: _delete,
-                  child: Text(
-                    'Delete',
-                    style: text.label.copyWith(color: colors.alert),
-                  ),
                 ),
+              ],
             ],
           ),
         ],
@@ -286,7 +276,7 @@ class _DueChip extends StatelessWidget {
               children: [
                 Icon(
                   LucideIcons.calendarDays,
-                  size: 14,
+                  size: OrbitSizes.iconXSmall,
                   color: colors.muted,
                 ),
                 SizedBox(width: space.space1),
