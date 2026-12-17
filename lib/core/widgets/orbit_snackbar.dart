@@ -1,16 +1,30 @@
 import 'package:flutter/material.dart';
 
 import '../../app/shell_state.dart';
+import '../theme/orbit_sizes.dart';
 import '../theme/orbit_theme.dart';
 import 'add_fab.dart';
+import 'nav_bar.dart';
 
 /// How long an Orbit snackbar stays up (the tick "Undo" window).
 const Duration orbitSnackBarDuration = Duration(seconds: 4);
 
-/// Snackbar background distance from the screen bottom at rest and while
-/// the nav pill is collapsed (docs/redesign values: 102 / 84).
-const double _snackBarBottomRest = 102;
-const double _snackBarBottomCollapsed = 84;
+/// The floating nav pill's inset from the screen bottom — the same 16 the
+/// shell uses to position it (`OrbitShell._navInset`).
+const double _navPillBottomInset = 16;
+
+/// Gap between the nav pill's top edge and the snackbar at rest.
+const double _snackBarRestGap = 18;
+
+/// Gap between the collapsed nav pill's top edge and the snackbar.
+const double _snackBarCollapsedGap = 16;
+
+/// Bottom margin that keeps the snackbar above the nav pill: bottom inset
+/// + pill height + gap (102 at rest, 84 collapsed — docs/redesign values).
+double _snackBarBottom(bool collapsed) =>
+    _navPillBottomInset +
+    (collapsed ? OrbitSizes.navPillCompactHeight : OrbitNavBar.height) +
+    (collapsed ? _snackBarCollapsedGap : _snackBarRestGap);
 
 /// Shows a floating Orbit snackbar on the bottom left, clear of the FAB.
 ///
@@ -51,9 +65,7 @@ void showOrbitSnackBar(
       margin: EdgeInsets.only(
         left: space.space5,
         right: space.space5 + AddFab.size + space.space3,
-        bottom: orbitCollapse.value > 0.5
-            ? _snackBarBottomCollapsed
-            : _snackBarBottomRest,
+        bottom: _snackBarBottom(orbitCollapse.value > 0.5),
       ),
       content: SizedBox(
         height: kMinInteractiveDimension - space.space3 * 2,

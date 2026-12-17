@@ -121,6 +121,16 @@ abstract final class OrbitSizes {
   /// Large icon glyph size: habit icon tiles (20).
   static const double iconLarge = 20;
 
+  /// Extra-small icon glyph size (14) — extends the iconSmall/Medium/Large
+  /// scale downward.
+  static const double iconXSmall = 14;
+
+  /// Extra-large icon glyph size (22) — nav bar icons.
+  static const double iconXLarge = 22;
+
+  /// Double-extra-large icon glyph size (24).
+  static const double iconXXLarge = 24;
+
   /// Width of a Plan day-strip chip (46).
   static const double planStripChipWidth = 46;
 
@@ -159,6 +169,20 @@ abstract final class OrbitSizes {
   /// 52px pill's inner 40px exactly.
   static const double navItemCompact = 40;
   static const double navItemCompactRadius = 20;
+
+  /// Pushed-page header: height of the single-line header row — the 48dp
+  /// back button (OrbitHeaderButton.size). Titles that wrap to two lines
+  /// make the row taller.
+  static const double pageHeaderHeight = 48;
+
+  /// Pushed-page header: gap between the back button and the title, and
+  /// between the title and each trailing action (8 — the mockups' 4px row
+  /// gap plus the title's 4px left margin).
+  static const double pageTitleInset = 8;
+
+  /// Pushed-page header: gap between the header row and the content below
+  /// it (14, redesign mockups).
+  static const double pageHeaderGap = 14;
 
   /// Today hero inner padding, horizontal (14).
   static const double heroPadH = 14;

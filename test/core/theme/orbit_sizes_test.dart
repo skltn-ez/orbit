@@ -34,6 +34,9 @@ void main() {
     expect(OrbitSizes.iconSmall, 16);
     expect(OrbitSizes.iconMedium, 18);
     expect(OrbitSizes.iconLarge, 20);
+    expect(OrbitSizes.iconXSmall, 14);
+    expect(OrbitSizes.iconXLarge, 22);
+    expect(OrbitSizes.iconXXLarge, 24);
     expect(OrbitSizes.planStripChipWidth, 46);
     expect(OrbitSizes.planStripChipHeight, 64);
     expect(OrbitSizes.planStripGap, 6);
@@ -48,6 +51,9 @@ void main() {
     expect(OrbitSizes.navPillPadding, 6);
     expect(OrbitSizes.navItemCompact, 40);
     expect(OrbitSizes.navItemCompactRadius, 20);
+    expect(OrbitSizes.pageHeaderHeight, 48);
+    expect(OrbitSizes.pageTitleInset, 8);
+    expect(OrbitSizes.pageHeaderGap, 14);
     expect(OrbitSizes.heroPadH, 14);
     expect(OrbitSizes.heroPadV, 16);
     expect(OrbitSizes.heroCount, 28);
