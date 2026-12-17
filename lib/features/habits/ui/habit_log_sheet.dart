@@ -12,6 +12,7 @@ import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../../core/widgets/orbit_stepper.dart';
@@ -361,18 +362,20 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
             Row(
               children: [
                 Expanded(
-                  child: _SheetButton(
+                  child: OrbitButton(
                     key: const Key('log-save'),
                     label: 'Save',
-                    filled: true,
+                    expand: true,
                     onPressed: () => _save(_value),
                   ),
                 ),
                 SizedBox(width: space.space3),
                 Expanded(
-                  child: _SheetButton(
+                  child: OrbitButton(
                     key: const Key('log-clear'),
                     label: 'Clear',
+                    variant: OrbitButtonVariant.secondary,
+                    expand: true,
                     onPressed: hasLog ? _clear : null,
                   ),
                 ),
@@ -382,16 +385,18 @@ class _HabitLogSheetState extends ConsumerState<HabitLogSheet> {
             Row(
               children: [
                 Expanded(
-                  child: _SheetButton(
+                  child: OrbitButton(
                     label: 'Mark done',
-                    filled: true,
+                    expand: true,
                     onPressed: () => _save(1),
                   ),
                 ),
                 SizedBox(width: space.space3),
                 Expanded(
-                  child: _SheetButton(
+                  child: OrbitButton(
                     label: 'Clear',
+                    variant: OrbitButtonVariant.secondary,
+                    expand: true,
                     onPressed: hasLog ? _clear : null,
                   ),
                 ),
@@ -656,47 +661,3 @@ class _CloseButton extends StatelessWidget {
   }
 }
 
-class _SheetButton extends StatelessWidget {
-  const _SheetButton({
-    required this.label,
-    required this.onPressed,
-    this.filled = false,
-    super.key,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final radius = context.orbitRadius;
-
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      label: label,
-      child: Material(
-        color: filled ? colors.accent : colors.surface2,
-        shape: orbitShape(radius.fab),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            height: OrbitSizes.controlTall,
-            child: Center(
-              child: Text(
-                label,
-                style: text.rowTitle.copyWith(
-                  color: filled ? colors.onAccent : colors.ink,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

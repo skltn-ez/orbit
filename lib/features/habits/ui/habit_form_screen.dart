@@ -6,6 +6,8 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_colors.dart';
 import '../../../core/widgets/emoji_icon_picker.dart';
+import '../../../core/widgets/orbit_button.dart';
+import '../../../core/widgets/orbit_confirm.dart';
 import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
@@ -508,35 +510,14 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
   }
 
   Future<void> _confirmArchive() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final colors = context.orbitColors;
-        final text = context.orbitText;
-        return AlertDialog(
-          backgroundColor: colors.surface,
-          title: Text('Archive habit?', style: text.rowTitle),
-          content: Text(
-            '"${_habit!.name}" leaves Today but keeps its history.',
-            style: text.body.copyWith(color: colors.muted),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text('Cancel', style: text.body),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(
-                'Archive',
-                style: text.label.copyWith(color: colors.alert),
-              ),
-            ),
-          ],
-        );
-      },
+    final confirmed = await showOrbitConfirm(
+      context,
+      title: 'Archive habit?',
+      message: '"${_habit!.name}" leaves Today but keeps its history.',
+      confirmLabel: 'Archive',
+      destructive: true,
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       await ref.read(habitRepositoryProvider).archiveHabit(_habit!.id);
       if (mounted) Navigator.of(context).pop();
     }
@@ -826,20 +807,24 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                         Row(
                           children: [
                             Expanded(
-                              child: _SheetActionButton(
+                              child: OrbitButton(
                                 key: const Key('habit-pause'),
                                 label: 'Pause habit…',
-                                color: colors.ink,
-                                onTap: _openPause,
+                                variant: OrbitButtonVariant.secondary,
+                                size: OrbitButtonSize.compact,
+                                expand: true,
+                                onPressed: _openPause,
                               ),
                             ),
                             SizedBox(width: space.space2),
                             Expanded(
-                              child: _SheetActionButton(
+                              child: OrbitButton(
                                 key: const Key('habit-archive'),
                                 label: 'Archive',
-                                color: colors.alert,
-                                onTap: _confirmArchive,
+                                variant: OrbitButtonVariant.destructive,
+                                size: OrbitButtonSize.compact,
+                                expand: true,
+                                onPressed: _confirmArchive,
                               ),
                             ),
                           ],
@@ -867,11 +852,11 @@ class _HabitFormViewState extends ConsumerState<_HabitFormView> {
                 space.space5,
                 space.space5,
               ),
-              child: _SheetCta(
+              child: OrbitButton(
                 key: const Key('habit-save'),
                 label: _isEdit ? 'Save' : 'Create habit',
-                enabled: _isValid && !_saving,
-                onTap: _save,
+                expand: true,
+                onPressed: _isValid && !_saving ? _save : null,
               ),
             ),
           ],
@@ -1339,41 +1324,6 @@ class _AddStepButton extends StatelessWidget {
   }
 }
 
-/// Edit-mode row button: Pause habit… / Archive.
-class _SheetActionButton extends StatelessWidget {
-  const _SheetActionButton({
-    required this.label,
-    required this.color,
-    required this.onTap,
-    super.key,
-  });
-
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final radius = context.orbitRadius;
-    return Material(
-      color: colors.surface2,
-      shape: orbitShape(radius.card),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: OrbitSizes.controlCompact,
-          child: Center(
-            child: Text(label, style: text.label.copyWith(color: color)),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 44px circular-ish icon button used by the sheet header.
 class _SheetIconButton extends StatelessWidget {
   const _SheetIconButton({
@@ -1404,49 +1354,6 @@ class _SheetIconButton extends StatelessWidget {
             width: OrbitSizes.controlCompact,
             height: OrbitSizes.controlCompact,
             child: Icon(icon, size: OrbitSizes.iconMedium, color: colors.ink),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Full-width white CTA (accent fill, onAccent text, 52dp).
-class _SheetCta extends StatelessWidget {
-  const _SheetCta({
-    required this.label,
-    required this.enabled,
-    required this.onTap,
-    super.key,
-  });
-
-  final String label;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final radius = context.orbitRadius;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: label,
-      child: Material(
-        color: colors.accent,
-        shape: orbitShape(radius.fab),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          child: SizedBox(
-            height: OrbitSizes.controlTall,
-            child: Center(
-              child: Text(
-                label,
-                style: text.rowTitle.copyWith(color: colors.onAccent),
-              ),
-            ),
           ),
         ),
       ),

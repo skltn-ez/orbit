@@ -6,6 +6,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_colors.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
@@ -13,7 +14,11 @@ import '../../../core/time/clock.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/time/week_start.dart';
+import '../../../core/widgets/orbit_button.dart';
+import '../../../core/widgets/orbit_confirm.dart';
 import '../../../core/widgets/orbit_glyph.dart';
+import '../../../core/widgets/orbit_header_button.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../notes/providers/notes_providers.dart';
 import '../data/habit_repository.dart';
 import '../engine/habit_engine.dart';
@@ -169,33 +174,14 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
   }
 
   Future<void> _confirmArchive(Habit habit) async {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: colors.surface,
-        title: Text('Archive habit?', style: text.rowTitle),
-        content: Text(
-          '"${habit.name}" leaves Today but keeps its history.',
-          style: text.body.copyWith(color: colors.muted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text('Cancel', style: text.body),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(
-              'Archive',
-              style: text.label.copyWith(color: colors.alert),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await showOrbitConfirm(
+      context,
+      title: 'Archive habit?',
+      message: '"${habit.name}" leaves Today but keeps its history.',
+      confirmLabel: 'Archive',
+      destructive: true,
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       await ref.read(habitRepositoryProvider).archiveHabit(habit.id);
       if (mounted) context.pop();
     }
@@ -214,103 +200,78 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final today = ref.watch(dayKeyProvider);
     final firstWeekday = ref.watch(weekStartWeekdayProvider);
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: habitAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('$e')),
-          data: (habits) {
-            Habit? found;
-            for (final h in habits) {
-              if (h.id == widget.habitId) found = h;
-            }
-            final habit = found;
-            if (habit == null) {
-              return Center(
-                child: Text(
-                  'Habit not found',
-                  style: text.body.copyWith(color: colors.muted),
-                ),
-              );
-            }
-            final hasSteps =
-                (stepsAsync.value ?? const <HabitStep>[]).isNotEmpty;
-            return ListView(
-              padding: EdgeInsets.fromLTRB(
-                space.space4,
-                space.space5,
-                space.space4,
-                space.space6,
-              ),
-              children: [
-                _buildHeader(context, habit, colors, text, space),
-                SizedBox(height: space.space4),
-                _buildIdentity(context, habit, colors, text, space),
-                SizedBox(height: space.space4),
-                statsAsync.when(
-                  loading: () => const SizedBox.shrink(),
-                  error: (e, _) => const SizedBox.shrink(),
-                  data: (stats) {
-                    if (stats == null) return const SizedBox.shrink();
-                    return _StatTiles(stats: stats);
-                  },
-                ),
-                SizedBox(height: space.space3),
-                _buildCalendar(
-                  context,
-                  habit,
-                  logsAsync.value ?? const <HabitLog>[],
-                  hasSteps,
-                  today,
-                  firstWeekday,
-                  colors,
-                  text,
-                  space,
-                ),
-                SizedBox(height: space.space4),
-                _buildActions(context, habit, colors, text, space),
-                SizedBox(height: space.space4),
-                _buildNotes(context, colors, text, space),
-              ],
-            );
-          },
-        ),
+    return habitAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
       ),
-    );
-  }
-
-  Widget _buildHeader(
-    BuildContext context,
-    Habit habit,
-    OrbitColors colors,
-    OrbitText text,
-    OrbitSpace space,
-  ) {
-    return Row(
-      children: [
-        _HeaderButton(
-          key: const Key('habit-detail-back'),
-          icon: LucideIcons.chevronLeft,
-          tooltip: 'Back',
-          onTap: () => context.pop(),
-        ),
-        SizedBox(width: space.space1),
-        Expanded(
-          child: Text(
-            habit.name,
-            style: text.pageTitle.copyWith(color: colors.ink),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+      error: (e, _) => Scaffold(body: Center(child: Text('$e'))),
+      data: (habits) {
+        Habit? found;
+        for (final h in habits) {
+          if (h.id == widget.habitId) found = h;
+        }
+        final habit = found;
+        if (habit == null) {
+          return OrbitPage(
+            title: 'Habit',
+            body: Center(
+              child: Text(
+                'Habit not found',
+                style: text.body.copyWith(color: colors.muted),
+              ),
+            ),
+          );
+        }
+        final hasSteps =
+            (stepsAsync.value ?? const <HabitStep>[]).isNotEmpty;
+        return OrbitPage(
+          title: habit.name,
+          actions: [
+            OrbitHeaderButton(
+              key: const Key('habit-detail-edit'),
+              icon: LucideIcons.pencil,
+              label: 'Edit habit',
+              onTap: () => _openEdit(habit),
+            ),
+          ],
+          body: ListView(
+            padding: EdgeInsets.fromLTRB(
+              space.space4,
+              0,
+              space.space4,
+              space.space6,
+            ),
+            children: [
+              _buildIdentity(context, habit, colors, text, space),
+                SizedBox(height: space.space4),
+              statsAsync.when(
+                loading: () => const SizedBox.shrink(),
+                error: (e, _) => const SizedBox.shrink(),
+                data: (stats) {
+                  if (stats == null) return const SizedBox.shrink();
+                  return _StatTiles(stats: stats);
+                },
+              ),
+              SizedBox(height: space.space3),
+              _buildCalendar(
+                context,
+                habit,
+                logsAsync.value ?? const <HabitLog>[],
+                hasSteps,
+                today,
+                firstWeekday,
+                colors,
+                text,
+                space,
+              ),
+              SizedBox(height: space.space4),
+              _buildActions(context, habit, colors, text, space),
+              SizedBox(height: space.space4),
+              _buildNotes(context, colors, text, space),
+            ],
           ),
-        ),
-        _HeaderButton(
-          key: const Key('habit-detail-edit'),
-          icon: LucideIcons.pencil,
-          tooltip: 'Edit habit',
-          onTap: () => _openEdit(habit),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -341,8 +302,8 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     return Row(
       children: [
         Container(
-          width: 52,
-          height: 52,
+          width: OrbitSizes.controlTall,
+          height: OrbitSizes.controlTall,
           decoration: ShapeDecoration(
             color: colors.surface2,
             shape: orbitShape(radius.card),
@@ -351,7 +312,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
             child: OrbitGlyph(
               icon: habit.icon,
               fallback: LucideIcons.repeat,
-              size: 24,
+              size: OrbitSizes.iconXXLarge,
               color: colors.ink,
             ),
           ),
@@ -554,20 +515,22 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
         Row(
           children: [
             Expanded(
-              child: _ActionButton(
+              child: OrbitButton(
                 key: const Key('habit-detail-pause'),
                 label: 'Pause habit…',
-                color: colors.ink,
-                onTap: () => _openPause(habit),
+                variant: OrbitButtonVariant.secondary,
+                expand: true,
+                onPressed: () => _openPause(habit),
               ),
             ),
             SizedBox(width: space.space2),
             Expanded(
-              child: _ActionButton(
+              child: OrbitButton(
                 key: const Key('habit-detail-archive'),
                 label: 'Archive',
-                color: colors.alert,
-                onTap: () => _confirmArchive(habit),
+                variant: OrbitButtonVariant.destructive,
+                expand: true,
+                onPressed: () => _confirmArchive(habit),
               ),
             ),
           ],
@@ -607,13 +570,12 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                 style: text.section.copyWith(color: colors.ink),
               ),
             ),
-            TextButton(
+            OrbitButton(
               key: const Key('habit-notes-see-all'),
+              label: 'See all',
+              variant: OrbitButtonVariant.text,
+              size: OrbitButtonSize.compact,
               onPressed: () => context.push('/notes?habit=${widget.habitId}'),
-              child: Text(
-                'See all',
-                style: text.label.copyWith(color: colors.text2),
-              ),
             ),
           ],
         ),
@@ -651,7 +613,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                       SizedBox(width: space.space2),
                       Icon(
                         LucideIcons.stickyNote,
-                        size: 16,
+                        size: OrbitSizes.iconSmall,
                         color: colors.text3,
                       ),
                     ],
@@ -739,43 +701,6 @@ class _StatTiles extends StatelessWidget {
   }
 }
 
-/// Transparent 44px header button (back / edit).
-class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    super.key,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final radius = context.orbitRadius;
-    return Semantics(
-      button: true,
-      label: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        shape: orbitShape(radius.iconTile),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 20, color: colors.ink),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 44px month-nav chevron.
 class _MonthNavButton extends StatelessWidget {
   const _MonthNavButton({
@@ -803,9 +728,13 @@ class _MonthNavButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: 44,
-            height: 44,
-            child: Icon(icon, size: 20, color: colors.ink),
+            width: OrbitSizes.controlCompact,
+            height: OrbitSizes.controlCompact,
+            child: Icon(
+              icon,
+              size: OrbitSizes.iconLarge,
+              color: colors.ink,
+            ),
           ),
         ),
       ),
@@ -861,9 +790,15 @@ class _DayCell extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               border: isSelected
-                  ? Border.all(color: colors.text2, width: 2)
+                  ? Border.all(
+                      color: colors.text2,
+                      width: OrbitSizes.quoteRuleWidth,
+                    )
                   : isToday
-                  ? Border.all(color: colors.ink, width: 1.5)
+                  ? Border.all(
+                      color: colors.ink,
+                      width: OrbitSizes.fieldBorder,
+                    )
                   : null,
             ),
             child: Center(
@@ -915,62 +850,12 @@ class _SelectionStrip extends StatelessWidget {
               ),
             ),
           ),
-          Material(
-            color: colors.accent,
-            shape: orbitShape(radius.segment),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onAction,
-              child: SizedBox(
-                height: 30,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: space.space3),
-                  child: Center(
-                    child: Text(
-                      actionLabel,
-                      style: text.labelS.copyWith(color: colors.onAccent),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          OrbitButton(
+            label: actionLabel,
+            size: OrbitButtonSize.compact,
+            onPressed: onAction,
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 48px surface action button (Pause habit… / Archive).
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
-    required this.label,
-    required this.color,
-    required this.onTap,
-    super.key,
-  });
-
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final radius = context.orbitRadius;
-    return Material(
-      color: colors.surface,
-      shape: orbitShape(radius.card),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 48,
-          child: Center(
-            child: Text(label, style: text.label.copyWith(color: color)),
-          ),
-        ),
       ),
     );
   }

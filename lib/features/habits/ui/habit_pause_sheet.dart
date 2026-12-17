@@ -5,6 +5,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../todos/ui/todo_format.dart';
 import '../data/habit_repository.dart';
@@ -170,44 +171,32 @@ class _HabitPauseSheetState extends ConsumerState<HabitPauseSheet> {
           ],
           SizedBox(height: space.space4),
           // White CTA, same as every Orbit sheet.
-          Material(
-            color: colors.accent,
-            shape: orbitShape(radius.fab),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: const Key('pause-save'),
-              onTap: _save,
-              child: SizedBox(
-                height: OrbitSizes.controlHeight,
-                child: Center(
-                  child: Text(
-                    'Save pause',
-                    style: text.rowTitle.copyWith(color: colors.onAccent),
-                  ),
-                ),
-              ),
-            ),
+          OrbitButton(
+            key: const Key('pause-save'),
+            label: 'Save pause',
+            expand: true,
+            onPressed: _save,
           ),
           SizedBox(height: space.space2),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TextButton(
+              OrbitButton(
+                label: 'Cancel',
+                variant: OrbitButtonVariant.secondary,
+                size: OrbitButtonSize.compact,
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'Cancel',
-                  style: text.body.copyWith(color: colors.muted),
-                ),
               ),
-              if (_isPaused)
-                TextButton(
+              if (_isPaused) ...[
+                SizedBox(width: space.space2),
+                OrbitButton(
                   key: const Key('pause-resume'),
+                  label: 'Resume now',
+                  variant: OrbitButtonVariant.text,
+                  size: OrbitButtonSize.compact,
                   onPressed: _resumeNow,
-                  child: Text(
-                    'Resume now',
-                    style: text.label.copyWith(color: colors.habit),
-                  ),
                 ),
+              ],
             ],
           ),
         ],

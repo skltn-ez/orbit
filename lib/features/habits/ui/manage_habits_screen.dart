@@ -4,8 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_glyph.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../data/habit_repository.dart';
 import '../providers/habit_providers.dart';
 
@@ -20,62 +23,47 @@ class ManageHabitsScreen extends ConsumerWidget {
     final space = context.orbitSpace;
     final habitsAsync = ref.watch(allHabitsProvider);
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: habitsAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('$e')),
-          data: (all) {
-            final active = all.where((h) => h.archivedAt == null).toList();
-            final archived = all.where((h) => h.archivedAt != null).toList();
-            return ListView(
-              padding: EdgeInsets.symmetric(
-                horizontal: space.space5,
-                vertical: space.space4,
+    return OrbitPage(
+      title: 'Manage habits',
+      onBack: () => context.pop(),
+      body: habitsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e')),
+        data: (all) {
+          final active = all.where((h) => h.archivedAt == null).toList();
+          final archived = all.where((h) => h.archivedAt != null).toList();
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              space.space5,
+              0,
+              space.space5,
+              space.space6 * 2,
+            ),
+            children: [
+              Text(
+                'Drag to reorder. Tap a habit to edit it.',
+                style: text.caption.copyWith(color: colors.muted),
               ),
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(LucideIcons.arrowLeft, color: colors.ink),
-                      onPressed: () => context.pop(),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'Manage habits',
-                        style: text.screenTitle.copyWith(color: colors.ink),
-                      ),
-                    ),
-                  ],
+              SizedBox(height: space.space4),
+              if (active.isEmpty)
+                Text(
+                  'No habits yet.',
+                  style: text.body.copyWith(color: colors.muted),
+                )
+              else
+                _ReorderableHabitList(habits: active),
+              if (archived.isNotEmpty) ...[
+                SizedBox(height: space.space6),
+                Text(
+                  'Archived (${archived.length})',
+                  style: text.label.copyWith(color: colors.muted),
                 ),
                 SizedBox(height: space.space2),
-                Text(
-                  'Drag to reorder. Tap a habit to edit it.',
-                  style: text.caption.copyWith(color: colors.muted),
-                ),
-                SizedBox(height: space.space4),
-                if (active.isEmpty)
-                  Text(
-                    'No habits yet.',
-                    style: text.body.copyWith(color: colors.muted),
-                  )
-                else
-                  _ReorderableHabitList(habits: active),
-                if (archived.isNotEmpty) ...[
-                  SizedBox(height: space.space6),
-                  Text(
-                    'Archived (${archived.length})',
-                    style: text.label.copyWith(color: colors.muted),
-                  ),
-                  SizedBox(height: space.space2),
-                  for (final habit in archived)
-                    _ArchivedRow(habit: habit),
-                ],
+                for (final habit in archived) _ArchivedRow(habit: habit),
               ],
-            );
-          },
-        ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -151,7 +139,7 @@ class _ReorderableHabitListState
                   OrbitGlyph(
                     icon: habit.icon,
                     fallback: LucideIcons.repeat,
-                    size: 16,
+                    size: OrbitSizes.iconSmall,
                     color: colors.ink,
                   ),
                   SizedBox(width: space.space2),
@@ -170,7 +158,12 @@ class _ReorderableHabitListState
                 style: text.caption.copyWith(color: colors.muted),
               ),
               trailing: IconButton(
-                icon: Icon(LucideIcons.pencil, color: colors.muted),
+                icon: Icon(
+                  LucideIcons.pencil,
+                  color: colors.muted,
+                  size: OrbitSizes.iconXXLarge,
+                ),
+                tooltip: 'Edit habit',
                 onPressed: () => context.push('/habit/${habit.id}/edit'),
               ),
             ),
@@ -217,13 +210,12 @@ class _ArchivedRow extends ConsumerWidget {
               style: text.rowTitle.copyWith(color: colors.muted),
             ),
           ),
-          TextButton(
+          OrbitButton(
+            label: 'Unarchive',
+            variant: OrbitButtonVariant.text,
+            size: OrbitButtonSize.compact,
             onPressed: () =>
                 ref.read(habitRepositoryProvider).unarchiveHabit(habit.id),
-            child: Text(
-              'Unarchive',
-              style: text.label.copyWith(color: colors.habit),
-            ),
           ),
         ],
       ),
