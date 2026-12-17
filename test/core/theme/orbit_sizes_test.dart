@@ -11,6 +11,11 @@ void main() {
     expect(OrbitSizes.controlHeight, kMinInteractiveDimension);
     expect(OrbitSizes.controlTall, 52);
     expect(OrbitSizes.controlCompact, 44);
+    expect(OrbitSizes.settingsRowMinHeight, 64);
+    expect(OrbitSizes.settingsRowPaddingHorizontal, 14);
+    expect(OrbitSizes.settingsRowPaddingVertical, 12);
+    expect(OrbitSizes.settingsRowIconGap, 12);
+    expect(OrbitSizes.selectedIndicatorSize, 24);
     expect(OrbitSizes.controlSmall, 40);
     expect(OrbitSizes.habitStripGap, 12);
     expect(OrbitSizes.habitCardBottomPadding, 14);

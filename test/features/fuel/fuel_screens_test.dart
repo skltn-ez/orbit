@@ -527,7 +527,11 @@ void main() {
     ) async {
       await tester.pumpWidget(app(const SettingsScreen()));
       await tester.pumpAndSettle();
-      expect(find.text('Not set'), findsOneWidget);
+      expect(find.text('Not set'), findsNothing);
+      expect(
+        find.byKey(const Key('settings-row-value-Fuel')),
+        findsNothing,
+      );
 
       await tester.tap(find.text('Fuel'));
       await tester.pumpAndSettle();

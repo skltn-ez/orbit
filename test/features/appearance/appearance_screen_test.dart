@@ -363,6 +363,41 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('Appearance chevrons align and subtitles stay one line', (
+    tester,
+  ) async {
+    await pumpAppearance(tester);
+
+    final chevrons = find.byWidgetPredicate(
+      (widget) =>
+          widget is Icon &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith(
+            'settings-row-chevron-',
+          ),
+    );
+    final xs = [
+      for (final element in tester.widgetList<Icon>(chevrons))
+        tester.getTopRight(find.byWidget(element)).dx,
+    ];
+    expect(xs.toSet(), hasLength(1));
+
+    final subtitles = tester.widgetList<Text>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith(
+              'settings-row-subtitle-',
+            ),
+      ),
+    );
+    expect(subtitles, hasLength(7));
+    expect(subtitles.every((subtitle) => subtitle.maxLines == 1), isTrue);
+
+    await disposeApp(tester);
+  });
+
   testWidgets('Corners Soft writes theme.corners and changes radii', (
     tester,
   ) async {
