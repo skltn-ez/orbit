@@ -690,17 +690,10 @@ void main() {
       expect(find.byKey(const Key('coach-new-chat')), findsOneWidget);
       expect(find.byKey(const Key(firstStarter)), findsOneWidget);
       expect(tester.widget<Text>(find.text('Coach').first).style?.fontSize, 26);
-      final layoutError = tester.takeException();
-      if (layoutError is FlutterError) {
-        for (final diagnostic in layoutError.diagnostics) {
-          debugPrint(diagnostic.toString());
-        }
-      }
-      expect(layoutError, isNull);
+      expect(tester.takeException(), isNull);
 
       await tapFirstStarter(tester);
       await pumpUntil(tester, find.textContaining('Sleep'), frames: 60);
-      debugDumpRenderTree();
       expect(tester.takeException(), isNull);
 
       await disposeApp(tester);

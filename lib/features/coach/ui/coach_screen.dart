@@ -707,7 +707,8 @@ class _CoachReplyTile extends ConsumerWidget {
             style: type.body.copyWith(color: context.orbitColors.ink),
           ),
           SizedBox(height: space.space1),
-          Row(
+          Wrap(
+            spacing: space.space2,
             children: [
               _ReplyAction(
                 key: Key('coach-reply-copy-$index'),
@@ -715,7 +716,6 @@ class _CoachReplyTile extends ConsumerWidget {
                 icon: LucideIcons.copy,
                 onTap: () => _copy(context),
               ),
-              SizedBox(width: space.space2),
               if (question != null)
                 _ReplyAction(
                   key: Key('coach-reply-retry-$index'),
