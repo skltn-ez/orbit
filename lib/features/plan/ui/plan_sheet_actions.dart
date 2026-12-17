@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
 import 'plan_item_sheet.dart';
 
 /// Opens the Plan editor sheet for [day] and reports what happened.
@@ -23,12 +24,11 @@ Future<void> openPlanSheet(
   );
   if (result == null || !context.mounted) return;
 
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
-    SnackBar(
-      content: Text(result.message),
-      action: SnackBarAction(label: 'Undo', onPressed: () => result.undo()),
-    ),
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  showOrbitSnackBar(
+    context,
+    result.message,
+    actionLabel: 'Undo',
+    onAction: () => result.undo(),
   );
 }

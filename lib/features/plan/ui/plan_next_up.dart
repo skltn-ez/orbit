@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../providers/plan_providers.dart';
@@ -42,7 +43,7 @@ class PlanNextUpCard extends ConsumerWidget {
       key: cardKey ?? const Key('plan-next-up'),
       child: Row(
         children: [
-          Icon(LucideIcons.clock, size: 18, color: colors.train),
+          Icon(LucideIcons.clock, size: OrbitSizes.iconMedium, color: colors.train),
           SizedBox(width: space.space2),
           Expanded(
             child: Text(label, style: text.body.copyWith(color: colors.ink)),

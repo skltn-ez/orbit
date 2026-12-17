@@ -3,9 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/emoji_icon_picker.dart';
+import '../../../core/widgets/orbit_button.dart';
+import '../../../core/widgets/orbit_confirm.dart';
 import '../../../core/widgets/orbit_glyph.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../appearance/providers/appearance_providers.dart';
@@ -30,16 +34,8 @@ class PlanManageScreen extends ConsumerWidget {
     final itemsAsync = ref.watch(planItemsProvider);
     final today = ref.watch(planTodayProvider);
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      appBar: AppBar(
-        backgroundColor: colors.ground,
-        foregroundColor: colors.ink,
-        title: Text(
-          'Plan',
-          style: text.screenTitle.copyWith(color: colors.ink),
-        ),
-      ),
+    return OrbitPage(
+      title: 'Plan',
       body: itemsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
@@ -53,9 +49,11 @@ class PlanManageScreen extends ConsumerWidget {
               if (item.archivedAt != null) item,
           ];
           return ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: space.space5,
-              vertical: space.space4,
+            padding: EdgeInsets.fromLTRB(
+              space.space5,
+              0,
+              space.space5,
+              space.space6 * 2,
             ),
             children: [
               Text(
@@ -153,37 +151,14 @@ class _PlanItemRow extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final repo = ref.read(planRepositoryProvider);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        final colors = dialogContext.orbitColors;
-        final text = dialogContext.orbitText;
-        return AlertDialog(
-          backgroundColor: colors.surface,
-          title: Text(
-            'Delete ${item.name}?',
-            style: text.rowTitle.copyWith(color: colors.ink),
-          ),
-          content: Text(
-            "This can't be undone.",
-            style: text.body.copyWith(color: colors.muted),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              key: const Key('confirm-delete-plan-item'),
-              style: FilledButton.styleFrom(backgroundColor: colors.alert),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+    final confirmed = await showOrbitConfirm(
+      context,
+      title: 'Delete ${item.name}?',
+      message: "This can't be undone.",
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     await repo.deleteItem(item.id);
   }
 
@@ -249,16 +224,18 @@ class _PlanItemRow extends ConsumerWidget {
                 ),
               ),
               if (archived) ...[
-                TextButton(
+                OrbitButton(
                   key: Key('restore-plan-item-${item.id}'),
+                  label: 'Restore',
+                  variant: OrbitButtonVariant.text,
+                  size: OrbitButtonSize.compact,
                   onPressed: () => _restore(context, ref),
-                  child: const Text('Restore'),
                 ),
                 IconButton(
                   key: Key('delete-plan-item-${item.id}'),
                   icon: Icon(
                     LucideIcons.trash2,
-                    size: 18,
+                    size: OrbitSizes.iconMedium,
                     color: colors.alert,
                   ),
                   tooltip: 'Delete',
@@ -269,7 +246,7 @@ class _PlanItemRow extends ConsumerWidget {
                   key: Key('archive-plan-item-${item.id}'),
                   icon: Icon(
                     LucideIcons.archive,
-                    size: 18,
+                    size: OrbitSizes.iconMedium,
                     color: colors.muted,
                   ),
                   tooltip: 'Archive',
@@ -398,7 +375,7 @@ class _KindEmojiRows extends ConsumerWidget {
                       OrbitGlyph(
                         icon: emoji[entry.key],
                         fallback: LucideIcons.square,
-                        size: 20,
+                        size: OrbitSizes.iconLarge,
                         color: colors.ink,
                       ),
                       SizedBox(width: space.space3),
@@ -409,11 +386,13 @@ class _KindEmojiRows extends ConsumerWidget {
                         ),
                       ),
                       if (emoji[entry.key] != null)
-                        TextButton(
+                        OrbitButton(
                           key: Key('kind-emoji-clear-${entry.key}'),
+                          label: 'None',
+                          variant: OrbitButtonVariant.text,
+                          size: OrbitButtonSize.compact,
                           onPressed: () =>
                               repo.remove(planKindEmojiKey(entry.key)),
-                          child: const Text('None'),
                         )
                       else
                         Text(

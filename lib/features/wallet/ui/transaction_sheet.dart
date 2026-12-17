@@ -17,7 +17,9 @@ import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_space.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_sheet.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
 import '../amount_expr.dart';
 import '../data/wallet_repository.dart';
 import '../providers/wallet_providers.dart';
@@ -254,26 +256,23 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
   Future<void> _delete() async {
     final existing = widget.existing;
     if (existing == null) return;
-    // Grab the messenger before popping — the sheet's context dies with it.
-    final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(walletRepositoryProvider);
     await repo.deleteTransaction(existing.id);
-    if (mounted) Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(
-        content: const Text('Transaction deleted'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => repo.addTransaction(
-            day: existing.day,
-            amountPaisa: existing.amountPaisa,
-            kind: existing.kind,
-            categoryId: existing.categoryId,
-            note: existing.note,
-          ),
-        ),
+    if (!mounted) return;
+    // Show before popping — the sheet's context dies with the route.
+    showOrbitSnackBar(
+      context,
+      'Transaction deleted',
+      actionLabel: 'Undo',
+      onAction: () => repo.addTransaction(
+        day: existing.day,
+        amountPaisa: existing.amountPaisa,
+        kind: existing.kind,
+        categoryId: existing.categoryId,
+        note: existing.note,
       ),
     );
+    Navigator.of(context).pop();
   }
 
   @override
@@ -514,22 +513,20 @@ class _TransactionSheetState extends ConsumerState<TransactionSheet> {
               children: [
                 if (_isEdit) ...[
                   Expanded(
-                    child: _SheetButton(
+                    child: OrbitButton(
                       label: 'Delete',
-                      background: colors.alert,
-                      foreground: colors.onBlock,
+                      variant: OrbitButtonVariant.destructive,
+                      filled: true,
+                      expand: true,
                       onPressed: _delete,
                     ),
                   ),
                   SizedBox(width: space.space3),
                 ],
                 Expanded(
-                  child: _SheetButton(
+                  child: OrbitButton(
                     label: _saveLabel,
-                    background: _expr.isValid ? colors.accent : colors.surface2,
-                    foreground: _expr.isValid
-                        ? colors.onAccent
-                        : colors.disabled,
+                    expand: true,
                     onPressed: _expr.isValid ? _save : null,
                   ),
                 ),
@@ -1174,46 +1171,6 @@ class _SwitchKindButton extends StatelessWidget {
           color: colors.text2,
         ),
         onPressed: onPressed,
-      ),
-    );
-  }
-}
-
-class _SheetButton extends StatelessWidget {
-  const _SheetButton({
-    required this.label,
-    required this.background,
-    required this.foreground,
-    required this.onPressed,
-  });
-
-  final String label;
-  final Color background;
-  final Color foreground;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-    final radius = context.orbitRadius;
-
-    // 16 + 16 padding + 16 line = 48dp minimum target height.
-    return Material(
-      color: background,
-      shape: orbitShape(radius.hero),
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: orbitShape(radius.hero),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: space.space4),
-          child: Center(
-            child: Text(
-              label,
-              style: text.rowTitle.copyWith(color: foreground),
-            ),
-          ),
-        ),
       ),
     );
   }

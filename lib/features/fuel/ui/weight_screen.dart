@@ -5,8 +5,11 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_page.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../data/fuel_repository.dart';
 import '../engine/fuel_engine.dart';
@@ -38,10 +41,9 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
     final clock = ref.watch(clockProvider);
     final today = KathmanduDay.dayKey(clock());
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: entriesAsync.when(
+    return OrbitPage(
+      title: 'Weight',
+      body: entriesAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('$e')),
           data: (entries) {
@@ -63,28 +65,13 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
                 : series.last.weightGrams - series.first.weightGrams;
 
             return ListView(
-              padding: EdgeInsets.symmetric(
-                horizontal: space.space5,
-                vertical: space.space4,
+              padding: EdgeInsets.fromLTRB(
+                space.space5,
+                0,
+                space.space5,
+                space.space6 * 2,
               ),
               children: [
-                Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(LucideIcons.arrowLeft, color: colors.ink),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'Weight',
-                        style: text.pageTitle.copyWith(
-                          color: colors.ink,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
                 SizedBox(height: space.space2),
 
                 // ---- chart card ----
@@ -243,7 +230,6 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
             );
           },
         ),
-      ),
     );
   }
 
@@ -300,7 +286,7 @@ class _WeightRow extends ConsumerWidget {
     return InkWell(
       onTap: onEdit,
       child: Container(
-        height: 48,
+        height: OrbitSizes.controlHeight,
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
@@ -328,7 +314,11 @@ class _WeightRow extends ConsumerWidget {
             ),
             SizedBox(width: space.space2),
             IconButton(
-              icon: Icon(LucideIcons.trash2, color: colors.alert, size: 18),
+              icon: Icon(
+                LucideIcons.trash2,
+                color: colors.alert,
+                size: OrbitSizes.iconMedium,
+              ),
               onPressed: () => _delete(context, ref),
             ),
           ],
@@ -342,17 +332,14 @@ class _WeightRow extends ConsumerWidget {
     final repo = ref.read(fuelRepositoryProvider);
     await repo.deleteWeightEntry(entry.id);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Deleted ${entry.day} weigh-in'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => repo.upsertWeightEntry(
+    showOrbitSnackBar(
+      context,
+      'Deleted ${entry.day} weigh-in',
+      actionLabel: 'Undo',
+      onAction: () => repo.upsertWeightEntry(
             day: entry.day,
             weightGrams: entry.weightGrams,
           ),
-        ),
-      ),
     );
   }
 }

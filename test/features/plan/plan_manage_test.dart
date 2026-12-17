@@ -217,7 +217,7 @@ void main() {
 
     await tester.tap(find.byKey(Key('delete-plan-item-$id')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('confirm-delete-plan-item')));
+    await tester.tap(find.byKey(const Key('orbit-confirm-action')));
     await tester.pumpAndSettle();
 
     expect(find.text('DBMS'), findsNothing);
@@ -322,6 +322,30 @@ void main() {
       findsOneWidget,
     );
     expect(today, '2026-03-11');
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('title fits 320 px at 1.3x text', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides(),
+        child: MaterialApp(
+          theme: buildOrbitTheme(),
+          home: const PlanManageScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Plan'), findsWidgets);
+    expect(tester.takeException(), isNull);
 
     await disposeApp(tester);
   });

@@ -9,6 +9,7 @@ import '../../../core/theme/orbit_radius.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_text.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../data/fuel_repository.dart';
 import '../providers/fuel_providers.dart';
@@ -419,17 +420,19 @@ class _FoodEntrySheetState extends ConsumerState<FoodEntrySheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _CtaButton(
+              OrbitButton(
                 label: _isEdit ? 'Save' : 'Add to $_meal',
+                expand: true,
                 onPressed: _save,
               ),
               if (_isEdit) ...[
                 SizedBox(height: space.space2),
-                TextButton(
-                  onPressed: _delete,
-                  child: Text(
-                    'Delete',
-                    style: text.label.copyWith(color: colors.alert),
+                Center(
+                  child: OrbitButton(
+                    label: 'Delete',
+                    variant: OrbitButtonVariant.destructive,
+                    size: OrbitButtonSize.compact,
+                    onPressed: _delete,
                   ),
                 ),
               ],
@@ -608,39 +611,4 @@ class _MealSegment extends StatelessWidget {
   }
 }
 
-/// Full-width white CTA (accent fill, onAccent text), 52 high.
-class _CtaButton extends StatelessWidget {
-  const _CtaButton({required this.label, required this.onPressed});
 
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final radius = context.orbitRadius;
-
-    return Material(
-      color: colors.accent,
-      shape: orbitShape(radius.hero),
-      child: InkWell(
-        customBorder: orbitShape(radius.hero),
-        onTap: onPressed,
-        child: SizedBox(
-          width: double.infinity,
-          height: OrbitSizes.controlTall,
-          child: Center(
-            child: Text(
-              label,
-              style: text.cardTitle.copyWith(
-                color: colors.onAccent,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

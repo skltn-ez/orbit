@@ -427,6 +427,18 @@ void main() {
 
       await disposeApp(tester);
     });
+
+    testWidgets('title fits 320 px at 1.3x text', (tester) async {
+      await pumpInsights(tester, width: 320, textScale: 1.3);
+
+      await tester.tap(find.byKey(const Key('insights-coach-context')));
+      await pumpUntil(tester, find.byKey(const Key('coach-context-text')));
+
+      expect(find.text('What Coach sees'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await disposeApp(tester);
+    });
   });
 
   group('privacy', () {

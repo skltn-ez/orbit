@@ -516,6 +516,7 @@ void main() {
       await fuel.upsertWeightEntry(day: today, weightGrams: 55000);
       await fuel.upsertWeightEntry(day: '2026-03-10', weightGrams: 55200);
       await pumpAt320(tester, const WeightScreen());
+      expect(find.text('Weight'), findsWidgets);
       expect(tester.takeException(), isNull);
       await disposeApp(tester);
     });

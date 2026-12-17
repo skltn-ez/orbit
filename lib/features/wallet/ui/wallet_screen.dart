@@ -10,6 +10,7 @@ import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/create_menu.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_header_button.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
@@ -205,10 +206,12 @@ class _WalletBody extends ConsumerWidget {
                   onPressed: onNext,
                 ),
                 if (!isCurrent)
-                  TextButton(
+                  OrbitButton(
                     key: const Key('month-today'),
+                    label: 'This month',
+                    variant: OrbitButtonVariant.text,
+                    size: OrbitButtonSize.compact,
                     onPressed: onCurrent,
-                    child: const Text('This month'),
                   ),
               ],
             ),
