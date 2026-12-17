@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../../profile/data/profile_repository.dart';
 
@@ -217,26 +218,10 @@ class _KcalTargetSheetState extends ConsumerState<KcalTargetSheet> {
             space.space5,
             space.space5 + MediaQuery.of(context).viewInsets.bottom,
           ),
-          child: Material(
-            color: colors.accent,
-            shape: orbitShape(radius.hero),
-            child: InkWell(
-              customBorder: orbitShape(radius.hero),
-              onTap: _save,
-              child: SizedBox(
-                width: double.infinity,
-                height: OrbitSizes.controlTall,
-                child: Center(
-                  child: Text(
-                    'Save',
-                    style: text.cardTitle.copyWith(
-                      color: colors.onAccent,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          child: OrbitButton(
+            label: 'Save',
+            expand: true,
+            onPressed: _save,
           ),
         ),
       ],

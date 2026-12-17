@@ -7,6 +7,7 @@ import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../data/fuel_repository.dart';
 import '../engine/fuel_engine.dart';
@@ -359,26 +360,10 @@ class _WeightSheetState extends ConsumerState<WeightSheet> {
             space.space5,
             space.space5 + MediaQuery.of(context).viewInsets.bottom,
           ),
-          child: Material(
-            color: colors.accent,
-            shape: orbitShape(radius.hero),
-            child: InkWell(
-              customBorder: orbitShape(radius.hero),
-              onTap: _save,
-              child: SizedBox(
-                width: double.infinity,
-                height: OrbitSizes.controlTall,
-                child: Center(
-                  child: Text(
-                    'Save weight',
-                    style: text.cardTitle.copyWith(
-                      color: colors.onAccent,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          child: OrbitButton(
+            label: 'Save weight',
+            expand: true,
+            onPressed: _save,
           ),
         ),
       ],

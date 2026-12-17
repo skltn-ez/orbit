@@ -7,12 +7,15 @@ import '../../../core/db/app_database.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/theme/orbit_colors.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/utils/grouped_int.dart';
 import '../../../core/widgets/add_fab.dart';
 import '../../../core/widgets/appear_on_mount.dart';
 import '../../../core/widgets/animated_number.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_snackbar.dart';
 import '../../../features/shell/empty_tab_scaffold.dart';
 import '../data/fuel_repository.dart';
 import '../providers/fuel_providers.dart';
@@ -143,10 +146,12 @@ class _FuelBody extends ConsumerWidget {
                   onPressed: onNext,
                 ),
                 if (!isToday)
-                  TextButton(
+                  OrbitButton(
                     key: const Key('day-today'),
+                    label: 'Today',
+                    variant: OrbitButtonVariant.text,
+                    size: OrbitButtonSize.compact,
                     onPressed: onToday,
-                    child: const Text('Today'),
                   ),
               ],
             ),
@@ -295,20 +300,20 @@ class _KcalCard extends StatelessWidget {
               'Set a daily calorie target to see what is left.',
               style: text.caption.copyWith(color: colors.muted),
             ),
-            TextButton(
+            OrbitButton(
+              key: const Key('kcal-set-target'),
+              label: 'Set target',
+              variant: OrbitButtonVariant.text,
+              size: OrbitButtonSize.compact,
               onPressed: () => KcalTargetSheet.show(context),
-              child: Text(
-                'Set target',
-                style: text.caption.copyWith(color: colors.ink),
-              ),
             ),
           ] else
-            TextButton(
+            OrbitButton(
+              key: const Key('kcal-edit-target'),
+              label: 'Edit target',
+              variant: OrbitButtonVariant.text,
+              size: OrbitButtonSize.compact,
               onPressed: () => KcalTargetSheet.show(context),
-              child: Text(
-                'Edit target',
-                style: text.caption.copyWith(color: colors.text2),
-              ),
             ),
           // Protein shows grams eaten only — a stored protein target never
           // becomes a "/ N g" goal or a progress bar (QUESTIONS #16).
@@ -430,6 +435,7 @@ class _StripCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final space = context.orbitSpace;
     final bar = DecoratedBox(
       decoration: ShapeDecoration(
         color: color,
@@ -440,9 +446,15 @@ class _StripCell extends StatelessWidget {
     if (!ringed) return bar;
     return DecoratedBox(
       decoration: ShapeDecoration(
-        shape: orbitShape(radius + 2, side: BorderSide(color: ringColor, width: 1.5)),
+        shape: orbitShape(
+          radius + 2,
+          side: BorderSide(color: ringColor, width: OrbitSizes.fieldBorder),
+        ),
       ),
-      child: Padding(padding: const EdgeInsets.all(2), child: bar),
+      child: Padding(
+        padding: EdgeInsets.all(space.space1 / 2),
+        child: bar,
+      ),
     );
   }
 }
@@ -701,7 +713,7 @@ class _AddMealRow extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(radius.chip),
         child: SizedBox(
-          height: 48,
+          height: OrbitSizes.controlHeight,
           child: CustomPaint(
             painter: _DashedBorderPainter(
               color: colors.line,
@@ -711,7 +723,11 @@ class _AddMealRow extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(LucideIcons.plus, size: 14, color: colors.text2),
+                  Icon(
+                    LucideIcons.plus,
+                    size: OrbitSizes.iconXSmall,
+                    color: colors.text2,
+                  ),
                   SizedBox(width: space.space2),
                   Text(
                     label,
@@ -822,7 +838,11 @@ class _FoodRow extends ConsumerWidget {
             ),
           ),
           IconButton(
-            icon: Icon(LucideIcons.trash2, color: colors.alert, size: 18),
+            icon: Icon(
+              LucideIcons.trash2,
+              color: colors.alert,
+              size: OrbitSizes.iconMedium,
+            ),
             onPressed: () => _delete(context, ref),
           ),
         ],
@@ -838,12 +858,11 @@ class _FoodRow extends ConsumerWidget {
     final snapshot = entry;
     await repo.deleteFoodEntry(snapshot.id);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Deleted ${snapshot.name}'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () => repo.addFoodEntry(
+    showOrbitSnackBar(
+      context,
+      'Deleted ${snapshot.name}',
+      actionLabel: 'Undo',
+      onAction: () => repo.addFoodEntry(
             day: day,
             meal: snapshot.meal,
             name: snapshot.name,
@@ -852,8 +871,6 @@ class _FoodRow extends ConsumerWidget {
             carbsG: snapshot.carbsG,
             fatG: snapshot.fatG,
           ),
-        ),
-      ),
     );
   }
 }
@@ -912,13 +929,12 @@ class _WeightCard extends ConsumerWidget {
                     style: text.caption.copyWith(color: colors.text2),
                   ),
                 ] else if (isToday)
-                  TextButton(
-                    onPressed: () =>
-                        WeightSheet.show(context, day: selectedDay),
-                    child: Text(
-                      'Log weight',
-                      style: text.body.copyWith(color: colors.ink),
-                    ),
+                  OrbitButton(
+                    key: const Key('weight-log'),
+                    label: 'Log weight',
+                    variant: OrbitButtonVariant.text,
+                    size: OrbitButtonSize.compact,
+                    onPressed: () => WeightSheet.show(context, day: selectedDay),
                   )
                 else ...[
                   Text(
@@ -927,15 +943,15 @@ class _WeightCard extends ConsumerWidget {
                         : '${formatWeightKg(dayWeightGrams!)} kg',
                     style: text.section.copyWith(color: colors.ink),
                   ),
-                  TextButton(
+                  OrbitButton(
+                    key: const Key('weight-edit'),
+                    label: dayWeightGrams == null ? 'Log weight' : 'Edit weight',
+                    variant: OrbitButtonVariant.text,
+                    size: OrbitButtonSize.compact,
                     onPressed: () => WeightSheet.show(
                       context,
                       day: selectedDay,
                       existingGrams: dayWeightGrams,
-                    ),
-                    child: Text(
-                      dayWeightGrams == null ? 'Log weight' : 'Edit weight',
-                      style: text.caption.copyWith(color: colors.ink),
                     ),
                   ),
                 ],
@@ -949,7 +965,11 @@ class _WeightCard extends ConsumerWidget {
             ),
           ],
           SizedBox(width: space.space2),
-          Icon(LucideIcons.chevronRight, color: colors.text2, size: 16),
+          Icon(
+            LucideIcons.chevronRight,
+            color: colors.text2,
+            size: OrbitSizes.iconSmall,
+          ),
         ],
       ),
     );
