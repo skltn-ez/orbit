@@ -9,6 +9,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/haptics.dart';
 import '../../../core/motion/orbit_motion.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/time/clock.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/pop_on_change.dart';
@@ -53,8 +54,8 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
   static const double rowVerticalPadding = 12;
 
   /// Checkbox size and ring.
-  static const double checkboxSize = 24;
-  static const double ringWidth = 2;
+  static const double checkboxSize = OrbitSizes.iconXXLarge;
+  static const double ringWidth = OrbitSizes.quoteRuleWidth;
 
   @override
   void dispose() {
@@ -189,7 +190,7 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
             onTap: () => setState(() => _showDone = !_showDone),
             borderRadius: BorderRadius.circular(radius.radiusSm),
             child: SizedBox(
-              height: 44,
+              height: OrbitSizes.controlCompact,
               child: Row(
                 children: [
                   Text(
@@ -201,7 +202,7 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
                     _showDone
                         ? LucideIcons.chevronDown
                         : LucideIcons.chevronRight,
-                    size: 16,
+                    size: OrbitSizes.iconSmall,
                     color: colors.muted,
                   ),
                 ],
@@ -219,7 +220,7 @@ class _TodosSectionState extends ConsumerState<TodosSection> {
     final space = context.orbitSpace;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: space.space4),
-      child: Container(height: 1, color: colors.hairline),
+      child: Container(height: OrbitSizes.hairline, color: colors.hairline),
     );
   }
 }
@@ -312,7 +313,11 @@ class _AddRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(LucideIcons.plus, size: 18, color: colors.muted),
+              Icon(
+                LucideIcons.plus,
+                size: OrbitSizes.iconMedium,
+                color: colors.muted,
+              ),
               SizedBox(width: space.space2),
               Text(
                 'Add a to-do',
