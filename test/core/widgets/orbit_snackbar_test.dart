@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orbit/core/theme/orbit_sizes.dart';
 import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/app/shell_state.dart';
 import 'package:orbit/core/widgets/add_fab.dart';
+import 'package:orbit/core/widgets/nav_bar.dart';
 import 'package:orbit/core/widgets/orbit_snackbar.dart';
 
 Widget _host({String? actionLabel, VoidCallback? onAction}) {
@@ -107,6 +109,43 @@ void main() {
 
     final margin =
         tester.widget<SnackBar>(find.byType(SnackBar)).margin! as EdgeInsets;
+    expect(margin.bottom, 84);
+
+    await _advance(tester, const Duration(seconds: 6));
+  });
+
+  testWidgets('bottom margin clears the nav pill top edge in both states', (
+    tester,
+  ) async {
+    // The pill floats 16 above the bottom; the snackbar must sit above
+    // inset + pill height.
+    const navInset = 16.0;
+
+    orbitCollapse.value = 0;
+    addTearDown(() => orbitCollapse.value = 0);
+    await tester.pumpWidget(_host());
+    await tester.tap(find.text('show'));
+    await tester.pump();
+
+    var margin =
+        tester.widget<SnackBar>(find.byType(SnackBar)).margin! as EdgeInsets;
+    expect(
+      margin.bottom,
+      greaterThan(navInset + OrbitNavBar.height),
+    );
+    expect(margin.bottom, 102);
+    await _advance(tester, const Duration(seconds: 6));
+
+    orbitCollapse.value = 1;
+    await tester.tap(find.text('show'));
+    await tester.pump();
+
+    margin =
+        tester.widget<SnackBar>(find.byType(SnackBar)).margin! as EdgeInsets;
+    expect(
+      margin.bottom,
+      greaterThan(navInset + OrbitSizes.navPillCompactHeight),
+    );
     expect(margin.bottom, 84);
 
     await _advance(tester, const Duration(seconds: 6));
