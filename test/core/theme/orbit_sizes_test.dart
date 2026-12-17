@@ -48,6 +48,9 @@ void main() {
     expect(OrbitSizes.navPillPadding, 6);
     expect(OrbitSizes.navItemCompact, 40);
     expect(OrbitSizes.navItemCompactRadius, 20);
+    expect(OrbitSizes.pageHeaderHeight, 48);
+    expect(OrbitSizes.pageTitleInset, 8);
+    expect(OrbitSizes.pageHeaderGap, 14);
     expect(OrbitSizes.heroPadH, 14);
     expect(OrbitSizes.heroPadV, 16);
     expect(OrbitSizes.heroCount, 28);

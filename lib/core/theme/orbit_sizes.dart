@@ -160,6 +160,20 @@ abstract final class OrbitSizes {
   static const double navItemCompact = 40;
   static const double navItemCompactRadius = 20;
 
+  /// Pushed-page header: height of the single-line header row — the 48dp
+  /// back button (OrbitHeaderButton.size). Titles that wrap to two lines
+  /// make the row taller.
+  static const double pageHeaderHeight = 48;
+
+  /// Pushed-page header: gap between the back button and the title, and
+  /// between the title and each trailing action (8 — the mockups' 4px row
+  /// gap plus the title's 4px left margin).
+  static const double pageTitleInset = 8;
+
+  /// Pushed-page header: gap between the header row and the content below
+  /// it (14, redesign mockups).
+  static const double pageHeaderGap = 14;
+
   /// Today hero inner padding, horizontal (14).
   static const double heroPadH = 14;
 
