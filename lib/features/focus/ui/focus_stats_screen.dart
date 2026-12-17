@@ -14,6 +14,7 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/animated_progress_bar.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../core/widgets/orbit_header_button.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../habits/engine/habit_engine.dart' show addDays;
 import '../../habits/providers/habit_providers.dart';
@@ -38,84 +39,35 @@ class _FocusStatsScreenState extends ConsumerState<FocusStatsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.orbitColors;
     final sessionsAsync = ref.watch(focusSessionsProvider);
     final snapshot = ref.watch(focusStatsProvider);
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _Header(),
-            Expanded(
-              child: sessionsAsync.when(
-                loading: () =>
-                    const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('$e')),
-                data: (sessions) {
-                  final hasSessions = sessions.any((s) => s.endedAt != null);
-                  if (!hasSessions) return const _EmptyState();
-                  if (snapshot == null) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
-                  }
-                  return _StatsList(
-                    snapshot: snapshot,
-                    range: _range,
-                    onRange: (i) => setState(() => _range = i),
-                  );
-                },
-              ),
-            ),
-          ],
+    return OrbitPage(
+      title: 'Focus stats',
+      onBack: () => context.pop(),
+      actions: [
+        OrbitHeaderButton(
+          key: const Key('focus-stats-history'),
+          icon: LucideIcons.history,
+          label: 'History',
+          onTap: () => context.push('/focus'),
         ),
-      ),
-    );
-  }
-}
-
-/// Back chevron, "Focus stats" title and the history button (opens the
-/// Focus session screen — the mockup's history target).
-class _Header extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final text = context.orbitText;
-    final space = context.orbitSpace;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        space.space4,
-        space.space4,
-        space.space4,
-        0,
-      ),
-      child: Row(
-        children: [
-          OrbitHeaderButton(
-            key: const Key('focus-stats-back'),
-            icon: LucideIcons.chevronLeft,
-            label: 'Back',
-            onTap: () => context.pop(),
-          ),
-          SizedBox(width: space.space1),
-          Expanded(
-            child: Text(
-              'Focus stats',
-              style: text.pageTitle.copyWith(color: context.orbitColors.ink),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          OrbitHeaderButton(
-            key: const Key('focus-stats-history'),
-            icon: LucideIcons.history,
-            label: 'History',
-            onTap: () => context.push('/focus'),
-          ),
-        ],
+      ],
+      body: sessionsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e')),
+        data: (sessions) {
+          final hasSessions = sessions.any((s) => s.endedAt != null);
+          if (!hasSessions) return const _EmptyState();
+          if (snapshot == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return _StatsList(
+            snapshot: snapshot,
+            range: _range,
+            onRange: (i) => setState(() => _range = i),
+          );
+        },
       ),
     );
   }
@@ -141,7 +93,7 @@ class _StatsList extends ConsumerWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(
         space.space4,
-        space.space4,
+        0,
         space.space4,
         space.space6,
       ),
@@ -196,7 +148,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.timer, size: 28, color: colors.text3),
+            Icon(
+              LucideIcons.timer,
+              size: OrbitSizes.iconXXLarge,
+              color: colors.text3,
+            ),
             SizedBox(height: space.space3),
             Text(
               'No focus sessions yet',

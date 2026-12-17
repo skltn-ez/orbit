@@ -180,7 +180,7 @@ void main() {
     await tick(tester, const Duration(minutes: 2));
     await tester.tap(find.byKey(const Key('focus-stop')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Stop'));
+    await tester.tap(find.byKey(const Key('orbit-confirm-action')));
     await tester.pumpAndSettle();
 
     final haptics = calls
@@ -258,7 +258,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('focus-stop')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Stop'));
+    await tester.tap(find.byKey(const Key('orbit-confirm-action')));
     await tester.pumpAndSettle();
     expect(find.text('Start session · 25 min'), findsOneWidget);
 

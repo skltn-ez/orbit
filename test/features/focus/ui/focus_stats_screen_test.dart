@@ -165,4 +165,22 @@ void main() {
 
     await disposeScreen(tester);
   });
+
+  testWidgets('title shows at 1.3x text on a 320px screen without overflow', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await pumpScreen(tester);
+
+    expect(find.text('Focus stats'), findsOneWidget);
+    expect(find.byKey(const Key('focus-stats-history')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await disposeScreen(tester);
+  });
 }
