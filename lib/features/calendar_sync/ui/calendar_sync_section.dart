@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/day_key.dart';
 import '../../../core/time/kathmandu_day.dart';
@@ -48,11 +49,11 @@ class CalendarSyncSection extends ConsumerWidget {
             children: [
               _SyncSwitchRow(enabled: enabled),
               if (enabled) ...[
-                Container(height: 1, color: colors.line),
+                Container(height: OrbitSizes.hairline, color: colors.line),
                 _CalendarPickerRow(calendarId: calendarId),
-                Container(height: 1, color: colors.line),
+                Container(height: OrbitSizes.hairline, color: colors.line),
                 _DirectionRow(direction: ui?.direction),
-                Container(height: 1, color: colors.line),
+                Container(height: OrbitSizes.hairline, color: colors.line),
                 _SyncNowRow(ui: ui),
               ],
             ],
@@ -149,7 +150,11 @@ class _CalendarPickerRow extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            Icon(LucideIcons.calendar, size: 18, color: colors.train),
+            Icon(
+              LucideIcons.calendar,
+              size: OrbitSizes.iconMedium,
+              color: colors.train,
+            ),
             SizedBox(width: space.space3),
             Expanded(
               child: FutureBuilder<List<CalCalendar>>(
@@ -185,7 +190,7 @@ class _CalendarPickerRow extends ConsumerWidget {
             ),
             Icon(
               LucideIcons.chevronRight,
-              size: 16,
+              size: OrbitSizes.iconSmall,
               color: colors.muted,
             ),
           ],
@@ -283,7 +288,7 @@ class _SyncNowRow extends ConsumerWidget {
                 children: [
                   Icon(
                     LucideIcons.refreshCw,
-                    size: 18,
+                    size: OrbitSizes.iconMedium,
                     color: colors.train,
                   ),
                   SizedBox(width: space.space3),
@@ -359,26 +364,47 @@ Future<void> _pickCalendar(BuildContext context, WidgetRef ref) async {
               ),
               SizedBox(height: space.space3),
               for (final cal in calendars)
-                ListTile(
+                InkWell(
                   key: Key('calendar-option-${cal.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: Color(cal.color == 0 ? 0xFF888888 : cal.color),
-                      shape: BoxShape.circle,
+                  onTap: () => Navigator.of(sheetContext).pop(cal.id),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: space.space2),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(
+                            color: Color(
+                              cal.color == 0 ? 0xFF888888 : cal.color,
+                            ),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        SizedBox(width: space.space3),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                cal.displayName,
+                                style: text.rowTitle.copyWith(color: colors.ink),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                cal.accountName,
+                                style: text.caption.copyWith(color: colors.muted),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  title: Text(
-                    cal.displayName,
-                    style: text.rowTitle.copyWith(color: colors.ink),
-                  ),
-                  subtitle: Text(
-                    cal.accountName,
-                    style: text.caption.copyWith(color: colors.muted),
-                  ),
-                  onTap: () => Navigator.of(sheetContext).pop(cal.id),
                 ),
             ],
           ),
