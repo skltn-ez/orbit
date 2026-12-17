@@ -7,6 +7,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/time/kathmandu_day.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../data/plan_repository.dart';
@@ -541,15 +542,12 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
             _saveButton(),
             if (_isEdit)
               Center(
-                child: TextButton(
+                child: OrbitButton(
                   key: const Key('plan-delete'),
-                  onPressed: () {
-                    _delete();
-                  },
-                  child: Text(
-                    'Delete',
-                    style: text.body.copyWith(color: colors.alert),
-                  ),
+                  label: 'Delete',
+                  variant: OrbitButtonVariant.destructive,
+                  size: OrbitButtonSize.compact,
+                  onPressed: _delete,
                 ),
               ),
           ],
@@ -881,32 +879,11 @@ class _PlanItemSheetState extends ConsumerState<PlanItemSheet> {
 
   /// White full-width CTA (accent fill, onAccent text).
   Widget _saveButton() {
-    final colors = context.orbitColors;
-    final text = context.orbitText;
-    final radius = context.orbitRadius;
-    return SizedBox(
-      width: double.infinity,
-      child: Material(
-        key: const Key('plan-save'),
-        color: colors.accent,
-        shape: orbitShape(radius.hero),
-        child: InkWell(
-          customBorder: orbitShape(radius.hero),
-          onTap: _save,
-          child: SizedBox(
-            height: OrbitSizes.controlTall,
-            child: Center(
-              child: Text(
-                'Save',
-                style: text.rowTitle.copyWith(
-                  color: colors.onAccent,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return OrbitButton(
+      key: const Key('plan-save'),
+      label: 'Save',
+      expand: true,
+      onPressed: _save,
     );
   }
 }
