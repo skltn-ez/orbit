@@ -8,6 +8,7 @@ import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/dash_strip.dart';
 import '../../../core/widgets/orbit_card.dart';
+import '../../../core/widgets/orbit_page.dart';
 import '../../../core/widgets/segmented_selector.dart';
 import '../../../core/widgets/settings_row.dart';
 import '../providers/appearance_providers.dart';
@@ -56,135 +57,126 @@ class AppearanceScreen extends ConsumerWidget {
         ? state.palette.done
         : orbitDoneColours[state.doneColour];
 
-    return Scaffold(
-      backgroundColor: colors.ground,
-      appBar: AppBar(
-        backgroundColor: colors.ground,
-        foregroundColor: colors.ink,
-        title: Text(
-          'Appearance',
-          style: text.pageTitle.copyWith(color: colors.ink),
+    return OrbitPage(
+      title: 'Appearance',
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          space.space5,
+          0,
+          space.space5,
+          space.space6 * 2,
         ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.symmetric(
-            horizontal: space.space5,
-            vertical: space.space4,
-          ),
-          children: [
-            const _LivePreview(),
-            SizedBox(height: space.space5),
-            SettingsRowGroup(
-              title: 'Theme',
-              rows: [
-                for (final preset in OrbitPalette.presets)
-                  SettingsRow(
-                    key: Key('theme-card-${preset.id}'),
-                    icon: LucideIcons.palette,
-                    iconTileChild: _ThemeSwatches(
-                      colors: preset.id == OrbitPalette.mono.id
-                          ? [
-                              preset.ground,
-                              preset.surface,
-                              preset.text2,
-                              preset.ink,
-                            ]
-                          : [
-                              preset.habit,
-                              preset.food,
-                              preset.money,
-                              preset.train,
-                            ],
-                    ),
-                    title: _presetNames[preset.id] ?? preset.name,
-                    subtitle: _presetDescriptions[preset.id]!,
-                    trailing: state.presetId == preset.id
-                        ? _SelectedThemeIndicator(color: colors)
-                        : null,
-                    selected: state.presetId == preset.id,
-                    onTap: () => controller.selectPreset(preset.id),
-                  ),
+        children: [
+          const _LivePreview(),
+          SizedBox(height: space.space5),
+          SettingsRowGroup(
+            title: 'Theme',
+            rows: [
+              for (final preset in OrbitPalette.presets)
                 SettingsRow(
-                  key: const Key('theme-card-custom'),
+                  key: Key('theme-card-${preset.id}'),
                   icon: LucideIcons.palette,
                   iconTileChild: _ThemeSwatches(
-                    colors: state.custom.id == OrbitPalette.mono.id
+                    colors: preset.id == OrbitPalette.mono.id
                         ? [
-                            state.custom.ground,
-                            state.custom.surface,
-                            state.custom.text2,
-                            state.custom.ink,
+                            preset.ground,
+                            preset.surface,
+                            preset.text2,
+                            preset.ink,
                           ]
                         : [
-                            state.custom.habit,
-                            state.custom.food,
-                            state.custom.money,
-                            state.custom.train,
+                            preset.habit,
+                            preset.food,
+                            preset.money,
+                            preset.train,
                           ],
                   ),
-                  title: 'Custom',
-                  subtitle: 'Your own colours',
-                  trailing: state.isCustom
+                  title: _presetNames[preset.id] ?? preset.name,
+                  subtitle: _presetDescriptions[preset.id]!,
+                  trailing: state.presetId == preset.id
                       ? _SelectedThemeIndicator(color: colors)
                       : null,
-                  selected: state.isCustom,
-                  onTap: () => _openCustom(context, ref, state),
+                  selected: state.presetId == preset.id,
+                  onTap: () => controller.selectPreset(preset.id),
+                ),
+              SettingsRow(
+                key: const Key('theme-card-custom'),
+                icon: LucideIcons.palette,
+                iconTileChild: _ThemeSwatches(
+                  colors: state.custom.id == OrbitPalette.mono.id
+                      ? [
+                          state.custom.ground,
+                          state.custom.surface,
+                          state.custom.text2,
+                          state.custom.ink,
+                        ]
+                      : [
+                          state.custom.habit,
+                          state.custom.food,
+                          state.custom.money,
+                          state.custom.train,
+                        ],
+                ),
+                title: 'Custom',
+                subtitle: 'Your own colours',
+                trailing: state.isCustom
+                    ? _SelectedThemeIndicator(color: colors)
+                    : null,
+                selected: state.isCustom,
+                onTap: () => _openCustom(context, ref, state),
+              ),
+            ],
+          ),
+          SizedBox(height: space.space5),
+          const _GroupHeader('Done colour'),
+          SizedBox(height: space.space3),
+          OrbitCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Used only for done ticks, streaks and the ring. '
+                  'Everything else stays on the theme.',
+                  style: text.caption.copyWith(color: colors.muted),
+                ),
+                SizedBox(height: space.space3),
+                Row(
+                  children: [
+                    for (final entry in orbitDoneColours.entries) ...[
+                      if (entry.key != orbitDoneColours.keys.first)
+                        SizedBox(width: space.space2),
+                      Expanded(
+                        child: _DoneSwatch(
+                          key: Key('done-colour-${entry.key}'),
+                          name: entry.key,
+                          // White is the theme's text colour, as in the mock.
+                          color: entry.key == 'white'
+                              ? colors.ink
+                              : entry.value,
+                          selected: entry.value == doneColor,
+                          onTap: () => controller.selectDoneColour(entry.key),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ],
             ),
-            SizedBox(height: space.space5),
-            const _GroupHeader('Done colour'),
-            SizedBox(height: space.space3),
-            OrbitCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Used only for done ticks, streaks and the ring. '
-                    'Everything else stays on the theme.',
-                    style: text.caption.copyWith(color: colors.muted),
-                  ),
-                  SizedBox(height: space.space3),
-                  Row(
-                    children: [
-                      for (final entry in orbitDoneColours.entries) ...[
-                        if (entry.key != orbitDoneColours.keys.first)
-                          SizedBox(width: space.space2),
-                        Expanded(
-                          child: _DoneSwatch(
-                            key: Key('done-colour-${entry.key}'),
-                            name: entry.key,
-                            // White is the theme's text colour, as in the mock.
-                            color: entry.key == 'white'
-                                ? colors.ink
-                                : entry.value,
-                            selected: entry.value == doneColor,
-                            onTap: () => controller.selectDoneColour(entry.key),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: space.space5),
-            const _GroupHeader('Corners'),
-            SizedBox(height: space.space3),
-            SegmentedSelector(
-              key: const Key('corners-selector'),
-              segments: const [
-                OrbitSegment(label: 'Tight'),
-                OrbitSegment(label: 'Soft'),
-              ],
-              selectedIndex: state.corners == 'soft' ? 1 : 0,
-              accentColor: colors.accent,
-              onSelected: (i) =>
-                  controller.selectCorners(orbitCornersOptions[i]),
-            ),
-          ],
-        ),
+          ),
+          SizedBox(height: space.space5),
+          const _GroupHeader('Corners'),
+          SizedBox(height: space.space3),
+          SegmentedSelector(
+            key: const Key('corners-selector'),
+            segments: const [
+              OrbitSegment(label: 'Tight'),
+              OrbitSegment(label: 'Soft'),
+            ],
+            selectedIndex: state.corners == 'soft' ? 1 : 0,
+            accentColor: colors.accent,
+            onSelected: (i) => controller.selectCorners(orbitCornersOptions[i]),
+          ),
+        ],
       ),
     );
   }
@@ -323,7 +315,7 @@ class _DoneSwatch extends StatelessWidget {
               radius.card,
               side: BorderSide(
                 color: selected ? colors.ink : colors.surface2,
-                width: 1.5,
+                width: OrbitSizes.fieldBorder,
               ),
             ),
           ),

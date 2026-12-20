@@ -10,6 +10,7 @@ import 'package:orbit/core/db/providers.dart';
 import 'package:orbit/core/theme/orbit_colors.dart';
 import 'package:orbit/core/theme/orbit_palette.dart';
 import 'package:orbit/core/theme/orbit_radius.dart';
+import 'package:orbit/core/widgets/orbit_button.dart';
 import 'package:orbit/core/theme/orbit_theme.dart';
 import 'package:orbit/core/time/clock.dart';
 import 'package:orbit/features/appearance/providers/appearance_providers.dart';
@@ -130,7 +131,7 @@ void main() {
       find.text('Text on background would be hard to read'),
       findsOneWidget,
     );
-    final save = tester.widget<FilledButton>(
+    final save = tester.widget<OrbitButton>(
       find.byKey(const Key('custom-save')),
     );
     expect(save.onPressed, isNull);
@@ -149,7 +150,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('hex-field')), 'not-a-hex');
     await tester.pumpAndSettle();
     expect(find.text('Use six hex digits, like #C4B5FD'), findsOneWidget);
-    final apply = tester.widget<FilledButton>(
+    final apply = tester.widget<OrbitButton>(
       find.byKey(const Key('picker-apply')),
     );
     expect(apply.onPressed, isNull);
@@ -159,7 +160,7 @@ void main() {
     expect(find.text('Use six hex digits, like #C4B5FD'), findsNothing);
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const Key('picker-apply')))
+          .widget<OrbitButton>(find.byKey(const Key('picker-apply')))
           .onPressed,
       isNotNull,
     );
@@ -182,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const Key('custom-save')))
+          .widget<OrbitButton>(find.byKey(const Key('custom-save')))
           .onPressed,
       isNull,
     );
@@ -192,7 +193,7 @@ void main() {
 
     expect(
       tester
-          .widget<FilledButton>(find.byKey(const Key('custom-save')))
+          .widget<OrbitButton>(find.byKey(const Key('custom-save')))
           .onPressed,
       isNotNull,
     );
@@ -234,6 +235,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expect(
+      tester.widget<Text>(find.text('Appearance').first).style?.fontSize,
+      26,
+    );
     expect(themeCards(), findsNWidgets(7));
 
     // Custom sheet.

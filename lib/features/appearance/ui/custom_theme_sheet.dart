@@ -4,7 +4,9 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 import '../../../core/motion/orbit_motion.dart';
 import '../../../core/theme/orbit_palette.dart';
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_sheet.dart';
 import '../providers/appearance_providers.dart';
 
@@ -23,46 +25,186 @@ const Map<String, String> customRoleLabels = {
 /// Curated swatches for a role (about 24, dark-theme friendly).
 List<Color> swatchesForRole(String role) {
   const neutrals = [
-    '#121214', '#16161E', '#1A1B26', '#1E1E22', '#1E1E2E', '#242424',
-    '#282828', '#2E3440', '#3B4252', '#3C3836', '#434C5E', '#4C566A',
-    '#1F1F23', '#252528', '#2A2A2E', '#303036', '#35353B', '#3A3A40',
-    '#404046', '#45454C', '#181A20', '#20222A', '#2A2D35', '#33363F',
+    '#121214',
+    '#16161E',
+    '#1A1B26',
+    '#1E1E22',
+    '#1E1E2E',
+    '#242424',
+    '#282828',
+    '#2E3440',
+    '#3B4252',
+    '#3C3836',
+    '#434C5E',
+    '#4C566A',
+    '#1F1F23',
+    '#252528',
+    '#2A2A2E',
+    '#303036',
+    '#35353B',
+    '#3A3A40',
+    '#404046',
+    '#45454C',
+    '#181A20',
+    '#20222A',
+    '#2A2D35',
+    '#33363F',
   ];
   const text = [
-    '#F4F4F5', '#ECEFF4', '#EBDBB2', '#CDD6F4', '#C0CAF5', '#D8DEE9',
-    '#E5E9F0', '#FAFAFA', '#F5F5F5', '#E7E5E4', '#D6D3D1', '#A8A29E',
-    '#FDE68A', '#C4B5FD', '#86EFAC', '#93C5FD', '#FCA5A5', '#FFFFFF',
-    '#E2E8F0', '#CBD5E1', '#94A3B8', '#64748B', '#FFFBEB', '#FEF3C7',
+    '#F4F4F5',
+    '#ECEFF4',
+    '#EBDBB2',
+    '#CDD6F4',
+    '#C0CAF5',
+    '#D8DEE9',
+    '#E5E9F0',
+    '#FAFAFA',
+    '#F5F5F5',
+    '#E7E5E4',
+    '#D6D3D1',
+    '#A8A29E',
+    '#FDE68A',
+    '#C4B5FD',
+    '#86EFAC',
+    '#93C5FD',
+    '#FCA5A5',
+    '#FFFFFF',
+    '#E2E8F0',
+    '#CBD5E1',
+    '#94A3B8',
+    '#64748B',
+    '#FFFBEB',
+    '#FEF3C7',
   ];
   const habit = [
-    '#C4B5FD', '#CBA6F7', '#BB9AF7', '#B48EAD', '#D3869B', '#A78BFA',
-    '#8B5CF6', '#7C3AED', '#6D28D9', '#5B21B6', '#E9D5FF', '#DDD6FE',
-    '#F3E8FF', '#9F7AEA', '#B794F4', '#805AD5', '#6B46C1', '#553C9A',
-    '#44337A', '#2D1B4E', '#4C1D95', '#A855F7', '#9333EA', '#C084FC',
+    '#C4B5FD',
+    '#CBA6F7',
+    '#BB9AF7',
+    '#B48EAD',
+    '#D3869B',
+    '#A78BFA',
+    '#8B5CF6',
+    '#7C3AED',
+    '#6D28D9',
+    '#5B21B6',
+    '#E9D5FF',
+    '#DDD6FE',
+    '#F3E8FF',
+    '#9F7AEA',
+    '#B794F4',
+    '#805AD5',
+    '#6B46C1',
+    '#553C9A',
+    '#44337A',
+    '#2D1B4E',
+    '#4C1D95',
+    '#A855F7',
+    '#9333EA',
+    '#C084FC',
   ];
   const food = [
-    '#FDE68A', '#F9E2AF', '#FABD2F', '#EBCB8B', '#E0AF68', '#FCD34D',
-    '#FBBF24', '#F59E0B', '#D97706', '#B45309', '#FEF3C7', '#FFFBEB',
-    '#FDE047', '#FACC15', '#EAB308', '#CA8A04', '#854D0E', '#713F12',
-    '#FFE4A3', '#FFD166', '#F4C430', '#E6B800', '#C9A227', '#A67C00',
+    '#FDE68A',
+    '#F9E2AF',
+    '#FABD2F',
+    '#EBCB8B',
+    '#E0AF68',
+    '#FCD34D',
+    '#FBBF24',
+    '#F59E0B',
+    '#D97706',
+    '#B45309',
+    '#FEF3C7',
+    '#FFFBEB',
+    '#FDE047',
+    '#FACC15',
+    '#EAB308',
+    '#CA8A04',
+    '#854D0E',
+    '#713F12',
+    '#FFE4A3',
+    '#FFD166',
+    '#F4C430',
+    '#E6B800',
+    '#C9A227',
+    '#A67C00',
   ];
   const money = [
-    '#86EFAC', '#A6E3A1', '#A3BE8C', '#9ECE6A', '#B8BB26', '#4ADE80',
-    '#22C55E', '#16A34A', '#15803D', '#166534', '#D1FAE5', '#DCFCE7',
-    '#BBF7D0', '#34D399', '#10B981', '#059669', '#047857', '#065F46',
-    '#064E3B', '#A3E635', '#84CC16', '#65A30D', '#4D7C0F', '#3F6212',
+    '#86EFAC',
+    '#A6E3A1',
+    '#A3BE8C',
+    '#9ECE6A',
+    '#B8BB26',
+    '#4ADE80',
+    '#22C55E',
+    '#16A34A',
+    '#15803D',
+    '#166534',
+    '#D1FAE5',
+    '#DCFCE7',
+    '#BBF7D0',
+    '#34D399',
+    '#10B981',
+    '#059669',
+    '#047857',
+    '#065F46',
+    '#064E3B',
+    '#A3E635',
+    '#84CC16',
+    '#65A30D',
+    '#4D7C0F',
+    '#3F6212',
   ];
   const train = [
-    '#93C5FD', '#89B4FA', '#7AA2F7', '#88C0D0', '#83A598', '#60A5FA',
-    '#3B82F6', '#2563EB', '#1D4ED8', '#1E40AF', '#DBEAFE', '#E0F2FE',
-    '#BFDBFE', '#7DD3FC', '#38BDF8', '#0EA5E9', '#0284C7', '#0369A1',
-    '#075985', '#0C4A6E', '#A5B4FC', '#6366F1', '#4F46E5', '#4338CA',
+    '#93C5FD',
+    '#89B4FA',
+    '#7AA2F7',
+    '#88C0D0',
+    '#83A598',
+    '#60A5FA',
+    '#3B82F6',
+    '#2563EB',
+    '#1D4ED8',
+    '#1E40AF',
+    '#DBEAFE',
+    '#E0F2FE',
+    '#BFDBFE',
+    '#7DD3FC',
+    '#38BDF8',
+    '#0EA5E9',
+    '#0284C7',
+    '#0369A1',
+    '#075985',
+    '#0C4A6E',
+    '#A5B4FC',
+    '#6366F1',
+    '#4F46E5',
+    '#4338CA',
   ];
   const alert = [
-    '#FCA5A5', '#F38BA8', '#F7768E', '#BF616A', '#FB4934', '#F87171',
-    '#EF4444', '#DC2626', '#B91C1C', '#991B1B', '#FEE2E2', '#FECDD3',
-    '#FBCFE8', '#FB7185', '#F43F5E', '#E11D48', '#BE123C', '#9F1239',
-    '#881337', '#4C0519', '#FB5F4A', '#F97316', '#EA580C', '#C2410C',
+    '#FCA5A5',
+    '#F38BA8',
+    '#F7768E',
+    '#BF616A',
+    '#FB4934',
+    '#F87171',
+    '#EF4444',
+    '#DC2626',
+    '#B91C1C',
+    '#991B1B',
+    '#FEE2E2',
+    '#FECDD3',
+    '#FBCFE8',
+    '#FB7185',
+    '#F43F5E',
+    '#E11D48',
+    '#BE123C',
+    '#9F1239',
+    '#881337',
+    '#4C0519',
+    '#FB5F4A',
+    '#F97316',
+    '#EA580C',
+    '#C2410C',
   ];
   final hexes = switch (role) {
     'ground' || 'surface' => neutrals,
@@ -139,7 +281,6 @@ class _CustomThemeSheetState extends ConsumerState<CustomThemeSheet> {
     final colors = context.orbitColors;
     final text = context.orbitText;
     final space = context.orbitSpace;
-    final radius = context.orbitRadius;
     final failures = _palette.contrastFailures();
     final canSave = failures.isEmpty;
     final insets = MediaQuery.viewInsetsOf(context).bottom;
@@ -194,34 +335,18 @@ class _CustomThemeSheetState extends ConsumerState<CustomThemeSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: TextButton(
+                    child: OrbitButton(
                       key: const Key('custom-reset'),
+                      label: 'Reset to ${widget.resetPresetName}',
+                      variant: OrbitButtonVariant.text,
                       onPressed: _reset,
-                      child: Text(
-                        'Reset to ${widget.resetPresetName}',
-                        style: text.body.copyWith(color: colors.muted),
-                      ),
                     ),
                   ),
                   SizedBox(width: space.space2),
-                  FilledButton(
+                  OrbitButton(
                     key: const Key('custom-save'),
+                    label: 'Save',
                     onPressed: canSave ? _save : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colors.habit,
-                      foregroundColor: colors.onBlock,
-                      disabledBackgroundColor: colors.hairline,
-                      disabledForegroundColor: colors.muted,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(radius.radiusMd),
-                      ),
-                    ),
-                    child: Text(
-                      'Save',
-                      style: text.label.copyWith(
-                        color: canSave ? colors.onBlock : colors.muted,
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -266,8 +391,8 @@ class _ColourRow extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 22,
-                height: 22,
+                width: OrbitSizes.iconXLarge,
+                height: OrbitSizes.iconXLarge,
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
@@ -286,7 +411,11 @@ class _ColourRow extends StatelessWidget {
                 style: text.caption.copyWith(color: colors.muted),
               ),
               SizedBox(width: space.space2),
-              Icon(LucideIcons.chevronRight, color: colors.muted, size: 18),
+              Icon(
+                LucideIcons.chevronRight,
+                color: colors.muted,
+                size: OrbitSizes.iconMedium,
+              ),
             ],
           ),
         ),
@@ -395,12 +524,9 @@ class _ColourPickerSheetState extends State<ColourPickerSheet> {
                       onTap: () => _selectSwatch(color),
                       child: AnimatedContainer(
                         key: Key('swatch-${colorToHex(color)}'),
-                        duration: OrbitMotion.of(
-                          context,
-                          OrbitMotion.press,
-                        ),
-                        width: 38,
-                        height: 38,
+                        duration: OrbitMotion.of(context, OrbitMotion.press),
+                        width: OrbitSizes.controlSmall,
+                        height: OrbitSizes.controlSmall,
                         decoration: BoxDecoration(
                           color: color,
                           shape: BoxShape.circle,
@@ -442,26 +568,13 @@ class _ColourPickerSheetState extends State<ColourPickerSheet> {
               SizedBox(height: space.space4),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: OrbitButton(
                   key: const Key('picker-apply'),
+                  label: 'Apply',
                   onPressed: valid
                       ? () => Navigator.of(context).pop(_selected)
                       : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.habit,
-                    foregroundColor: colors.onBlock,
-                    disabledBackgroundColor: colors.hairline,
-                    disabledForegroundColor: colors.muted,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(radius.radiusMd),
-                    ),
-                  ),
-                  child: Text(
-                    'Apply',
-                    style: text.label.copyWith(
-                      color: valid ? colors.onBlock : colors.muted,
-                    ),
-                  ),
+                  expand: true,
                 ),
               ),
             ],

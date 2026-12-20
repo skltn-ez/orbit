@@ -355,7 +355,7 @@ class _NavItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(tab.icon, size: 22, color: color),
+              Icon(tab.icon, size: OrbitSizes.iconXLarge, color: color),
               SizedBox(height: 3 * (1 - labelCollapse)),
               if (labelCollapse < 1)
                 Opacity(

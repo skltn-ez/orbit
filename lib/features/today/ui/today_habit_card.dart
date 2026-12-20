@@ -11,6 +11,7 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../core/prefs/prefs_providers.dart';
 import '../../../core/time/kathmandu_day.dart';
 import '../../../core/widgets/dash_strip.dart';
+import '../../../core/widgets/orbit_button.dart';
 import '../../../core/widgets/orbit_glyph.dart';
 import '../../../core/widgets/orbit_snackbar.dart';
 import '../../../core/widgets/pop_on_change.dart';
@@ -65,16 +66,16 @@ class TodayHabitCard extends ConsumerWidget {
   final VoidCallback? onCloseDay;
 
   /// Icon tile edge.
-  static const double iconTileSize = 40;
+  static const double iconTileSize = OrbitSizes.controlSmall;
 
   /// Icon inside the icon tile.
-  static const double iconSize = 20;
+  static const double iconSize = OrbitSizes.iconLarge;
 
   /// Round tick button: 48 dp touch target (Android guideline).
-  static const double tickSize = 48;
+  static const double tickSize = OrbitSizes.controlHeight;
 
   /// Streak flame.
-  static const double flameSize = 14;
+  static const double flameSize = OrbitSizes.iconXSmall;
 
   bool get _isCheck => habit.kind == 'check';
 
@@ -256,12 +257,8 @@ class TodayHabitCard extends ConsumerWidget {
                 enabled: tickEnabled,
                 paused: paused,
                 onTap: tickEnabled
-                    ? () => _onTick(
-                        context,
-                        ref,
-                        done: done,
-                        hasSteps: hasSteps,
-                      )
+                    ? () =>
+                          _onTick(context, ref, done: done, hasSteps: hasSteps)
                     : null,
               ),
             ],
@@ -407,25 +404,23 @@ class _DayRow extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            TextButton(
-              key: Key('habit-day-action-${habit.id}'),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(
-                  TodayHabitCard.tickSize,
-                  TodayHabitCard.tickSize,
-                ),
-              ),
-              onPressed: () => _onAction(context, ref, hasSteps: hasSteps),
-              child: Text(
-                _done ? 'Undo' : 'Mark done',
-                style: text.label.copyWith(color: colors.ink),
+            Flexible(
+              child: OrbitButton(
+                key: Key('habit-day-action-${habit.id}'),
+                label: _done ? 'Undo' : 'Mark done',
+                variant: OrbitButtonVariant.text,
+                onPressed: () => _onAction(context, ref, hasSteps: hasSteps),
               ),
             ),
             IconButton(
               key: Key('habit-day-close-${habit.id}'),
               tooltip: 'Close',
               onPressed: onClose,
-              icon: Icon(LucideIcons.x, size: 18, color: colors.muted),
+              icon: Icon(
+                LucideIcons.x,
+                size: OrbitSizes.iconMedium,
+                color: colors.muted,
+              ),
             ),
           ],
         ),

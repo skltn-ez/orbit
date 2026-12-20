@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+import '../../../core/theme/orbit_sizes.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/widgets/orbit_card.dart';
 import '../../../core/widgets/orbit_page.dart';
@@ -40,7 +41,11 @@ class AboutScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(LucideIcons.sparkles, color: colors.habit, size: 20),
+                    Icon(
+                      LucideIcons.sparkles,
+                      color: colors.habit,
+                      size: OrbitSizes.iconLarge,
+                    ),
                     SizedBox(width: space.space2),
                     Text(
                       'Inspired by',
