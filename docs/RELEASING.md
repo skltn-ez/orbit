@@ -37,4 +37,32 @@ environment named `release`, which only `main` can use. It prints no secret.
 - A failing `flutter analyze` or `flutter test`.
 - An APK whose signing certificate is not the one on Sira's phone. Never
   change `ORBIT_CERT_SHA256` to make a build pass: Android would refuse the
-  update, and uninstalling Orbit deletes its data.
+  update, and uninstalling Orbit deletes its data. The one exception is below.
+
+## Orbit Dev on the phone
+
+The `dev-apk` workflow (started by hand on `main`) publishes "Orbit Dev", a
+test build with its own app id and data that installs next to the real app.
+Its tag starts with `orbit-dev-`, which the update check ignores. Each build
+has a new throwaway key, so uninstall the previous Orbit Dev first (never
+the real Orbit).
+
+## If the key is lost
+
+A new key cannot update the installed app, so this costs one uninstall and
+restore. Keep Orbit installed until step 5.
+
+1. Owner, on the PC: `scripts/new-signing-key.ps1`. It stops if any drive
+   still has the old key, otherwise creates a new one, stores it on GitHub
+   and prints the certificate SHA-256. Keep a copy off the PC.
+2. Put that SHA-256 in `ORBIT_CERT_SHA256` in `release.yml`, record it in
+   `docs/DECISIONS.md`, then run the release workflow with `publish=false`.
+3. In Orbit: Settings, Backup, Back up now. Save it off the phone too.
+4. Install Orbit Dev, do not allow calendar access, restore that file and
+   compare it with the real app.
+5. Only when it all matches, and with the owner's go-ahead: publish the
+   release, take a last backup and check it in Orbit Dev, uninstall Orbit,
+   install the release, restore.
+
+Not in a backup: the Coach key, Android permissions and the auto-backup
+folder choice.

@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-22 — Claude — claude/project-thread-szt4nm (new signing key)
+
+- Task: prepare a new signing key and a way to prove a restore before anything is uninstalled (DECISIONS #39).
+- Changed: `scripts/new-signing-key.ps1`, `.github/workflows/dev-apk.yml`, `scripts/release/check_dev_apk.sh`, FileProvider authority follows the app id, `release.yml` test build, RELEASING, DECISIONS. No Dart code, no version bump.
+- Commits: this branch.
+- Checks: key script run in PowerShell 7 with a stand-in for gh; analyze, tests and both APK builds run on the PR · installed — (no device here)
+- Notes / assumptions / left undone: `ORBIT_CERT_SHA256` still holds the old certificate until the owner has created the key.
+
 ## 2026-12-22 — Claude — claude/project-thread-szt4nm
 
 - Task: build signed Orbit releases on GitHub so the phone can update from them.
