@@ -32,8 +32,9 @@ permissions:
 
 env:
   # SHA-256 of the Orbit signing certificate, public in every released APK.
+  # Key created 2026-12-22; v0.28.2 and older used another one (DECISIONS #39).
   # An APK signed with anything else cannot update the installed app.
-  ORBIT_CERT_SHA256: cbeb517c7160f09f04c0b3ec34c9dd86111dc79682bef513f4ef156d5a63a21d
+  ORBIT_CERT_SHA256: 0900f46dd1dad3c7a9c2e0afa09a3075c0eb7022c2e8559c834567f86c1bf178
 
 jobs:
   test-build:
