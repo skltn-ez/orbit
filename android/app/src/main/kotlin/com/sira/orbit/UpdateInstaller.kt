@@ -24,7 +24,6 @@ import java.io.File
 /// opening the release page. Never uninstalls, never touches app data —
 /// Android's installer keeps data on a same-key update.
 object UpdateInstaller {
-    const val FILE_PROVIDER_AUTHORITY = "com.sira.orbit.fileprovider"
     const val APK_MIME = "application/vnd.android.package-archive"
     const val PREFS_DOWNLOAD_ID = "download_id"
     const val PREFS_DOWNLOAD_TAG = "download_tag"
@@ -276,7 +275,11 @@ object UpdateInstaller {
     }
 
     private fun fileProviderUri(context: Context, file: File): Uri? = try {
-        FileProvider.getUriForFile(context, FILE_PROVIDER_AUTHORITY, file)
+        // Follows the app id: Android refuses to install Orbit Dev next to
+        // Orbit when both declare the same provider.
+        FileProvider.getUriForFile(
+            context, "${context.packageName}.fileprovider", file
+        )
     } catch (e: Exception) {
         null
     }
