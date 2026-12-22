@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-22 — Claude — claude/project-thread-szt4nm
+
+- Task: build signed Orbit releases on GitHub so the phone can update from them.
+- Changed: `.github/workflows/release.yml`, `scripts/release/`, `scripts/setup-release-secrets.ps1`, `docs/RELEASING.md`, DECISIONS #38, AGENTS, STATUS. No app code, no version bump.
+- Commits: this branch.
+- Checks: release scripts tested against the v0.28.2 APK and a throwaway key; analyze and tests run by `checks` on the PR · installed — (no app change)
+- Notes / assumptions / left undone: signing needs the owner to run the setup script once; after that do a `publish=false` run before the first real release.
+
 ## 2026-12-13 — Orchestrator — ship/v0.28.2
 
 - Task: ship v0.28.2 — auto backup folder writes and safe pruning

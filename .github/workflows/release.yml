@@ -1,0 +1,123 @@
+name: release
+
+# Builds the signed arm64 APK and publishes it as a GitHub prerelease, which
+# is what the in-app update check looks for. Started by hand only, on main.
+# How it works and the one-time setup: docs/RELEASING.md
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, x.y.z, must equal pubspec.yaml
+        required: true
+        type: string
+      notes:
+        description: Release notes (Markdown), required when publishing
+        required: false
+        type: string
+      publish:
+        description: Publish the release (off = signed test build only)
+        required: true
+        type: boolean
+        default: true
+  # Proves the build still works when its own files change. Uses a throwaway
+  # key and never sees the real one.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release/**
+      - android/**
+
+permissions:
+  contents: read
+
+env:
+  # SHA-256 of the Orbit signing certificate, public in every released APK.
+  # An APK signed with anything else cannot update the installed app.
+  ORBIT_CERT_SHA256: cbeb517c7160f09f04c0b3ec34c9dd86111dc79682bef513f4ef156d5a63a21d
+
+jobs:
+  test-build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.41.9
+          channel: stable
+          cache: true
+      - run: flutter --version | head -1 | grep -q "Flutter 3.41.9"
+      - run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - run: flutter pub get --enforce-lockfile
+      - name: Build with a throwaway key
+        run: |
+          key="$RUNNER_TEMP/throwaway.jks"
+          keytool -genkeypair -keystore "$key" -storetype PKCS12 -alias test \
+            -storepass throwaway -keypass throwaway -keyalg RSA -keysize 2048 \
+            -validity 2 -dname "CN=Orbit CI test"
+          ORBIT_KEYSTORE_BASE64="$(base64 -w0 "$key")" \
+          ORBIT_STORE_PASSWORD=throwaway ORBIT_KEY_PASSWORD=throwaway \
+          ORBIT_KEY_ALIAS=test scripts/release/build_apk.sh
+      - name: The certificate check refuses the throwaway key
+        run: |
+          status=0
+          out="$(scripts/release/check_apk.sh "$ORBIT_CERT_SHA256" 2>&1)" || status=$?
+          echo "$out"
+          [ "$status" -ne 0 ] && echo "$out" | grep -q "wrong signing certificate"
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # The signing secrets live in this environment, which only main can use.
+    environment: release
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Version and notes are ready to release
+        env:
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+          PUBLISH: ${{ inputs.publish }}
+        run: scripts/release/check_version.sh
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.41.9
+          channel: stable
+          cache: true
+      - run: flutter --version | head -1 | grep -q "Flutter 3.41.9"
+      - run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build the signed APK
+        env:
+          ORBIT_KEYSTORE_BASE64: ${{ secrets.ORBIT_KEYSTORE_BASE64 }}
+          ORBIT_STORE_PASSWORD: ${{ secrets.ORBIT_STORE_PASSWORD }}
+          ORBIT_KEY_PASSWORD: ${{ secrets.ORBIT_KEY_PASSWORD }}
+          ORBIT_KEY_ALIAS: ${{ secrets.ORBIT_KEY_ALIAS }}
+        run: scripts/release/build_apk.sh
+      - name: The APK can update the installed app
+        run: scripts/release/check_apk.sh "$ORBIT_CERT_SHA256"
+      - name: Publish the prerelease
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" \
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --prerelease

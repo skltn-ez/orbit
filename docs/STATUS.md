@@ -185,7 +185,8 @@ Plan manage list (archive/restore) — the repository already exposes
 - Steps habits count partial days as credit, so a day with 2 of 4 steps
   is not a streak day (DECISIONS #33). Editing a checklist re-scores past
   days, which can move stats the user already saw.
-- No CI checks on PRs — merge on green local `scripts/check.ps1` only.
+- PRs run analyze and tests on GitHub (`checks`). Signed releases can be built there too once the
+  owner has run `scripts/setup-release-secrets.ps1` (`docs/RELEASING.md`).
 - Streak+ import not built (schema is shaped for it; importer is a later phase).
 - haptics depend on the phone's touch-vibration setting.
 

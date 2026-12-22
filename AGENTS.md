@@ -87,7 +87,9 @@ design source of truth). Repo: github.com/skltn-ez/orbit.
    Device rule: on-device checks must leave no trace — delete anything
    you add on the phone to verify a flow (test backups, picked files,
    temp artifacts), and say so in the report.
-4. GitHub release on skltn-ez/orbit with `gh release create --prerelease`.
+4. GitHub release on skltn-ez/orbit: from the PC with
+   `gh release create --prerelease`, or signed on GitHub by the `release`
+   workflow (`docs/RELEASING.md`).
 5. Push.
 
 ## Signing
@@ -95,6 +97,8 @@ design source of truth). Repo: github.com/skltn-ez/orbit.
 Release builds read `android/key.properties` (gitignored) →
 `C:/Users/skltn/keys/orbit.jks`. If it is missing the release build FAILS
 with a clear message — never fall back to the debug key for release.
+On GitHub the same key comes from secrets in the `release` environment
+(main only); see `docs/RELEASING.md`.
 `applicationId` is `com.sira.orbit` forever; label "Orbit".
 
 ## Architecture
