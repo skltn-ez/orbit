@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-22 — Claude — claude/project-thread-szt4nm (ship v0.29.0)
+
+- Task: ship v0.29.0 — the shared UI components merged since v0.28.2, first release signed with the new key.
+- Changed: pubspec 0.29.0+46, kAppVersion 0.29.0, STATUS, LOG.
+- Commits: this branch.
+- Checks: `checks` runs on the PR; the `release` workflow runs analyze and tests again before it signs · installed — (owner installs from the release)
+- Notes / assumptions / left undone: the owner restored a real backup in Orbit Dev and reports the data came across. v0.28.2 cannot update to this version: last backup, uninstall, install, restore (docs/RELEASING.md).
+
 ## 2026-12-22 — Claude — claude/project-thread-szt4nm (certificate switch)
 
 - Task: make the release workflow accept the new signing key the owner created today.
