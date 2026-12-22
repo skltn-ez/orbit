@@ -1,0 +1,42 @@
+name: dev-apk
+
+# Publishes "Orbit Dev", a test build with its own app id and its own data
+# that installs next to the real Orbit. Started by hand only, on main. Uses
+# no secrets. The orbit-dev- tag is ignored by the in-app update check.
+# See docs/RELEASING.md
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dev-apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.41.9
+          channel: stable
+          cache: true
+      - run: flutter --version | head -1 | grep -q "Flutter 3.41.9"
+      - run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --profile --target-platform android-arm64
+      - run: scripts/release/check_dev_apk.sh
+      - name: Publish Orbit Dev
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/orbit-dev.apk"
+          gh release create "orbit-dev-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/orbit-dev.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Orbit Dev $GITHUB_RUN_NUMBER (test app)" \
+            --notes "Test build. Installs next to Orbit and has its own data. Not an update for Orbit."

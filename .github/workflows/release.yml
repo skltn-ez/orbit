@@ -67,6 +67,10 @@ jobs:
           out="$(scripts/release/check_apk.sh "$ORBIT_CERT_SHA256" 2>&1)" || status=$?
           echo "$out"
           [ "$status" -ne 0 ] && echo "$out" | grep -q "wrong signing certificate"
+      - name: Orbit Dev builds and can sit next to Orbit
+        run: |
+          flutter build apk --profile --target-platform android-arm64
+          scripts/release/check_dev_apk.sh
 
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
