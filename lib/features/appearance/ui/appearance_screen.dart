@@ -77,7 +77,7 @@ class AppearanceScreen extends ConsumerWidget {
                   key: Key('theme-card-${preset.id}'),
                   icon: LucideIcons.palette,
                   iconTileChild: _ThemeSwatches(
-                    colors: preset.id == OrbitPalette.mono.id
+                    colors: preset.flatBlocks
                         ? [
                             preset.ground,
                             preset.surface,
@@ -341,6 +341,7 @@ class _DoneSwatch extends StatelessWidget {
 /// copy, so its row shows the name only.
 const Map<String, String> _presetNames = {
   'mono': 'Mono',
+  'mono-oled': 'Mono OLED',
   'blocks': 'Blocks',
   'catppuccin': 'Catppuccin Mocha',
   'tokyo-night': 'Tokyo Night',
@@ -350,6 +351,7 @@ const Map<String, String> _presetNames = {
 
 const Map<String, String> _presetDescriptions = {
   'mono': 'Default. Greys and white, no area colours',
+  'mono-oled': 'Mono on pure black',
   'blocks': 'The old colourful look, area colours on',
   'catppuccin': 'Soft pastels',
   'tokyo-night': 'Cool blues',

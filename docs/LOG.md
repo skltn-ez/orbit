@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-22 — Claude — feat/mono-oled-theme
+
+- Task: Mono OLED theme, Mono on a pure black ground.
+- Changed: `OrbitPalette.monoOled` (second preset, flat blocks like Mono), Appearance row and swatches; palette, flat-blocks and Appearance screen tests.
+- Commits: this commit.
+- Checks: analyze ✅ · tests 1408 passed, 1 skipped · build — · installed —
+- Notes / assumptions / left undone: no schema change, no version bump. Mono stays the default. Not seen on a phone yet.
+
 ## 2026-12-22 — Claude — claude/project-thread-szt4nm
 
 - Task: build signed Orbit releases on GitHub so the phone can update from them.

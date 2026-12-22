@@ -213,7 +213,7 @@ class OrbitPalette {
   /// built-in presets.
   final String? customFrom;
 
-  /// True only for Mono: area blocks (habit, food, money, train) paint as
+  /// True only for Mono and Mono OLED: area blocks (habit, food, money, train) paint as
   /// `surface` with `ink` text, so no white block shows on a tab that is not
   /// restyled yet. Alert keeps its coral fill. Never stored in custom JSON.
   final bool flatBlocks;
@@ -242,6 +242,36 @@ class OrbitPalette {
     disabled: const Color(0xFF52525B),
     keypad: const Color(0xFF2E2E34),
     onAccent: const Color(0xFF141416),
+    quoteRule: const Color(0xFF3A3A42),
+    quoteText: const Color(0xFFD4D4D8),
+    flatBlocks: true,
+  );
+
+  /// Mono OLED — Mono on true black, so an OLED panel turns the ground pixels
+  /// off. Cards, tiles and sheets step up in small greys to stay visible;
+  /// ink, hints, alert and the done colour are the same as Mono.
+  static final OrbitPalette monoOled = OrbitPalette.derived(
+    id: 'mono-oled',
+    name: 'Mono OLED',
+    ground: const Color(0xFF000000),
+    surface: const Color(0xFF141416),
+    ink: const Color(0xFFF4F4F5),
+    muted: const Color(0xFFA1A1AA),
+    onBlock: const Color(0xFF000000),
+    habit: const Color(0xFFF4F4F5),
+    food: const Color(0xFFF4F4F5),
+    money: const Color(0xFFF4F4F5),
+    train: const Color(0xFFF4F4F5),
+    alert: const Color(0xFFFF8A7A),
+    surfaceNav: const Color(0xFF0E0E10),
+    hairline: const Color(0xFF26262B),
+    surface2: const Color(0xFF1F1F23),
+    sheet: const Color(0xFF0C0C0E),
+    navEdge: const Color(0xFF26262B),
+    sheetEdge: const Color(0xFF26262B),
+    text3: const Color(0xFF8B8B93),
+    disabled: const Color(0xFF52525B),
+    keypad: const Color(0xFF28282D),
     quoteRule: const Color(0xFF3A3A42),
     quoteText: const Color(0xFFD4D4D8),
     flatBlocks: true,
@@ -339,6 +369,7 @@ class OrbitPalette {
   /// and comes first.
   static final List<OrbitPalette> presets = [
     mono,
+    monoOled,
     blocks,
     catppuccin,
     tokyoNight,

@@ -79,6 +79,29 @@ void main() {
     expect(colors.donePartial.a, closeTo(0.45, 0.01));
   });
 
+  test('Mono OLED is Mono on true black with visible steps', () {
+    final p = OrbitPalette.monoOled;
+    expect(OrbitPalette.byId('mono-oled'), p);
+    expect(p.ground, const Color(0xFF000000));
+    expect(p.onAccent, const Color(0xFF000000));
+    // Same text, alert and done colours as Mono.
+    expect(p.ink, OrbitPalette.mono.ink);
+    expect(p.text2, OrbitPalette.mono.text2);
+    expect(p.text3, OrbitPalette.mono.text3);
+    expect(p.alert, OrbitPalette.mono.alert);
+    expect(p.done, OrbitPalette.mono.done);
+    // Each layer is lighter than the one under it.
+    final layers = [p.ground, p.sheet, p.surface, p.surface2, p.keypad];
+    for (var i = 1; i < layers.length; i++) {
+      expect(
+        relativeLuminance(layers[i]),
+        greaterThan(relativeLuminance(layers[i - 1])),
+      );
+    }
+    // Hints stay readable on inner tiles too.
+    expect(contrastRatio(p.text3, p.surface2), greaterThanOrEqualTo(4.5));
+  });
+
   test('Blocks keeps its original area colours', () {
     final p = OrbitPalette.blocks;
     expect(p.id, 'blocks');
@@ -99,7 +122,7 @@ void main() {
   });
 
   test('non-Mono presets derive the new roles from their picks', () {
-    for (final p in OrbitPalette.presets.where((p) => p.id != 'mono')) {
+    for (final p in OrbitPalette.presets.where((p) => !p.flatBlocks)) {
       expect(
         p.surface2,
         OrbitPalette.blend(p.surface, p.ink, 0.06),

@@ -63,16 +63,17 @@ void main() {
         (widget.key! as ValueKey<String>).value.startsWith('theme-card-'),
   );
 
-  testWidgets('shows six presets and the Custom card, Mono first', (
+  testWidgets('shows seven presets and the Custom card, Mono first', (
     tester,
   ) async {
     await pumpAppearance(tester);
 
     expect(find.text('Appearance'), findsWidgets);
     expect(find.text('THEME'), findsOneWidget);
-    expect(themeCards(), findsNWidgets(7));
+    expect(themeCards(), findsNWidgets(8));
     for (final id in [
       'mono',
+      'mono-oled',
       'blocks',
       'catppuccin',
       'tokyo-night',
@@ -84,6 +85,20 @@ void main() {
     }
     expect(find.text('Mono'), findsOneWidget);
     expect(find.text('Nord'), findsOneWidget);
+
+    await disposeApp(tester);
+  });
+
+  testWidgets('tapping Mono OLED gives a true black ground', (tester) async {
+    await pumpAppearance(tester);
+
+    await tester.tap(find.byKey(const Key('theme-card-mono-oled')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).last).backgroundColor,
+      const Color(0xFF000000),
+    );
 
     await disposeApp(tester);
   });
@@ -239,7 +254,7 @@ void main() {
       tester.widget<Text>(find.text('Appearance').first).style?.fontSize,
       26,
     );
-    expect(themeCards(), findsNWidgets(7));
+    expect(themeCards(), findsNWidgets(8));
 
     // Custom sheet.
     await tester.tap(find.byKey(const Key('theme-card-custom')));
@@ -345,6 +360,7 @@ void main() {
 
     const order = [
       'mono',
+      'mono-oled',
       'blocks',
       'catppuccin',
       'tokyo-night',
@@ -397,7 +413,7 @@ void main() {
             ),
       ),
     );
-    expect(subtitles, hasLength(7));
+    expect(subtitles, hasLength(8));
     expect(subtitles.every((subtitle) => subtitle.maxLines == 1), isTrue);
 
     await disposeApp(tester);

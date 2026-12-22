@@ -5,9 +5,10 @@ import 'package:orbit/core/theme/orbit_palette.dart';
 
 void main() {
   group('flatBlocks', () {
-    test('only Mono is flat', () {
+    test('only Mono and Mono OLED are flat', () {
       expect(OrbitPalette.mono.flatBlocks, isTrue);
-      for (final palette in OrbitPalette.presets.skip(1)) {
+      expect(OrbitPalette.monoOled.flatBlocks, isTrue);
+      for (final palette in OrbitPalette.presets.skip(2)) {
         expect(palette.flatBlocks, isFalse, reason: palette.id);
       }
     });
