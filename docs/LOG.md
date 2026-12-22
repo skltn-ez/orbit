@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-22 — Claude — claude/project-thread-szt4nm (update-test fixtures)
+
+- Task: fix 16 update tests that failed on main after the 0.29.0 bump and stopped the release.
+- Changed: the update tests used 0.29.0 as their "newer version". They now use 99.0.0 and 99.1.0, so a version bump no longer needs fixture edits. No app code.
+- Commits: this branch.
+- Checks: the 51 tests in the affected files pass locally on Flutter 3.41.9; the full suite runs in `checks` on the PR · installed — (no app change)
+- Notes / assumptions / left undone: v0.29.0 was not published by the failed run.
+
 ## 2026-12-22 — Claude — claude/project-thread-szt4nm (ship v0.29.0)
 
 - Task: ship v0.29.0 — the shared UI components merged since v0.28.2, first release signed with the new key.
