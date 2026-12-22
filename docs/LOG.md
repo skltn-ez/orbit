@@ -13,6 +13,14 @@ Template:
 - Notes / assumptions / left undone: …
 ```
 
+## 2026-12-22 — Claude — claude/project-thread-szt4nm (certificate switch)
+
+- Task: make the release workflow accept the new signing key the owner created today.
+- Changed: `ORBIT_CERT_SHA256` in `release.yml`, DECISIONS #39. No app code, no version bump.
+- Commits: this branch.
+- Checks: `checks` and `test-build` run on the PR · installed — (no app change)
+- Notes / assumptions / left undone: next is a `publish=false` run, then the restore test in Orbit Dev. Publish nothing before that passes.
+
 ## 2026-12-22 — Claude — claude/project-thread-szt4nm (new signing key)
 
 - Task: prepare a new signing key and a way to prove a restore before anything is uninstalled (DECISIONS #39).
